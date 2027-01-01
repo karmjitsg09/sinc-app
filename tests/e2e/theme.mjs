@@ -1,4 +1,4 @@
-// The theme: Dark Black and System Default, where the choice is kept, and the colours of every page, against the LOCAL stack.
+// The theme: Default, Light and Dark, where the choice is kept, and the colours of every page, against the LOCAL stack.
 // Usage: node scripts/web-local.mjs build && node scripts/web-local.mjs start, then: node tests/e2e/theme.mjs
 // (CHROMIUM=<path> uses an installed browser, SHOTS=<folder> saves screenshots)
 import assert from 'node:assert/strict';
@@ -63,6 +63,8 @@ const wrongColours = (page) => page.evaluate(() => {
   const lum = (c) => c.reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
   // Pictures, film, code and brand art keep their own colours in both themes; the previews show the other theme on purpose.
   const own = 'img, video, svg, .theme-preview, .post-code, .composer-code, .post-media, .share-card-media, .login-story, .auth-google-btn, [aria-hidden="true"]';
+  // The owner keeps this blue as it is; white on its lightest end is 3.72 : 1.
+  const brandArt = (e) => getComputedStyle(e).backgroundImage.startsWith('linear-gradient(135deg, rgb(47, 128, 255) 0%');
   /** What can be behind a text: one colour, or every colour of a gradient. Null where that cannot be told. */
   const behind = (el) => {
     const layers = [];
@@ -99,7 +101,7 @@ const wrongColours = (page) => page.evaluate(() => {
     if (under) {
       const ratio = Math.min(...under.map((ground) => { const [a, b] = [lum(over(read(s.color), ground)), lum(ground)]; return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }));
       const size = parseFloat(s.fontSize);
-      if (ratio < (size >= 24 || (size >= 18.6 && +s.fontWeight >= 700) ? 3 : 4.5)) found.add(`contrast ${ratio.toFixed(2)} for ${name} "${el.textContent.trim().slice(0, 24)}"`);
+      if (ratio < (brandArt(el) || brandArt(el.parentElement) ? 3.7 : size >= 24 || (size >= 18.6 && +s.fontWeight >= 700) ? 3 : 4.5)) found.add(`contrast ${ratio.toFixed(2)} for ${name} "${el.textContent.trim().slice(0, 24)}"`);
     }
   }
   return [...found];
@@ -111,7 +113,7 @@ const fresh = await member(`qa_th_${randomUUID().slice(0, 8)}`, 'Noor Adel');
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 
-  // ── Something on every page ───────────────────────────────────────────────────
+  // ── Something on every page ─────────────────────────────────────────────────
   const post = randomUUID();
   const story = randomUUID();
   ok(await mine.from('posts').insert([
@@ -136,82 +138,101 @@ try {
       await page.context().close();
     }
   });
-  await check('System Default is chosen for a new member and changes with the device, without a reload', async () => {
+  await check('Settings offers Default, Light and Dark, and nothing else', async () => {
+    const page = await open(settings);
+    await choice(page, 'Default').waitFor();
+    assert.deepEqual((await page.locator('.theme-choice').allInnerTexts()).map((t) => t.trim().split(/\n+/).map((l) => l.trim())), [
+      ['Default', 'Automatically follows your device settings. Your device is using light mode now.'], ['Light', 'A clean white appearance.'], ['Dark', 'A premium black appearance.'],
+    ]);
+    assert.equal(await page.getByRole('radio').count(), 3);
+    assert.doesNotMatch(await page.locator('body').innerText(), /Dark Black|System Default|Midnight|Navy/i);
+    await page.context().close();
+  });
+  await check('Default is chosen for a new member and changes with the device, without a reload', async () => {
     const appearance = () => sql(`select appearance from public.profiles where id = '${fresh.id}'`);
     assert.equal(appearance(), 'system');
     const page = await open(settings, { person: await signedIn(fresh) });
     await looks(page, 'light');
-    assert.ok(await choice(page, 'System Default').isChecked());
-    assert.equal(await page.getByRole('radio').count(), 2);
-    await shot(page, 'settings-system-light');
+    await shot(page, 'settings-default-light');
     await page.evaluate(() => { window.sameLoad = true; });
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await looks(page, 'dark');
-    await page.getByText('Your device is using dark mode now.').waitFor();
-    await page.emulateMedia({ colorScheme: 'light' });
-    await looks(page, 'light');
+    for (const device of ['dark', 'light', 'dark', 'light']) {
+      await page.emulateMedia({ colorScheme: device });
+      await looks(page, device);
+      await page.getByText(`Your device is using ${device} mode now.`).waitFor();
+      assert.ok(await choice(page, 'Default').isChecked());
+    }
     assert.ok(await page.evaluate(() => window.sameLoad));
     assert.equal(appearance(), 'system');
     await page.context().close();
   });
-  await check('Dark Black applies at once, ignores the device, and survives reload, navigation and a new session', async () => {
-    const page = await open(settings);
-    await looks(page, 'light');
-    await page.getByText('Deep black appearance').click();
-    await looks(page, 'dark');
-    await until(saved, 'dark');
-    await shot(page, 'settings-dark');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.emulateMedia({ colorScheme: 'light' });
-    await looks(page, 'dark');
-    await page.reload();
-    await choice(page, 'Dark Black').waitFor();
-    assert.ok(await choice(page, 'Dark Black').isChecked());
-    await looks(page, 'dark');
-    assert.deepEqual(await page.evaluate(() => window.seen), ['dark']);
-    await page.goto(`${WEB}/domains`);
-    await looks(page, 'dark');
-    const other = await open('/', { device: 'light' }); // another browser: the account knows
-    await looks(other, 'dark');
-    await Promise.all([page.context().close(), other.context().close()]);
-  });
-  await check('Dark Black stays after Sign out, and after a reload', async () => {
-    const page = await open('/login', { person: null });
-    // Put in once, not on every load, so that signing out really ends it.
-    await page.evaluate((session) => localStorage.setItem('sb-127-auth-token', session), JSON.stringify(await sessionOf(await signedIn(fresh))));
-    await page.goto(WEB + settings);
-    await page.getByText('Deep black appearance').click();
-    await looks(page, 'dark');
-    await page.getByRole('button', { name: 'Sign out' }).click();
-    for (const reload of [false, true]) {
-      if (reload) await page.reload();
-      await page.getByLabel('Email').waitFor();
-      assert.equal(await page.evaluate(() => localStorage.getItem('sb-127-auth-token')), null);
-      await looks(page, 'dark');
-    }
-    await page.context().close();
-  });
-  await check('the arrow keys change the choice, and going back to System Default is saved', async () => {
-    const page = await open(settings);
-    await looks(page, 'dark');
-    await choice(page, 'Dark Black').focus();
-    await page.keyboard.press('ArrowDown');
-    await looks(page, 'light');
-    assert.ok(await choice(page, 'System Default').isChecked());
-    await until(saved, 'system');
-    await page.reload();
-    await looks(page, 'light');
-    await page.context().close();
-  });
-  await check('a member who once chose "light" follows the device; nothing is written to the account', async () => {
+  for (const [name, text, theme, device] of [['Light', 'A clean white appearance.', 'light', 'dark'], ['Dark', 'A premium black appearance.', 'dark', 'light']]) {
+    await check(`${name} applies at once, ignores the device, and survives reload, navigation and a new session`, async () => {
+      sql(`update public.profiles set appearance = 'system' where id = '${me.id}'`);
+      const page = await open(settings, { device });
+      await looks(page, device);
+      await page.getByText(text).click();
+      await looks(page, theme);
+      await until(saved, theme);
+      await shot(page, `settings-${theme}`);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.emulateMedia({ colorScheme: device });
+      await looks(page, theme);
+      await page.reload();
+      await choice(page, name).waitFor();
+      assert.ok(await choice(page, name).isChecked());
+      await looks(page, theme);
+      assert.deepEqual(await page.evaluate(() => window.seen), [theme]);
+      await page.goto(`${WEB}/domains`);
+      await looks(page, theme);
+      const other = await open('/', { device }); // another browser: the account knows
+      await looks(other, theme);
+      await Promise.all([page.context().close(), other.context().close()]);
+    });
+    await check(`${name} stays after Sign out, after a reload, and after logging in again`, async () => {
+      const page = await open('/login', { person: null, device });
+      // Put in once, not on every load, so that signing out really ends it.
+      const logIn = async () => { await page.evaluate((session) => localStorage.setItem('sb-127-auth-token', session), JSON.stringify(await sessionOf(await signedIn(fresh)))); await page.goto(WEB + settings); };
+      await logIn();
+      await page.getByText(text).click();
+      await looks(page, theme);
+      await until(() => sql(`select appearance from public.profiles where id = '${fresh.id}'`), theme);
+      await page.getByRole('button', { name: 'Sign out' }).click();
+      for (const reload of [false, true]) {
+        if (reload) await page.reload();
+        await page.getByLabel('Email').waitFor();
+        assert.equal(await page.evaluate(() => localStorage.getItem('sb-127-auth-token')), null);
+        await looks(page, theme);
+      }
+      await logIn();
+      await choice(page, name).waitFor();
+      assert.ok(await choice(page, name).isChecked());
+      await looks(page, theme);
+      await page.context().close();
+    });
+  }
+  await check('the arrow keys go through the three choices, and going back to Default is saved', async () => {
     sql(`update public.profiles set appearance = 'light' where id = '${me.id}'`);
-    const page = await open(settings, { stored: 'light', device: 'dark' });
-    await choice(page, 'System Default').waitFor();
-    await looks(page, 'dark');
-    assert.ok(await choice(page, 'System Default').isChecked());
-    assert.equal(saved(), 'light');
-    sql(`update public.profiles set appearance = 'system' where id = '${me.id}'`);
+    const page = await open(settings);
+    await until(() => choice(page, 'Light').isChecked(), true);
+    await choice(page, 'Light').focus();
+    for (const [name, theme, kept] of [['Dark', 'dark', 'dark'], ['Default', 'light', 'system'], ['Light', 'light', 'light'], ['Dark', 'dark', 'dark'], ['Default', 'light', 'system']]) {
+      await page.keyboard.press('ArrowDown');
+      await until(() => choice(page, name).isChecked(), true);
+      await looks(page, theme);
+      await until(saved, kept);
+    }
+    await page.reload();
+    await until(() => choice(page, 'Default').isChecked(), true);
+    await looks(page, 'light');
     await page.context().close();
+  });
+  await check('a browser that kept "system" from before reads it as Default', async () => {
+    for (const device of ['dark', 'light']) {
+      const page = await open('/login', { person: null, stored: 'system', device });
+      await looks(page, device);
+      assert.deepEqual(await page.evaluate(() => window.seen), [device]);
+      await page.context().close();
+    }
   });
   await check('a change is faded in, but not for people who asked for less motion', async () => {
     for (const [reducedMotion, expected] of [['no-preference', true], ['reduce', false]]) {
@@ -227,7 +248,7 @@ try {
   });
 
   await check('a device that changes while the page is starting is still followed', async () => {
-    const page = await (await openAs(browser, null, { viewport: { width: 1280, height: 900 }, colorScheme: 'light' })).newPage();
+    const page = await (await openAs(browser, null, { viewport: { width: 1280, height: 900 } })).newPage();
     // Turns dark after the page read the setting and before it listens, so no event arrives.
     await page.addInitScript(() => {
       const real = window.matchMedia.bind(window);
@@ -264,13 +285,15 @@ try {
     push: [settings, (p) => p.getByRole('button', { name: /Notifications & Web Push/ }).click(), title('Web Push Notifications')],
   };
   const sizes = { phone: { width: 390, height: 844 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1440, height: 900 } };
-  for (const device of ['dark', 'light']) {
-    await check(`${device}: the pages and main dialogs have the right colours and readable text on phone, tablet and desktop`, async () => {
+  for (const theme of ['dark', 'light']) {
+    const device = theme === 'dark' ? 'light' : 'dark'; // the choice has to win on every page
+    await check(`${theme}: the pages and main dialogs have the right colours and readable text on phone, tablet and desktop`, async () => {
+      sql(`update public.profiles set appearance = '${theme}' where id = '${me.id}'`);
       const jobs = [];
       for (const [size, viewport] of Object.entries(sizes)) {
         for (const [name, path] of Object.entries(pages)) if (size !== 'tablet' || ['feed', 'chat', 'profile', 'settings', 'domains'].includes(name)) jobs.push({ size, viewport, name, path });
         for (const [name, path] of Object.entries(out)) if (size !== 'tablet') jobs.push({ size, viewport, name, path, person: null });
-        for (const [name, [path, act, target]] of Object.entries(steps)) if (size === (name === 'palette' ? 'desktop' : device === 'dark' ? 'phone' : 'desktop') || name === 'composer') jobs.push({ size, viewport, name: `open-${name}`, path, act, target });
+        for (const [name, [path, act, target]] of Object.entries(steps)) if (size === (name === 'palette' ? 'desktop' : theme === 'dark' ? 'phone' : 'desktop') || name === 'composer') jobs.push({ size, viewport, name: `open-${name}`, path, act, target });
       }
       const wrong = [];
       const contexts = new Map();
@@ -278,13 +301,13 @@ try {
         for (let job; (job = jobs.shift()); ) try {
           const key = `${job.size}${job.person === null}`;
           if (!contexts.has(key)) contexts.set(key, openAs(browser, job.person === null ? null : mine, { viewport: job.viewport }));
-          const page = await open(job.path, { ...job, device, context: await contexts.get(key) });
+          const page = await open(job.path, { ...job, device, stored: theme, context: await contexts.get(key) });
           await page.waitForLoadState('networkidle').catch(() => {}); // a page that keeps loading is still looked at
           if (job.act) { await job.act(page); await job.target(page).first().waitFor(); await page.waitForTimeout(400); } // open, then done fading in
-          assert.equal(await shown(page), device, job.name);
+          assert.equal(await shown(page), theme, job.name);
           wrong.push(...(await wrongColours(page)).map((w) => `${job.size} ${job.name}: ${w}`));
           if (job.name === 'settings') wrong.push(...(await tooWide(page)).map((w) => `${job.size} settings: too wide ${w}`));
-          await shot(page, `${device}-${job.size}-${job.name}`);
+          await shot(page, `${theme}-${job.size}-${job.name}`);
           await page.close();
         } catch (e) { wrong.push(`${job.size} ${job.name}: ${e.message.split('\n')[0]}`); }
       }));

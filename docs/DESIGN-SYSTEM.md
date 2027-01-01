@@ -10,7 +10,7 @@ One token source drives both platforms: `packages/shared/src/tokens/tokens.ts`.
 
 The SINC emblem is a glossy electric-blue triad on black. Blue is the only action
 color. Violet (`accent`) is a quiet highlight and never marks an action. Members choose
-Dark Black or System Default (the default); see [THEME-REDESIGN.md](THEME-REDESIGN.md).
+Default (follows the device), Light or Dark; see [THEME-REDESIGN.md](THEME-REDESIGN.md).
 
 ## Color
 

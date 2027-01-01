@@ -50,7 +50,7 @@ export interface ColorTokens {
 }
 
 export const colors: Record<ThemeName, ColorTokens> = {
-  // "Dark Black" (docs/THEME-REDESIGN.md): neutral black surfaces with no blue in them, one clear
+  // Dark (docs/THEME-REDESIGN.md): neutral black surfaces with no blue in them, one clear
   // lightness step per level (app < surface < input < card < elevated < hover) and hairline borders,
   // because shadows do not show on black. Blue is left to the brand: actions, links, selected states.
   dark: {
@@ -74,7 +74,7 @@ export const colors: Record<ThemeName, ColorTokens> = {
     focusRing: '#6EA8FF',
 
     brand: '#2E6AE6',
-    brandHover: '#2459CC',
+    brandHover: '#3B78F0',
     brandBright: '#7DB0FF',
     // Charcoal, not a dark blue: on black a blue this dark reads as navy. The blue is in the icon, text or outline on top.
     brandSurface: '#1D1D1D',

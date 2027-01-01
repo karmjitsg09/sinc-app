@@ -371,7 +371,7 @@ export default function ProfileDetails({
                     color: 'var(--text-primary)',
                     overflow: 'hidden',
                     flexShrink: 0,
-                    boxShadow: 'var(--sinc-shadow-sm)'
+                    boxShadow: 'var(--shadow-photo)'
                   }}
                 >
                   {avatar ? (
@@ -624,7 +624,7 @@ export default function ProfileDetails({
                       borderRadius: '16px',
                       overflow: 'hidden',
                       border: '3px solid var(--border-color)',
-                      boxShadow: 'var(--sinc-shadow-sm)',
+                      boxShadow: 'var(--shadow-photo-large)',
                       backgroundColor: 'var(--sinc-brand-surface-strong)',
                       display: 'flex',
                       alignItems: 'center',

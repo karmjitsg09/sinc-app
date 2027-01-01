@@ -5,10 +5,10 @@ export type EffectiveTheme = designTokens.ThemeName;
 export const THEME_KEY = 'sinc_theme';
 export const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-/** Runs in <head> before the first paint, so the wrong theme never shows. Same rule as ThemeProvider: dark when chosen, otherwise the device's. */
-export const THEME_SCRIPT = `(function(){var c=null;try{c=localStorage.getItem('${THEME_KEY}')}catch(e){/* storage is blocked: follow the device */}var t=c==='dark'||matchMedia('${DARK_QUERY}').matches?'dark':'light',r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=t})()`;
+/** Runs in <head> before the first paint, so the wrong theme never shows. Same rule as effectiveTheme: the member's choice, otherwise the device's. */
+export const THEME_SCRIPT = `(function(){var c=null;try{c=localStorage.getItem('${THEME_KEY}')}catch(e){/* storage is blocked: follow the device */}var t=c==='light'||c==='dark'?c:matchMedia('${DARK_QUERY}').matches?'dark':'light',r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=t})()`;
 
-export const effectiveTheme = (choice: AppearancePreference, deviceIsDark: boolean): EffectiveTheme => (choice === 'dark' || deviceIsDark ? 'dark' : 'light');
+export const effectiveTheme = (choice: AppearancePreference, deviceIsDark: boolean): EffectiveTheme => (choice !== 'default' ? choice : deviceIsDark ? 'dark' : 'light');
 
 let settled: ReturnType<typeof setTimeout> | undefined;
 

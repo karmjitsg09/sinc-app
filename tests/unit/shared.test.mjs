@@ -7,6 +7,7 @@ import { postSchema, fieldErrors, POST_MAX_LENGTH } from '../../packages/shared/
 import { getCategoryMatchValues, categoryForDomainValue, categoryLabel, DOMAINS, FEED_CATEGORIES } from '../../packages/shared/src/catalog/domains.ts';
 import { initials, relativeTime, compactNumber, searchTerm } from '../../packages/shared/src/format.ts';
 import { colors } from '../../packages/shared/src/tokens/tokens.ts';
+import { appearanceFrom, appearanceToSave } from '../../packages/shared/src/appearance.ts';
 import { contrastRatio } from '../../packages/shared/src/tokens/contrast.ts';
 
 test('password policy matches the documented rules', () => {
@@ -69,6 +70,12 @@ test('format helpers', () => {
   assert.equal(compactNumber(1200), '1.2k');
   assert.equal(compactNumber(25_000), '25k');
   assert.equal(compactNumber(1_500_000), '1.5M');
+});
+
+test('a theme choice survives being saved; anything unknown is Default', () => {
+  for (const choice of ['default', 'light', 'dark']) assert.equal(appearanceFrom(appearanceToSave(choice)), choice);
+  assert.equal(appearanceToSave('default'), 'system'); // what the database accepts
+  for (const other of [null, undefined, '', 'system', 'navy']) assert.equal(appearanceFrom(other), 'default');
 });
 
 test('design tokens meet WCAG AA for body text in both themes', () => {

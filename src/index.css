@@ -40,10 +40,22 @@
   --bottom-nav-indicator: var(--sinc-brand-bright);
 
   --cover-art: linear-gradient(135deg, #1c449c 0%, #10254f 45%, #0a0a0a 100%);
+  --backdrop-dialog: var(--sinc-bg-overlay);
+  --backdrop-confirm: var(--sinc-bg-overlay);
+  --backdrop-list: var(--sinc-bg-overlay);
+  --shadow-dialog: var(--sinc-shadow-lg);
+  --shadow-photo: var(--sinc-shadow-sm);
+  --shadow-photo-large: var(--sinc-shadow-sm);
 }
 
 [data-theme="light"] {
   --cover-art: linear-gradient(135deg, #1f6bf0 0%, #3b82f6 50%, #9cc2ff 100%);
+  --backdrop-dialog: rgba(15, 23, 42, 0.65);
+  --backdrop-confirm: rgba(15, 23, 42, 0.6);
+  --backdrop-list: rgba(15, 23, 42, 0.45);
+  --shadow-dialog: 0 20px 45px -10px rgba(13, 110, 253, 0.2), 0 0 1px rgba(15, 23, 42, 0.1);
+  --shadow-photo: 0 4px 12px rgba(181, 210, 253, 0.4);
+  --shadow-photo-large: 0 4px 16px rgba(181, 210, 253, 0.4);
   
   
   
@@ -4972,8 +4984,19 @@ html, body {
   flex-shrink: 0;
 }
 
+/* Tints the Light theme has always had here. They are set as variables so that Dark keeps its own. */
+[data-theme="light"] :is(.auth-btn, .profile-btn-primary) { --sinc-brand-hover: #1d4ed8; }
+[data-theme="light"] .bottom-nav { --brand-tint: rgba(67, 142, 255, 0.08); }
+[data-theme="light"] .search-mode-tab { --bg-card-hover: rgba(255, 255, 255, 0.4); --sinc-shadow-sm: 0 2px 6px rgba(181, 210, 253, 0.35); }
+[data-theme="light"] .settings-page-layout { --brand-tint: rgba(40, 120, 255, 0.08); --sinc-success: #046c4e; --sinc-success-surface: rgba(16, 185, 129, 0.12); --success-border: rgba(16, 185, 129, 0.25); }
+[data-theme="light"] .settings-nav-icon-wrap { --brand-tint: rgba(40, 120, 255, 0.15); }
+[data-theme="light"] .settings-info-card { --brand-tint: rgba(40, 120, 255, 0.05); }
+[data-theme="light"] .account-avatar-placeholder { --brand-tint: linear-gradient(135deg, rgba(40, 120, 255, 0.15), rgba(67, 142, 255, 0.05)); }
+[data-theme="light"] .push-status { --sinc-brand-surface: rgba(40, 120, 255, 0.12); --sinc-danger-surface: rgba(239, 68, 68, 0.08); --danger-border: rgba(239, 68, 68, 0.25); --sinc-warning-surface: rgba(245, 158, 11, 0.15); }
+[data-theme="light"] .push-status span { --sinc-success-surface: rgba(16, 185, 129, 0.15); --sinc-danger-surface: rgba(239, 68, 68, 0.15); }
+
 /* Theme picker. The previews take their colours from data-theme, so they always show the real themes. */
-.theme-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; min-width: 0; margin: 0 0 24px; padding: 0; border: 0; }
+.theme-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; min-width: 0; margin: 0 0 24px; padding: 0; border: 0; }
 .theme-picker legend { margin-bottom: 12px; padding: 0; color: var(--sinc-text-primary); font: var(--sinc-text-body-strong); }
 .theme-choice { position: relative; display: grid; grid-template-columns: auto 1fr; align-content: start; align-items: center; gap: 4px 10px; padding: 12px 12px 16px; border: 1px solid var(--sinc-border); border-radius: var(--sinc-radius-lg); background: var(--sinc-bg-card); cursor: pointer; transition: border-color var(--sinc-duration-fast), background-color var(--sinc-duration-fast); }
 .theme-choice:hover { border-color: var(--sinc-border-strong); background: var(--sinc-bg-card-hover); }
