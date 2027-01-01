@@ -145,7 +145,7 @@ export default function ItemUpdatesPage({
           backgroundColor: 'var(--bg-card)',
           borderRadius: '20px',
           padding: '24px',
-          border: '1.5px solid var(--border-app, #b5d2fd)',
+          border: '1.5px solid var(--border-app)',
           boxShadow: '0 4px 16px rgba(0, 0, 0, 0.04)'
         }}
       >
@@ -178,7 +178,7 @@ export default function ItemUpdatesPage({
               <div style={{ fontSize: '11.5px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-link)' }}>
                 {icon} {itemType.toUpperCase()} UPDATES
               </div>
-              <h2 style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: '800', color: 'var(--text-main, #1e3860)' }}>
+              <h2 style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: '800', color: 'var(--text-main)' }}>
                 {details.title}
               </h2>
             </div>
@@ -344,7 +344,7 @@ export default function ItemUpdatesPage({
                           {update.status || 'In Progress'}
                         </span>
                         {update.title && (
-                          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: 'var(--text-main, #1e3860)' }}>
+                          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: 'var(--text-main)' }}>
                             {update.title}
                           </h4>
                         )}
@@ -488,7 +488,7 @@ export default function ItemUpdatesPage({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backgroundColor: 'var(--sinc-bg-overlay)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',

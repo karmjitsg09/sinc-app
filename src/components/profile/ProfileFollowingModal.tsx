@@ -54,7 +54,7 @@ export default function ProfileFollowingModal({ userId, onClose, onSelectUser }:
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+        backgroundColor: 'var(--sinc-bg-overlay)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
@@ -73,7 +73,7 @@ export default function ProfileFollowingModal({ userId, onClose, onSelectUser }:
           maxHeight: '80vh',
           padding: '22px',
           boxShadow: '0 20px 45px rgba(0, 0, 0, 0.18)',
-          border: '1.5px solid var(--border-app, #b5d2fd)',
+          border: '1.5px solid var(--border-app)',
           display: 'flex',
           flexDirection: 'column',
           position: 'relative'
@@ -81,7 +81,7 @@ export default function ProfileFollowingModal({ userId, onClose, onSelectUser }:
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexShrink: 0 }}>
-          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: 'var(--text-main, #1e3860)' }}>
+          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: 'var(--text-main)' }}>
             Following ({following.length})
           </h3>
           <button
@@ -173,7 +173,7 @@ export default function ProfileFollowingModal({ userId, onClose, onSelectUser }:
                   </div>
 
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--text-main, #1e3860)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {user.name} <VerifiedBadge userId={user.id} size={14} />
                     </div>
                     <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>

@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Appearance, Platform } from 'react-native';
+import { appearanceFrom, type AppearancePreference } from '@sinc/shared';
 import * as SecureStore from 'expo-secure-store';
 import { supabase } from '@/lib/supabase';
 
-export type AppearancePreference = 'system' | 'light' | 'dark';
 const KEY = 'sinc.appearance';
 
 /** Device-local preference store. Not secret, but SecureStore is already a dependency and works offline. */
@@ -25,10 +25,9 @@ type Api = {
   bindAccount: (userId: string | null) => void;
 };
 const Ctx = createContext<Api>({ preference: 'system', setPreference: () => {}, bindAccount: () => {} });
-const isPref = (v: unknown): v is AppearancePreference => v === 'system' || v === 'light' || v === 'dark';
 
 /**
- * Lets members pick Light, Dark or System in Settings. The choice is saved on the device
+ * Lets members pick Dark Black or System Default in Settings. The choice is saved on the device
  * and applied with Appearance.setColorScheme, so native controls (alerts, keyboards,
  * the status bar) switch with the app.
  */
@@ -39,9 +38,9 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     store
       .get()
       .then((v) => {
-        if (v === 'light' || v === 'dark') {
-          setPref(v);
-          Appearance.setColorScheme?.(v);
+        if (appearanceFrom(v) === 'dark') {
+          setPref('dark');
+          Appearance.setColorScheme?.('dark');
         }
       })
       .catch(() => {});
@@ -76,7 +75,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
         .maybeSingle()
         .then(({ data }) => {
           const saved = (data as { appearance?: unknown } | null)?.appearance;
-          if (isPref(saved)) apply(saved);
+          if (saved) apply(appearanceFrom(saved));
         }, () => undefined);
     },
     [apply],

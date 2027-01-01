@@ -390,7 +390,7 @@ function AppContent() {
   if (loadingSession) {
     if (startupTimedOut) {
       return (
-        <div className="app-shell" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg-app, #080E18)', padding: '24px' }}>
+        <div className="app-shell" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg-app)', padding: '24px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px', maxWidth: '420px', textAlign: 'center' }}>
             <BrandLogo size={72} alt="SINC" priority={true} />
             <div style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 600 }}>Connection taking longer than expected</div>
@@ -422,11 +422,11 @@ function AppContent() {
                 style={{
                   padding: '10px 20px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  backgroundColor: 'var(--sinc-bg-surface-secondary)',
                   color: 'var(--text-secondary)',
                   fontWeight: 500,
                   fontSize: '14px',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  border: '1px solid var(--sinc-border)',
                   cursor: 'pointer'
                 }}
               >
@@ -439,7 +439,7 @@ function AppContent() {
     }
 
     return (
-      <div className="app-shell" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg-app, #080E18)' }}>
+      <div className="app-shell" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--bg-app)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
           <BrandLogo size={72} alt="SINC" priority={true} />
         </div>

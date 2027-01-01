@@ -148,7 +148,7 @@ export function ChatComposer({ conversationId, recipient, mode, onModeChange, on
             const kind = attachmentKind(f.mime);
             return (
               <View key={f.source} style={{ width: 76, height: 76 }}>
-                <View style={{ flex: 1, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: kind === 'file' ? 6 : 0, backgroundColor: kind === 'video' ? '#101826' : t.c.bgSurfaceSecondary }}>
+                <View style={{ flex: 1, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: kind === 'file' ? 6 : 0, backgroundColor: kind === 'video' ? '#101010' : t.c.bgSurfaceSecondary }}>
                   {kind === 'image' ? <Image source={{ uri: f.source }} style={{ width: 76, height: 76 }} contentFit="cover" accessibilityLabel={f.name} />
                     : kind === 'video' ? <Ionicons name="play" size={26} color="#FFFFFF" />
                     : <><Ionicons name="document-text-outline" size={24} color={t.x.accent} /><AppText variant="caption" numberOfLines={1}>{f.name}</AppText></>}

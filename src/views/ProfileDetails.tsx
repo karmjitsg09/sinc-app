@@ -268,7 +268,7 @@ export default function ProfileDetails({
             backgroundColor: 'var(--bg-card)',
             borderRadius: '16px',
             padding: '12px 20px',
-            border: '1.5px solid var(--border-app, #b5d2fd)',
+            border: '1.5px solid var(--border-app)',
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
           }}
         >
@@ -339,7 +339,7 @@ export default function ProfileDetails({
                 backgroundColor: 'var(--bg-card)',
                 borderRadius: '20px',
                 padding: '24px',
-                border: '1.5px solid var(--border-app, #b5d2fd)',
+                border: '1.5px solid var(--border-app)',
                 boxShadow: '0 4px 16px rgba(0, 0, 0, 0.04)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -371,7 +371,7 @@ export default function ProfileDetails({
                     color: 'var(--text-primary)',
                     overflow: 'hidden',
                     flexShrink: 0,
-                    boxShadow: '0 4px 12px rgba(181, 210, 253, 0.4)'
+                    boxShadow: 'var(--sinc-shadow-sm)'
                   }}
                 >
                   {avatar ? (
@@ -384,7 +384,7 @@ export default function ProfileDetails({
                 {/* Name, Username, Role, Location */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '200px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main, #1e3860)', margin: 0 }}>
+                    <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                       {profileData?.name || 'User'} <VerifiedBadge userId={activeUserId} size={18} />
                     </h2>
                   </div>
@@ -556,7 +556,7 @@ export default function ProfileDetails({
                   borderRadius: '16px',
                   padding: '36px 20px',
                   textAlign: 'center',
-                  border: '1.5px solid var(--border-app, #b5d2fd)',
+                  border: '1.5px solid var(--border-app)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -581,7 +581,7 @@ export default function ProfileDetails({
                     backgroundColor: 'var(--bg-card)',
                     borderRadius: '16px',
                     padding: '20px',
-                    border: '1.5px solid var(--border-app, #b5d2fd)',
+                    border: '1.5px solid var(--border-app)',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
                     display: 'flex',
                     flexDirection: 'column',
@@ -624,7 +624,7 @@ export default function ProfileDetails({
                       borderRadius: '16px',
                       overflow: 'hidden',
                       border: '3px solid var(--border-color)',
-                      boxShadow: '0 4px 16px rgba(181, 210, 253, 0.4)',
+                      boxShadow: 'var(--sinc-shadow-sm)',
                       backgroundColor: 'var(--sinc-brand-surface-strong)',
                       display: 'flex',
                       alignItems: 'center',
@@ -666,7 +666,7 @@ export default function ProfileDetails({
                       backgroundColor: 'var(--bg-card)',
                       borderRadius: '16px',
                       padding: '20px',
-                      border: '1.5px solid var(--border-app, #b5d2fd)',
+                      border: '1.5px solid var(--border-app)',
                       boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
                     }}
                   >
@@ -741,7 +741,7 @@ export default function ProfileDetails({
                       backgroundColor: 'var(--bg-card)',
                       borderRadius: '16px',
                       padding: '20px',
-                      border: '1.5px solid var(--border-app, #b5d2fd)',
+                      border: '1.5px solid var(--border-app)',
                       boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
                     }}
                   >
@@ -847,7 +847,7 @@ export default function ProfileDetails({
                       backgroundColor: 'var(--bg-card)',
                       borderRadius: '16px',
                       padding: '20px',
-                      border: '1.5px solid var(--border-app, #b5d2fd)',
+                      border: '1.5px solid var(--border-app)',
                       boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
                     }}
                   >
@@ -1042,7 +1042,7 @@ export default function ProfileDetails({
                     backgroundColor: 'var(--bg-card)',
                     borderRadius: '16px',
                     padding: '20px',
-                    border: '1.5px solid var(--border-app, #b5d2fd)',
+                    border: '1.5px solid var(--border-app)',
                     boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
                   }}
                 >

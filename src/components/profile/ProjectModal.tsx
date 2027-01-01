@@ -103,7 +103,7 @@ export default function ProjectModal({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+        backgroundColor: 'var(--sinc-bg-overlay)',
         backdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
@@ -123,7 +123,7 @@ export default function ProjectModal({
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-          border: '1.5px solid var(--border-app, #b5d2fd)',
+          border: '1.5px solid var(--border-app)',
           overflow: 'hidden'
         }}
         onClick={(e) => e.stopPropagation()}
@@ -140,7 +140,7 @@ export default function ProjectModal({
           }}
         >
           <div>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--text-main, #1e3860)' }}>
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--text-main)' }}>
               {isEditing ? 'Edit Project' : 'Add Project'}
             </h2>
             <p style={{ margin: '2px 0 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -220,7 +220,7 @@ export default function ProjectModal({
                   width: '100%',
                   padding: '10px 14px',
                   borderRadius: '12px',
-                  border: '1.5px solid var(--border-app, #b5d2fd)',
+                  border: '1.5px solid var(--border-app)',
                   fontSize: '13.5px',
                   fontFamily: 'inherit',
                   outline: 'none',
@@ -328,7 +328,7 @@ export default function ProjectModal({
                     width: '100%',
                     padding: '9px 12px',
                     borderRadius: '10px',
-                    border: '1.5px solid var(--border-app, #b5d2fd)',
+                    border: '1.5px solid var(--border-app)',
                     fontSize: '13px',
                     color: 'var(--text-primary)',
                     outline: 'none',
@@ -352,7 +352,7 @@ export default function ProjectModal({
                     width: '100%',
                     padding: '9px 12px',
                     borderRadius: '10px',
-                    border: '1.5px solid var(--border-app, #b5d2fd)',
+                    border: '1.5px solid var(--border-app)',
                     fontSize: '13px',
                     color: isCurrent ? 'var(--text-muted)' : 'var(--text-primary)',
                     backgroundColor: isCurrent ? 'var(--bg-surface-secondary)' : 'var(--bg-input)',

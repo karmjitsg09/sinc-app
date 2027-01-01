@@ -8,25 +8,25 @@ One token source drives both platforms: `packages/shared/src/tokens/tokens.ts`.
 
 ## Brand
 
-The SINC emblem is a glossy electric-blue triad on midnight navy. Blue is the only action
-color. Violet (`accent`) is a quiet highlight and never marks an action. Dark is the
-default theme on web and native; light is fully supported.
+The SINC emblem is a glossy electric-blue triad on black. Blue is the only action
+color. Violet (`accent`) is a quiet highlight and never marks an action. Members choose
+Dark Black or System Default (the default); see [THEME-REDESIGN.md](THEME-REDESIGN.md).
 
 ## Color
 
 | Role | Dark | Light | Use |
 |---|---|---|---|
-| `bgApp` | `#070C15` | `#F4F7FB` | Page background |
-| `bgSurface` | `#0B1321` | `#FFFFFF` | Panels, nav |
-| `bgCard` | `#111C2E` | `#FFFFFF` | Cards, list rows |
-| `bgElevated` | `#182840` | `#FFFFFF` | Menus, sheets |
-| `textPrimary` | `#EEF3FB` | `#0B1426` | Headings, body |
-| `textSecondary` | `#A9B6CA` | `#43516A` | Supporting text |
-| `textMuted` | `#8291A8` | `#5F6D84` | Meta, timestamps (still AA) |
-| `brand` | `#2470F0` | `#1F6BF0` | Primary buttons, selected state |
-| `brandBright` | `#5B9BFF` | `#3B82F6` | Links and icons on dark |
-| `border` / `borderSubtle` | `#223350` / `#19273D` | `#DDE5F0` / `#E8EEF6` | Dividers |
-| `success` / `warning` / `danger` | `#34D399` / `#FBBF24` / `#F87171` | `#047857` / `#B45309` / `#C62828` | Status |
+| `bgApp` | `#050505` | `#F4F7FB` | Page background |
+| `bgSurface` | `#090909` | `#FFFFFF` | Panels, nav |
+| `bgCard` | `#101010` | `#FFFFFF` | Cards, list rows |
+| `bgElevated` | `#161616` | `#FFFFFF` | Menus, sheets |
+| `textPrimary` | `#F5F5F5` | `#0B1426` | Headings, body |
+| `textSecondary` | `#A1A1AA` | `#43516A` | Supporting text |
+| `textMuted` | `#8C8C96` | `#5F6D84` | Meta, timestamps (still AA) |
+| `brand` | `#2E6AE6` | `#1F6BF0` | Primary buttons, selected state |
+| `brandBright` | `#7DB0FF` | `#3B82F6` | Links and icons on dark |
+| `border` / `borderSubtle` | `#282828` / `#1E1E1E` | `#DDE5F0` / `#E8EEF6` | Dividers |
+| `success` / `warning` / `danger` | `#45D3A0` / `#F2C14E` / `#FF8A8A` | `#047857` / `#B45309` / `#C62828` | Status |
 
 **Contrast rule, enforced by the generator:** every text color has at least 4.5:1 contrast on every
 surface it can sit on, in both themes. That includes white on brand and links on each surface.

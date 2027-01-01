@@ -66,7 +66,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 160,
         resizeMode: 'contain',
         backgroundColor: '#F4F7FB', // tokens light bgApp
-        dark: { image: './assets/splash-icon.png', backgroundColor: '#0B1017' }, // tokens dark bgApp
+        dark: { image: './assets/splash-icon.png', backgroundColor: '#050505' }, // tokens dark bgApp
       },
     ],
   ],

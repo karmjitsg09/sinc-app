@@ -573,7 +573,7 @@ export default function Profile({
       <div className="main-content">
         <div className="content-card" style={{ padding: '40px 20px', textAlign: 'center' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main, #1e3860)', margin: '0 0 8px 0' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 8px 0' }}>
             Unable to load profile.
           </h3>
           <button

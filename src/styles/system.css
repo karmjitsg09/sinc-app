@@ -23,13 +23,13 @@
   --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
 
-  --elev-1: 0 1px 2px rgba(2, 8, 20, 0.18), 0 1px 1px rgba(2, 8, 20, 0.12);
-  --elev-2: 0 6px 16px -6px rgba(2, 8, 20, 0.35), 0 2px 4px rgba(2, 8, 20, 0.16);
-  --elev-3: 0 24px 48px -12px rgba(2, 8, 20, 0.55), 0 8px 16px -8px rgba(2, 8, 20, 0.3);
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 1px rgba(0, 0, 0, 0.12);
+  --elev-2: 0 6px 16px -6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.16);
+  --elev-3: 0 24px 48px -12px rgba(0, 0, 0, 0.55), 0 8px 16px -8px rgba(0, 0, 0, 0.3);
 
   --brand-gradient: linear-gradient(135deg, #2f80ff 0%, #2470f0 45%, #4b49e6 100%);
-  --brand-tint: color-mix(in srgb, var(--sinc-brand) 14%, transparent);
-  --brand-tint-strong: color-mix(in srgb, var(--sinc-brand) 22%, transparent);
+  --brand-tint: rgba(255, 255, 255, 0.08);
+  --brand-tint-strong: rgba(255, 255, 255, 0.13);
   --header-surface: color-mix(in srgb, var(--sinc-bg-surface) 86%, transparent);
 
   /* Text links and coloured labels; readable on cards and on the tinted surfaces below. */
@@ -55,6 +55,11 @@
 }
 
 /* 2. Base and focus -------------------------------------------------------- */
+/* Set by applyTheme (src/lib/theme.ts) while one theme replaces the other. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-changing, .theme-changing *, .theme-changing *::before, .theme-changing *::after { transition: background-color var(--sinc-duration-normal), border-color var(--sinc-duration-normal) !important; }
+}
+
 .sinc-app-shell {
   font-family: var(--sinc-font-sans);
   -webkit-font-smoothing: antialiased;
@@ -535,6 +540,7 @@
   color: var(--sinc-text-secondary);
 }
 .cmdk-item.is-active .cmdk-item-icon { color: var(--text-link); border-color: transparent; background: var(--brand-tint-strong); }
+.cmdk-item.is-active .cmdk-item-hint { color: var(--sinc-text-secondary); }
 .cmdk-avatar { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; }
 .cmdk-avatar--initials { display: grid; place-items: center; background: var(--brand-gradient); color: #fff; font: 700 12px/1 var(--sinc-font-sans); }
 .cmdk-item-label { flex: 1; min-width: 0; font: 600 14.5px/1.3 var(--sinc-font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

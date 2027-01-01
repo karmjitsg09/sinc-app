@@ -102,7 +102,7 @@ export default function StoryCompose() {
             <>
               {media.kind === 'video' ? <VideoPreview uri={media.uri} /> : <Image source={{ uri: media.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />}
               {caption.trim() ? (
-                <View style={{ position: 'absolute', left: 10, right: 10, bottom: 14, padding: 8, borderRadius: 10, backgroundColor: 'rgba(5,8,13,0.62)' }}>
+                <View style={{ position: 'absolute', left: 10, right: 10, bottom: 14, padding: 8, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.62)' }}>
                   <AppText variant="footnote" style={{ color: '#fff' }} numberOfLines={4}>
                     {caption}
                   </AppText>
@@ -113,7 +113,7 @@ export default function StoryCompose() {
                   onPress={() => setMedia(null)}
                   accessibilityRole="button"
                   accessibilityLabel="Remove media"
-                  bg="rgba(5,8,13,0.7)"
+                  bg="rgba(0,0,0,0.7)"
                   style={{ position: 'absolute', top: 8, right: 8, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Ionicons name="close" size={22} color="#fff" />

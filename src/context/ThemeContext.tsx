@@ -1,95 +1,75 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { appearanceFrom, type AppearancePreference } from '@sinc/shared';
 import { useAuth } from './AuthContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { forget } from '../lib/cachedRead';
 import { showToastError } from './ToastContext';
 import { getProfileRow } from '../lib/profileService';
-
-export type ThemeMode = 'light' | 'dark' | 'system';
-export type EffectiveTheme = 'light' | 'dark';
+import { applyTheme, DARK_QUERY, effectiveTheme as themeFor, THEME_KEY, type EffectiveTheme } from '../lib/theme';
 
 export interface ThemeContextType {
-  theme: ThemeMode;
+  /** What the member chose. */
+  theme: AppearancePreference;
+  /** What is on screen now. */
   effectiveTheme: EffectiveTheme;
-  resolvedTheme: EffectiveTheme;
-  setTheme: (newTheme: ThemeMode) => void;
+  setTheme: (newTheme: AppearancePreference) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: 'light',
+  theme: 'system',
   effectiveTheme: 'light',
-  resolvedTheme: 'light',
   setTheme: () => {}
 });
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('sinc_theme') as ThemeMode | null;
-      if (saved && ['light', 'dark', 'system'].includes(saved)) {
-        return saved;
-      }
-    }
-    return 'light'; // Light mode is default
-  });
+const remember = (theme: AppearancePreference) => {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (e) {
+    console.warn('[Theme] this browser does not keep the choice', e);
+  }
+};
 
-  const [systemPreference, setSystemPreference] = useState<EffectiveTheme>(() => {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setThemeState] = useState<AppearancePreference>(() => {
+    if (typeof window === 'undefined') return 'system';
+    try {
+      return appearanceFrom(localStorage.getItem(THEME_KEY));
+    } catch (e) {
+      console.warn('[Theme] the saved choice could not be read', e);
+      return 'system';
     }
-    return 'light';
   });
+  const [deviceIsDark, setDeviceIsDark] = useState(() => typeof window !== 'undefined' && window.matchMedia(DARK_QUERY).matches);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      setSystemPreference(e.matches ? 'dark' : 'light');
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
+    const device = window.matchMedia(DARK_QUERY);
+    const follow = () => setDeviceIsDark(device.matches);
+    device.addEventListener('change', follow);
+    follow(); // the device may have changed between the first render and this listener
+    return () => device.removeEventListener('change', follow);
   }, []);
 
-  const effectiveTheme: EffectiveTheme = theme === 'system' ? systemPreference : theme;
+  const effectiveTheme = themeFor(theme, deviceIsDark);
+  useLayoutEffect(() => applyTheme(effectiveTheme), [effectiveTheme]);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-
-    const root = document.documentElement;
-    root.setAttribute('data-theme', effectiveTheme);
-    root.classList.remove('theme-light', 'theme-dark');
-    root.classList.add(`theme-${effectiveTheme}`);
-    // Native controls (date pickers, scrollbars, checkboxes) follow this, not data-theme.
-    root.style.colorScheme = effectiveTheme;
-
-    // Update meta theme-color for mobile browsers
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', effectiveTheme === 'dark' ? '#0B1017' : '#F4F7FB');
-    }
-  }, [effectiveTheme]);
-
-  // The choice follows the account (profiles.appearance), so web and the mobile app match.
-  // On sign-in the saved account value wins; changes here are written back.
+  // The choice follows the account (profiles.appearance), so web and the mobile app match; the copy
+  // in this browser only serves the first paint. On sign-in the account wins, unless the member has
+  // chosen something here while it was loading.
   const { user } = useAuth();
   const userId = (user as { id?: string } | null)?.id;
+  const choices = useRef(0);
   useEffect(() => {
     if (!userId || !isSupabaseConfigured) return;
     let cancelled = false;
+    const before = choices.current;
     getProfileRow(userId)
       .then((profile) => {
-        const saved = profile?.appearance as ThemeMode | undefined;
-        if (cancelled || !saved || !['light', 'dark', 'system'].includes(saved)) return;
+        if (cancelled || !profile?.appearance || choices.current !== before) return;
+        const saved = appearanceFrom(profile.appearance);
         setThemeState(saved);
-        try {
-          localStorage.setItem('sinc_theme', saved);
-        } catch {
-          /* private mode */
-        }
+        remember(saved);
       })
       .catch((err) => console.warn('[Theme] could not load the saved appearance', err?.message));
     return () => {
@@ -97,14 +77,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId]);
 
-  const setTheme = (newTheme: ThemeMode) => {
-    if (!['light', 'dark', 'system'].includes(newTheme)) return;
+  const setTheme = (newTheme: AppearancePreference) => {
+    choices.current += 1;
     setThemeState(newTheme);
-    try {
-      localStorage.setItem('sinc_theme', newTheme);
-    } catch (e) {
-      console.warn('Unable to persist theme to localStorage', e);
-    }
+    remember(newTheme);
     if (userId && isSupabaseConfigured) {
       supabase.from('profiles').update({ appearance: newTheme }).eq('id', userId).then(({ error }) => {
         if (error) {
@@ -117,11 +93,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  return (
-    <ThemeContext.Provider value={{ theme, effectiveTheme, resolvedTheme: effectiveTheme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ theme, effectiveTheme, setTheme }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeContextType {
