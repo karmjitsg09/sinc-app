@@ -42,6 +42,7 @@ migrate and push scripts are deliberately disabled.
 | `20261229000005_admin_statistics_and_verification.sql` | Applied to the hosted project on 28 December 2026. Overview figures over time; `admin_set_verified()`. |
 | `20261229000006_hub_membership.sql` | Applied to the hosted project on 28 December 2026. Only members of a hub (`profiles.domains`) write in its channels. |
 | `20261230000001_verification_system.sql` | Applied to the hosted project on 28 December 2026. Verified badge: statuses, add-only history, automatic sending, role `verification_team`. See [ADMIN-CONSOLE.md](ADMIN-CONSOLE.md#verified-badge). |
+| `20270101000001_comment_threads.sql` | **Not applied to the hosted project yet; apply it before the website that uses it goes live.** Replies (`post_comments.parent_id`, one level), `comment_likes`, `edited_at` on posts and comments, notifications for replies. Adds only. |
 
 ## Hosted project
 
@@ -74,7 +75,7 @@ with `supabase db push` on 11 December 2026. Checked afterwards (read-only):
 |---|---|
 | Identity | `profiles` (public profile, `is_private`), `user_private_details` (owner-only: email, DOB, gender, location), `user_domains`, `verification_requests`, `verification_events`, `verification_preferences` |
 | Profile sections | `profile_experience`, `profile_education`, `profile_projects`, `profile_certifications`, `profile_achievements`, `profile_item_updates` |
-| Content | `posts` (`domain`, `post_type`, `image_url` legacy JSON array, `video_url`), `post_media`, `post_comments`, `post_likes`, `post_saves`, `post_shares` |
+| Content | `posts` (`domain`, `post_type`, `image_url` legacy JSON array, `video_url`), `post_media`, `post_comments` (`parent_id` for replies), `comment_likes`, `post_likes`, `post_saves`, `post_shares` |
 | Stories | `updates` (expiring), `update_views` |
 | Social graph | `follow_requests` (`pending` / `accepted` / `rejected`), `blocked_users` |
 | Messaging | `conversations` (`last_message_id`), `conversation_members`, `messages`, `message_status` |

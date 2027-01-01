@@ -65,7 +65,7 @@ SINC brings the pieces professionals need into one focused, safe product:
 
 | Area | What members can do |
 |---|---|
-| Home feed | Read and filter posts by topic; like, comment, save and share; create posts with images, video, links or code |
+| Home feed | Read and filter posts by topic; like, comment, reply, save and share; create and edit posts with images, video, links or code |
 | Updates | Post photo, video or text stories for 24 hours; see who viewed yours; report or block |
 | Domains | Join topic communities and talk in their channels |
 | Messages | Private one-to-one conversations with real-time delivery |

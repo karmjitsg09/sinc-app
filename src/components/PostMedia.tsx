@@ -1,511 +1,222 @@
-import React, { useState } from 'react';
-import { usePostMediaUrls } from '../lib/usePostMediaUrls';
+'use client';
 
-// The box has its full height before the picture or video arrives, so the posts below do not move.
-const FIXED_BOX: React.CSSProperties = { width: '100%', aspectRatio: '4 / 3', maxHeight: 'clamp(280px, 55vh, 600px)', boxSizing: 'border-box' };
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
+import { usePostMediaUrls } from '../lib/usePostMediaUrls';
+import { mediaRatio, rememberRatio } from '../lib/mediaRatio';
+import MediaViewer from './post/MediaViewer';
 
 export interface MediaItem {
   id?: string;
   media_type?: 'image' | 'video' | string;
   media_url?: string;
-  url?: string;
-  previewUrl?: string;
   display_order?: number;
   layout_type?: 'single' | 'carousel' | 'collage' | string;
+  /** Known for a file that was just chosen. */
+  ratio?: number | null;
 }
 
 export interface PostMediaProps {
   media?: MediaItem[];
   layout?: 'single' | 'carousel' | 'collage' | string;
-  legacyImageUrl?: string | null;
-  legacyVideoUrl?: string | null;
-  postType?: string;
-  postId?: string | null;
+  /** Who posted it, for the description of a picture. */
+  author?: string;
 }
 
-export default function PostMedia({
-  media = [],
-  layout = 'single',
-  legacyImageUrl = null,
-  legacyVideoUrl = null,
-  postType = 'image',
-  postId = null
-}: PostMediaProps) {
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const [touchEndX, setTouchEndX] = useState<number | null>(null);
-  const [brokenMediaMap, setBrokenMediaMap] = useState<Record<string, boolean>>({});
+const UNKNOWN = 4 / 3;
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+const box = (ratio: number) => ({ '--media-ratio': ratio }) as React.CSSProperties;
 
-  // 1. Normalize media items: support normalized media array, JSON legacy string, and single legacy URLs
-  let items: MediaItem[] = [];
+/** Pictures and video of a post. The space is reserved before they load, so nothing below them moves. */
+export default function PostMedia({ media = [], layout, author }: PostMediaProps) {
+  const items = media.filter((m) => m?.media_url).sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+  const { resolve, renew } = usePostMediaUrls(items.map((m) => m.media_url));
+  const [viewing, setViewing] = useState<number | null>(null);
+  const single = useRef<HTMLDivElement>(null);
+  // Kept as it was when the card appeared: a shape learned while it is on screen must not resize it.
+  const [known, setKnown] = useState(() => mediaRatio(items[0]?.media_url));
+  if (!items.length) return null;
+  const ratio = (otherwise: number, min: number, max: number) => box(clamp(items[0].ratio ?? known ?? otherwise, min, max));
 
-  if (Array.isArray(media) && media.length > 0) {
-    items = [...media];
-  } else if (legacyImageUrl && typeof legacyImageUrl === 'string' && legacyImageUrl.trim().startsWith('[')) {
-    try {
-      const parsed = JSON.parse(legacyImageUrl);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        items = parsed;
-      }
-    } catch (e) {
-      items = [{ id: 'leg-img', media_type: 'image', media_url: legacyImageUrl, display_order: 0, layout_type: 'single' }];
-    }
-  } else if (legacyVideoUrl) {
-    items = [{ id: 'leg-vid', media_type: 'video', media_url: legacyVideoUrl, display_order: 0, layout_type: 'single' }];
-  } else if (legacyImageUrl) {
-    items = [{ id: 'leg-img', media_type: 'image', media_url: legacyImageUrl, display_order: 0, layout_type: 'single' }];
-  }
+  const many = items.length > 1;
+  const asCarousel = many && (layout === 'carousel' || items.some((m) => m.media_type === 'video'));
+  const describe = (i: number) => `${many ? `Photo ${i + 1} of ${items.length}` : 'Photo'}${author ? ` posted by ${author}` : ''}`;
+  const picture = (i: number, fit: 'contain' | 'cover') => (
+    <Picture
+      key={items[i].media_url}
+      source={items[i].media_url!}
+      url={resolve(items[i].media_url)}
+      fit={fit}
+      alt={describe(i)}
+      onExpired={() => renew(items[i].media_url)}
+      onOpen={() => setViewing(i)}
+    />
+  );
+  const video = (item: MediaItem) => <Video key={item.media_url} source={item.media_url!} url={resolve(item.media_url)} onExpired={() => renew(item.media_url)} />;
 
-  // Filter out any items with missing or invalid media_url
-  items = items.filter((item) => item && (item.media_url || item.url || item.previewUrl));
-
-  // Sort strictly by display_order
-  items.sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
-
-  const { resolve, renew } = usePostMediaUrls(items.map((m) => m.media_url || m.url || m.previewUrl));
-
-  if (items.length === 0) return null;
-
-  // 2. Determine robust layout type
-  const effectiveLayout =
-    layout ||
-    items.find((m) => m.layout_type)?.layout_type ||
-    (items.length > 1 ? 'collage' : 'single');
-
-  const markBroken = (key: string) => {
-    setBrokenMediaMap((prev) => ({ ...prev, [key]: true }));
-  };
-
-  const failed = (key: string, url?: string | null) => {
-    if (!renew(url)) markBroken(key);
-  };
-
-  // Helper to render individual image with clean fallback if broken
-  const renderItemImage = (item: MediaItem, idx: number, extraStyle: React.CSSProperties = {}, altText = '') => {
-    const rawUrl = item.media_url || item.url || item.previewUrl;
-    const resolvedUrl = resolve(rawUrl);
-    const itemKey = item.id || `${idx}_${rawUrl}`;
-    const isBroken = brokenMediaMap[itemKey] || resolvedUrl === '';
-
-    if (isBroken) {
-      return (
+  return (
+    <div className="post-media">
+      {asCarousel ? (
+        <Carousel
+          style={ratio(UNKNOWN, 4 / 5, 16 / 9)}
+          slides={items.map((m, i) => (m.media_type === 'video' ? video(m) : picture(i, 'contain')))}
+        />
+      ) : many ? (
+        <div className="post-collage" data-count={Math.min(items.length, 5)}>
+          {items.slice(0, 5).map((m, i) => (
+            <div key={m.media_url} className="post-collage-tile">
+              {picture(i, 'cover')}
+              {i === 4 && items.length > 5 && <span className="post-collage-more" aria-hidden="true">+{items.length - 5}</span>}
+            </div>
+          ))}
+        </div>
+      ) : items[0].media_type === 'video' ? (
+        <div className="post-media-box is-video" style={ratio(16 / 9, 4 / 5, 3)}>{video(items[0])}</div>
+      ) : (
         <div
-          style={{
-            width: '100%',
-            height: '100%',
-            minHeight: '140px',
-            backgroundColor: '#1e293b',
-            color: '#94a3b8',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            fontSize: '12px',
-            ...extraStyle
+          ref={single}
+          className="post-media-box"
+          style={ratio(UNKNOWN, 4 / 5, 3)}
+          onLoadCapture={(e) => {
+            const img = e.target as HTMLImageElement;
+            // Still below the screen: it can take its own shape without moving anything the member sees.
+            if (!known && single.current && single.current.getBoundingClientRect().top >= window.innerHeight) setKnown(img.naturalWidth / img.naturalHeight);
           }}
         >
-          <span style={{ fontSize: '20px' }}>🖼️</span>
-          <span>Image unavailable</span>
+          {picture(0, 'contain')}
         </div>
-      );
-    }
+      )}
+      {viewing !== null && (
+        <MediaViewer
+          items={items.map((m, i) => ({ url: resolve(m.media_url), video: m.media_type === 'video', alt: describe(i) }))}
+          index={viewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </div>
+  );
+}
 
-    return (
+/** In place of a file that is gone, or that did not load, for example because the connection dropped. */
+function Missing({ kind, onRetry }: { kind: 'Picture' | 'Video'; onRetry?: () => void }) {
+  return (
+    <div className="post-media-missing">
+      <ImageOff size={22} aria-hidden="true" />
+      <span>{kind} {onRetry ? 'did not load' : 'unavailable'}</span>
+      {onRetry && <button type="button" className="comment-act" onClick={onRetry}>Try again</button>}
+    </div>
+  );
+}
+
+interface PictureProps {
+  source: string;
+  /** undefined while the address is on its way, '' when there is none. */
+  url?: string;
+  alt: string;
+  fit: 'contain' | 'cover';
+  onExpired: () => boolean;
+  onOpen: () => void;
+}
+
+function Picture({ source, url, alt, fit, onExpired, onOpen }: PictureProps) {
+  const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading');
+  if (url === '') return <Missing kind="Picture" />;
+  if (state === 'broken') return <Missing kind="Picture" onRetry={() => setState('loading')} />;
+  return (
+    <button type="button" className={`post-picture is-${fit} is-${state}`} onClick={onOpen} aria-label={`Open ${alt.charAt(0).toLowerCase()}${alt.slice(1)}`}>
+      {/* The same picture, blurred, fills what its own shape leaves free. It is added after loading, so it costs no extra request. */}
+      {fit === 'contain' && state === 'ready' && <span className="post-picture-backdrop" style={{ backgroundImage: `url("${url}")` }} />}
       <img
-        src={resolvedUrl}
-        alt={altText || `Attachment ${idx + 1}`}
+        src={url}
+        alt={alt}
         loading="lazy"
         decoding="async"
-        onError={() => failed(itemKey, rawUrl)}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          display: 'block',
-          ...extraStyle
+        onLoad={(e) => {
+          rememberRatio(source, e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
+          setState('ready');
         }}
+        onError={() => !onExpired() && setState('broken')}
       />
-    );
+    </button>
+  );
+}
+
+function Video({ source, url, onExpired }: { source: string; url?: string; onExpired: () => boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [broken, setBroken] = useState(false);
+
+  // A video that scrolled away stops talking.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const seen = new IntersectionObserver(([entry]) => !entry.isIntersecting && !document.fullscreenElement && el.pause(), { threshold: 0.2 });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [url, broken]);
+
+  if (url === '') return <Missing kind="Video" />;
+  if (broken) return <Missing kind="Video" onRetry={() => setBroken(false)} />;
+  return (
+    <video
+      ref={ref}
+      // Phones show no first frame unless a moment is asked for.
+      src={url ? `${url}#t=0.1` : undefined}
+      controls
+      playsInline
+      preload="metadata"
+      aria-label="Video"
+      onLoadedMetadata={(e) => rememberRatio(source, e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
+      onError={() => !onExpired() && setBroken(true)}
+    />
+  );
+}
+
+/** Slides that are swiped with a finger, moved with the buttons, or with the arrow keys. */
+export function Carousel({ slides, style, start = 0 }: { slides: React.ReactNode[]; style?: React.CSSProperties; start?: number }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(start);
+
+  useEffect(() => {
+    if (start && track.current) track.current.scrollTo({ left: start * track.current.clientWidth, behavior: 'instant' });
+  }, [start]);
+
+  const go = (to: number) => {
+    const el = track.current;
+    if (!el || to < 0 || to >= slides.length) return;
+    el.scrollTo({ left: to * el.clientWidth, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
-
-  // ==========================================
-  // CASE A: SINGLE VIDEO
-  // ==========================================
-  if (items.length === 1 && items[0].media_type === 'video') {
-    const resolvedVideoUrl = resolve(items[0].media_url || items[0].url);
-    return (
-      <div style={{ marginTop: '12px', borderRadius: '14px', overflow: 'hidden', border: '1px solid var(--border-color, #263750)', backgroundColor: '#000000', ...FIXED_BOX, aspectRatio: '16 / 9' }}>
-        <video
-          src={resolvedVideoUrl}
-          controls
-          onError={() => renew(items[0].media_url || items[0].url)}
-          preload="metadata"
-          style={{
-            width: '100%',
-            height: '100%',
-            display: 'block'
-          }}
-        />
-      </div>
-    );
-  }
-
-  // ==========================================
-  // CASE B: SINGLE IMAGE
-  // ==========================================
-  if (items.length === 1 || effectiveLayout === 'single') {
-    const single = items[0];
-    const singleUrl = single.media_url || single.url;
-    const resolvedUrl = resolve(singleUrl);
-    const isBroken = brokenMediaMap[single.id || 'single'] || resolvedUrl === '';
-
-    return (
-      <div
-        style={{
-          marginTop: '12px',
-          borderRadius: '14px',
-          overflow: 'hidden',
-          border: '1px solid var(--border-color, #263750)',
-          backgroundColor: 'var(--bg-elevated, #101c2d)',
-          ...FIXED_BOX,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}
-      >
-        {single.media_type === 'video' ? (
-          <video
-            src={resolvedUrl}
-            controls
-            onError={() => renew(singleUrl)}
-            preload="metadata"
-            style={{ width: '100%', height: '100%', display: 'block' }}
-          />
-        ) : isBroken ? (
-          <div
-            style={{
-              padding: '40px 20px',
-              color: '#94a3b8',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              fontSize: '12px'
-            }}
-          >
-            <span style={{ fontSize: '24px' }}>🖼️</span>
-            <span>Image unavailable</span>
-          </div>
-        ) : (
-          <img
-            src={resolvedUrl}
-            alt="Post attachment"
-            loading="lazy"
-            decoding="async"
-            onError={() => failed(single.id || 'single', singleUrl)}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'contain',
-              display: 'block'
-            }}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // ==========================================
-  // CASE C: SWIPEABLE PHOTOS / CAROUSEL
-  // ==========================================
-  if (effectiveLayout === 'carousel') {
-    const total = items.length;
-    const safeIndex = Math.max(0, Math.min(currentIndex, total - 1));
-    const current = items[safeIndex] || items[0];
-
-    const handlePrev = (e?: React.MouseEvent) => {
-      e?.stopPropagation();
-      setCurrentIndex((prev) => Math.max(0, prev - 1));
-    };
-
-    const handleNext = (e?: React.MouseEvent) => {
-      e?.stopPropagation();
-      setCurrentIndex((prev) => Math.min(total - 1, prev + 1));
-    };
-
-    // Touch swipe handlers (respecting vertical scrolling)
-    const onTouchStart = (e: React.TouchEvent) => {
-      setTouchEndX(null);
-      setTouchStartX(e.targetTouches[0].clientX);
-    };
-
-    const onTouchMove = (e: React.TouchEvent) => {
-      setTouchEndX(e.targetTouches[0].clientX);
-    };
-
-    const onTouchEnd = () => {
-      if (touchStartX === null || touchEndX === null) return;
-      const distance = touchStartX - touchEndX;
-      const minSwipeDistance = 40;
-      if (distance > minSwipeDistance && safeIndex < total - 1) {
-        handleNext();
-      } else if (distance < -minSwipeDistance && safeIndex > 0) {
-        handlePrev();
-      }
-    };
-
-    return (
-      <div
-        className="post-media-carousel"
-        style={{
-          marginTop: '12px',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          border: '1px solid var(--border-color, #263750)',
-          backgroundColor: 'var(--bg-elevated, #0f172a)',
-          position: 'relative',
-          userSelect: 'none'
-        }}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-      >
-        {/* Main Current Slide Container */}
-        <div
-          style={{
-            width: '100%',
-            height: '380px',
-            maxHeight: 'clamp(280px, 45vh, 460px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'relative',
-            backgroundColor: '#020617'
-          }}
-        >
-          {current.media_type === 'video' ? (
-            <video
-              src={resolve(current.media_url || current.url)}
-              controls
-              onError={() => renew(current.media_url || current.url)}
-              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-            />
-          ) : (
-            renderItemImage(
-              current,
-              safeIndex,
-              { objectFit: 'contain' },
-              `Photo ${safeIndex + 1} of ${total}`
-            )
-          )}
-
-          {/* Left Arrow Button (Hidden/Disabled on first image) */}
-          {safeIndex > 0 && (
-            <button
-              type="button"
-              onClick={handlePrev}
-              aria-label="Previous image"
-              style={{
-                position: 'absolute',
-                left: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                color: '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                fontSize: '18px',
-                fontWeight: 'bold',
-                zIndex: 10,
-                transition: 'background-color 0.15s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(15, 23, 42, 0.95)')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(15, 23, 42, 0.7)')}
-            >
-              ‹
-            </button>
-          )}
-
-          {/* Right Arrow Button (Hidden/Disabled on last image) */}
-          {safeIndex < total - 1 && (
-            <button
-              type="button"
-              onClick={handleNext}
-              aria-label="Next image"
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                color: '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                fontSize: '18px',
-                fontWeight: 'bold',
-                zIndex: 10,
-                transition: 'background-color 0.15s ease'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(15, 23, 42, 0.95)')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(15, 23, 42, 0.7)')}
-            >
-              ›
-            </button>
-          )}
-
-          {/* Top-Right Position Counter Badge */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '12px',
-              right: '12px',
-              backgroundColor: 'rgba(15, 23, 42, 0.8)',
-              color: '#ffffff',
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '3px 9px',
-              borderRadius: '12px',
-              letterSpacing: '0.5px',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              zIndex: 10
-            }}
-          >
-            {safeIndex + 1} / {total}
-          </div>
-        </div>
-
-        {/* Bottom Dot Pagination */}
-        {total > 1 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              padding: '8px 0',
-              backgroundColor: 'rgba(15, 23, 42, 0.95)'
-            }}
-          >
-            {items.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCurrentIndex(idx);
-                }}
-                aria-label={`Go to slide ${idx + 1}`}
-                style={{
-                  width: idx === safeIndex ? '18px' : '7px',
-                  height: '7px',
-                  borderRadius: '4px',
-                  backgroundColor: idx === safeIndex ? '#38bdf8' : '#64748b',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: 0,
-                  transition: 'all 0.2s ease'
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // ==========================================
-  // CASE D: COLLAGE (2, 3, 4, 5+ IMAGES)
-  // ==========================================
-  const count = items.length;
 
   return (
     <div
-      className={`post-collage collage-${count}`}
-      style={{
-        marginTop: '12px',
-        borderRadius: '16px',
-        overflow: 'hidden',
-        border: '1px solid var(--border-color, #263750)',
-        backgroundColor: 'var(--bg-elevated, #0f172a)'
+      className="post-carousel"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label={`${slides.length} photos`}
+      style={style}
+      onKeyDown={(e) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (!step || (e.target as HTMLElement).tagName === 'VIDEO') return;
+        e.preventDefault();
+        go(at + step);
       }}
     >
-      {/* 2 IMAGES COLLAGE */}
-      {count === 2 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', height: '280px' }}>
-          {items.map((img, idx) => (
-            <div key={img.id || idx} style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-              {renderItemImage(img, idx, {}, `Collage image ${idx + 1}`)}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 3 IMAGES COLLAGE */}
-      {count === 3 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '3px', height: '310px' }}>
-          {/* Big left image */}
-          <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-            {renderItemImage(items[0], 0, {}, 'Collage image 1')}
-          </div>
-          {/* 2 stacked right images */}
-          <div style={{ display: 'grid', gridTemplateRows: '1fr 1fr', gap: '3px', height: '100%' }}>
-            <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-              {renderItemImage(items[1], 1, {}, 'Collage image 2')}
-            </div>
-            <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-              {renderItemImage(items[2], 2, {}, 'Collage image 3')}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4 IMAGES COLLAGE */}
-      {count === 4 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', gap: '3px', height: '320px' }}>
-          {items.map((img, idx) => (
-            <div key={img.id || idx} style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-              {renderItemImage(img, idx, {}, `Collage image ${idx + 1}`)}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 5+ IMAGES COLLAGE */}
-      {count >= 5 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', height: '340px' }}>
-          {/* Top row: 2 images */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px', height: '55%' }}>
-            <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-              {renderItemImage(items[0], 0, {}, 'Collage image 1')}
-            </div>
-            <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-              {renderItemImage(items[1], 1, {}, 'Collage image 2')}
-            </div>
-          </div>
-          {/* Bottom row: 3 images */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3px', height: '45%' }}>
-            {items.slice(2, 5).map((img, idx) => (
-              <div key={img.id || idx} style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-                {renderItemImage(img, idx + 2, {}, `Collage image ${idx + 3}`)}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <div
+        ref={track}
+        className="post-carousel-track"
+        onScroll={(e) => {
+          const next = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth);
+          if (next !== at) setAt(next);
+        }}
+      >
+        {slides.map((slide, i) => (
+          // Slides out of sight cannot be reached with Tab.
+          <div key={i} className="post-carousel-slide" inert={i !== at}>{slide}</div>
+        ))}
+      </div>
+      <button type="button" className="post-carousel-nav is-prev" onClick={() => go(at - 1)} aria-disabled={at === 0} aria-label="Previous photo"><ChevronLeft size={20} /></button>
+      <button type="button" className="post-carousel-nav is-next" onClick={() => go(at + 1)} aria-disabled={at === slides.length - 1} aria-label="Next photo"><ChevronRight size={20} /></button>
+      <span className="post-carousel-count" aria-live="polite"><span className="sinc-visually-hidden">Photo </span>{at + 1}/{slides.length}</span>
+      <span className="post-carousel-dots" aria-hidden="true">{slides.map((_, i) => <i key={i} className={i === at ? 'is-on' : undefined} />)}</span>
     </div>
   );
 }

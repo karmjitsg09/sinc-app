@@ -571,7 +571,7 @@ function AppContent() {
         }
       } else if (prevTab === 'profile') {
         setProfileSubView(prevProfileSubView || 'view');
-        pushRoute({ tab: 'profile', profileSubView: prevProfileSubView || 'view' });
+        pushRoute({ tab: 'profile', profileSubView: prevProfileSubView || 'view', targetUserId: selectedProfileUser?.id });
       } else if (prevTab === 'notifications') {
         pushRoute({ tab: 'notifications' });
       } else {
@@ -580,10 +580,10 @@ function AppContent() {
       setActivePostId(null);
       setPostViewReturnState(null);
     } else {
-      setActiveTab('messages');
-      setMessagesSubView('list');
+      // Opened from a link: there is no screen to go back to, so show the feed.
+      setActiveTab('home');
       setActivePostId(null);
-      pushRoute({ tab: 'messages', messagesSubView: 'list' });
+      pushRoute({ tab: 'home' });
     }
   };
 
@@ -825,7 +825,7 @@ function AppContent() {
               pushRoute({ tab: 'create-post' });
             }}
             onNavigateToPostView={handleNavigateToPostView}
-            showComposer={false}
+            defaultTopic={activeDomainId || 'tech'}
           />
         );
 
@@ -1050,6 +1050,7 @@ function AppContent() {
               setProfileSubView('create-post');
               pushRoute({ tab: 'profile', profileSubView: 'create-post' });
             }}
+            onNavigateToPostView={(post) => handleNavigateToPostView(post.id, { activeTab: 'profile', profileSubView: 'view', initialPost: post })}
             onNavigateToProfile={(u) => handleSelectProfileFromSearch(u, profileOriginTab || 'search')}
             onOpenMenu={handleOpenProfileMenu}
             onOpenProfileDetails={handleOpenProfileDetails}
@@ -1152,7 +1153,7 @@ function AppContent() {
               pushRoute({ tab: 'create-post' });
             }}
             onNavigateToPostView={handleNavigateToPostView}
-            showComposer={false}
+            defaultTopic={activeDomainId || 'tech'}
           />
         );
     }
@@ -1270,7 +1271,7 @@ function AppContent() {
               isVisible={shouldShowBottomNav}
               activeTab={
                 activeTab === 'post-view'
-                  ? postViewReturnState?.activeTab || 'messages'
+                  ? postViewReturnState?.activeTab || 'home'
                   : activeTab === 'update-story-viewer'
                   ? 'home'
                   : activeTab

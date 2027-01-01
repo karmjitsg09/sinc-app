@@ -7,9 +7,8 @@ import { rejectAndBlockUser, unblockUser, blockUser, subscribeToBlockState } fro
 import ReportDialog from '../components/moderation/ReportDialog';
 import Dialog from '../components/moderation/Dialog';
 import RejectFollowRequestModal from '../components/RejectFollowRequestModal';
-import { createPost as createPostService, getPostsByAuthor, subscribeToPostState, FormattedPost } from '../lib/postService';
+import { getPostsByAuthor, subscribeToPostState, FormattedPost } from '../lib/postService';
 import { useCommunityTermsGate } from '../components/moderation/useCommunityTermsGate';
-import { FEED_CATEGORIES } from '../data/mockData';
 import {
   getProfileStats,
   updateBasicProfile,
@@ -28,13 +27,8 @@ import ProfileFollowingModal from '../components/profile/ProfileFollowingModal';
 import ProfileEditModal from '../components/profile/ProfileEditModal';
 import ProfileSetupWizard from '../components/profile/ProfileSetupWizard';
 import VerificationCard from '../components/profile/VerificationCard';
-import PostCardInteractions from '../components/PostCardInteractions';
 import { usePostSummaries } from '../lib/usePostSummaries';
-import PostInsightsModal from '../components/PostInsightsModal';
-import PostMedia from '../components/PostMedia';
-import PostExtras from '../components/PostExtras';
-import ProfileItemPostEmbed from '../components/profile/ProfileItemPostEmbed';
-import { parseProfileItemRef } from '../lib/profileItemPostService';
+import PostCard, { PostCardsLoading } from '../components/post/PostCard';
 import { getUserProjects } from '../lib/projectService';
 import { getExperiencesByUserId } from '../lib/experienceService';
 import { getEducationByUserId } from '../lib/educationService';
@@ -45,7 +39,6 @@ import ProjectsPage from './ProjectsPage';
 import ExperiencePage from './ExperiencePage';
 import EducationPage from './EducationPage';
 import { useQueryClient } from '@tanstack/react-query';
-import { categoryLabel } from '@sinc/shared';
 import { Lock, FileText, FolderGit2, Briefcase, GraduationCap, Info } from 'lucide-react';
 
 export interface ProfileProps {
@@ -53,22 +46,11 @@ export interface ProfileProps {
   onBack?: () => void;
   onOpenConversation?: (conversation: any) => void;
   onOpenCreatePost?: () => void;
+  onNavigateToPostView?: (post: FormattedPost) => void;
   onNavigateToProfile?: (user: any) => void;
   onOpenMenu?: () => void;
   onOpenProfileDetails?: (user: any) => void;
   onViewAllUpdates?: (itemType: string, item: any) => void;
-}
-
-function formatTimeAgo(isoString?: string | null): string {
-  if (!isoString) return 'Just now';
-  const diffMs = Date.now() - new Date(isoString).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
 }
 
 export default function Profile({
@@ -76,6 +58,7 @@ export default function Profile({
   onBack,
   onOpenConversation,
   onOpenCreatePost,
+  onNavigateToPostView,
   onNavigateToProfile,
   onOpenMenu,
   onOpenProfileDetails,
@@ -110,7 +93,6 @@ export default function Profile({
   const [userPosts, setUserPosts] = useState<FormattedPost[]>([]);
   const summaries = usePostSummaries(userPosts, currentUser?.id);
   const [loadingPosts, setLoadingPosts] = useState<boolean>(false);
-  const [insightsPost, setInsightsPost] = useState<FormattedPost | null>(null);
 
   // Modals & Wizard state
   const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
@@ -150,11 +132,6 @@ export default function Profile({
   }, [activeProfileTab, activeUserId, isSelf, projectsList.length, experienceList.length, educationList.length]);
 
   // Create post modal state (internal fallback)
-  const [showCreatePostModal, setShowCreatePostModal] = useState(false);
-  const [postTitle, setPostTitle] = useState('');
-  const [postContent, setPostContent] = useState('');
-  const [postDomain, setPostDomain] = useState('tech');
-  const [isPublishingPost, setIsPublishingPost] = useState(false);
 
   // Ref and wheel forwarding for pinned profile header & scrollable lower body
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
@@ -577,38 +554,6 @@ export default function Profile({
     setIsWizardOpen(true);
   };
 
-  // Internal Post Creation
-  const handlePublishPost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!postContent.trim()) return;
-
-    setIsPublishingPost(true);
-    try {
-      if (currentUser?.id && !(await terms.ensureAccepted(currentUser.id))) return;
-      const newPost = await createPostService({
-        authorId: currentUser?.id,
-        content: postContent.trim(),
-        title: postTitle.trim(),
-        domain: postDomain
-      });
-
-      setShowCreatePostModal(false);
-      setPostTitle('');
-      setPostContent('');
-
-      if (newPost) {
-        setUserPosts((prev) => [newPost, ...prev]);
-        setStats((prev) => ({ ...prev, postsCount: prev.postsCount + 1 }));
-        toast.success('Post published successfully.');
-      }
-    } catch (err: any) {
-      console.error('[Profile] Publish post error:', err);
-      toast.error(err.message || 'Failed to publish post.');
-    } finally {
-      setIsPublishingPost(false);
-    }
-  };
-
   // Loading State
   if (loadingProfile && !profileData) {
     return (
@@ -712,7 +657,7 @@ export default function Profile({
             onBlock={!isSelf && currentUser?.id ? () => setConfirmBlock(true) : undefined}
             onStartChat={handleStartChat}
             onOpenEdit={() => setIsWizardOpen(true)}
-            onOpenCreatePost={() => onOpenCreatePost ? onOpenCreatePost() : setShowCreatePostModal(true)}
+            onOpenCreatePost={() => onOpenCreatePost?.()}
             onOpenMenu={onOpenMenu}
             onBack={onBack}
             stats={stats}
@@ -826,7 +771,7 @@ export default function Profile({
                   {isSelf && (
                     <button
                       type="button"
-                      onClick={() => onOpenCreatePost ? onOpenCreatePost() : setShowCreatePostModal(true)}
+                      onClick={() => onOpenCreatePost?.()}
                       className="section-add-btn"
                     >
                       + Add Post
@@ -835,7 +780,7 @@ export default function Profile({
                 </div>
 
                 {loadingPosts ? (
-                  <div className="section-loading-text">Loading posts...</div>
+                  <PostCardsLoading />
                 ) : userPosts.length === 0 ? (
                   <div className="section-empty-box">
                     {isSelf ? 'You have not posted yet. Share a project, a question or something you learned.' : 'No posts yet.'}
@@ -844,7 +789,7 @@ export default function Profile({
                         <button
                           type="button"
                           className="sinc-btn sinc-btn-primary sinc-empty-action"
-                          onClick={() => onOpenCreatePost ? onOpenCreatePost() : setShowCreatePostModal(true)}
+                          onClick={() => onOpenCreatePost?.()}
                         >
                           Write your first post
                         </button>
@@ -853,67 +798,21 @@ export default function Profile({
                   </div>
                 ) : (
                   <div className="profile-posts-list">
-                    {userPosts.map((post) => {
-                      const isOwner = !!(currentUser?.id && (post.user_id === currentUser.id || post.author_id === currentUser.id));
-
-                      return (
-                        <div key={post.id} className="profile-post-item-card">
-                          <div className="profile-post-item-top">
-                            {categoryLabel(post.domain_id || post.domain) && (
-                              <span className="profile-post-domain-badge">{categoryLabel(post.domain_id || post.domain)}</span>
-                            )}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              {isOwner && (
-                                <button
-                                  type="button"
-                                  className="post-info-btn"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setInsightsPost(post);
-                                  }}
-                                  title="Post Insights"
-                                  aria-label="Post Insights"
-                                >
-                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <line x1="12" y1="16" x2="12" y2="12"></line>
-                                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                                  </svg>
-                                </button>
-                              )}
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                {formatTimeAgo(post.created_at)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {(() => {
-                            const { caption, itemRef } = parseProfileItemRef(post.content);
-                            return (
-                              <>
-                                {caption && (
-                                  <p className="profile-post-caption-text">{caption}</p>
-                                )}
-                                {itemRef && <ProfileItemPostEmbed itemRef={itemRef} />}
-                              </>
-                            );
-                          })()}
-
-                          {/* Post Media */}
-                          <PostMedia
-                            media={post.media}
-                            layout={post.layout}
-                            legacyImageUrl={post.mediaUrl || post.media_url || post.image_url}
-                            legacyVideoUrl={post.video_url}
-                            postType={post.post_type}
-                          />
-                          <PostExtras post={post} />
-
-                          {/* Social Interactions */}
-                          <PostCardInteractions post={post} initialSummary={summaries[post.id]} disableIndividualFetch />
-                        </div>
-                      );
-                    })}
+                    {userPosts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        summary={summaries[post.id]}
+                        onOpen={onNavigateToPostView}
+                        onNavigateToProfile={onNavigateToProfile}
+                        onChanged={(saved) => setUserPosts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))}
+                        onGone={(gone) => {
+                          const left = userPosts.filter((p) => !gone(p));
+                          setUserPosts(left);
+                          setStats((prev) => ({ ...prev, postsCount: Math.max(0, prev.postsCount - (userPosts.length - left.length)) }));
+                        }}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
@@ -1046,156 +945,6 @@ export default function Profile({
           onClose={() => setShowFollowingModal(false)}
           onSelectUser={(user) => {
             if (onNavigateToProfile) onNavigateToProfile(user);
-          }}
-        />
-      )}
-
-      {/* INTERNAL CREATE POST MODAL OVERLAY */}
-      {showCreatePostModal && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.45)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 2500,
-            padding: '20px'
-          }}
-          onClick={() => setShowCreatePostModal(false)}
-        >
-          <div
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              borderRadius: '20px',
-              width: '100%',
-              maxWidth: '520px',
-              padding: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.15)',
-              border: '1px solid var(--border-app, #b5d2fd)'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-main, #1e3860)' }}>
-                Create New Post
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowCreatePostModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer', color: 'var(--text-muted)' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handlePublishPost} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                  Post Title (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Give your post a title..."
-                  value={postTitle}
-                  onChange={(e) => setPostTitle(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--sinc-border-strong)',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                  Domain / Category
-                </label>
-                <select
-                  value={postDomain}
-                  onChange={(e) => setPostDomain(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--sinc-border-strong)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    backgroundColor: 'var(--bg-card)'
-                  }}
-                >
-                  {FEED_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-                  Content *
-                </label>
-                <textarea
-                  rows={4}
-                  placeholder="What's on your mind? Share thoughts, code snippets, or ideas..."
-                  value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--sinc-border-strong)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    resize: 'vertical'
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
-                <button
-                  type="submit"
-                  className="profile-btn-primary"
-                  disabled={isPublishingPost}
-                  style={{ flex: 1 }}
-                >
-                  {isPublishingPost ? 'Publishing...' : 'Publish Post'}
-                </button>
-                <button
-                  type="button"
-                  className="profile-btn-secondary"
-                  onClick={() => setShowCreatePostModal(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* POST INSIGHTS MODAL (OWNER-ONLY WITH DELETE POST) */}
-      {insightsPost && currentUser && (
-        <PostInsightsModal
-          post={insightsPost}
-          postId={insightsPost.id}
-          ownerId={currentUser.id}
-          onClose={() => setInsightsPost(null)}
-          onNavigateToProfile={onNavigateToProfile}
-          onPostDeleted={(deletedId) => {
-            setUserPosts((prev) => prev.filter((p) => p.id !== deletedId));
-            setStats((prev) => ({ ...prev, postsCount: Math.max(0, prev.postsCount - 1) }));
-            setInsightsPost(null);
           }}
         />
       )}

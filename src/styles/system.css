@@ -553,10 +553,6 @@
 .sinc-app-shell button:not(:disabled):active { transition-duration: 60ms; }
 
 /* Avatars with initials: always centered, sized to their circle */
-.sinc-app-shell :is(.post-author-avatar, .profile-main-avatar, .notif-avatar, .active-chat-avatar) {
-  display: grid !important;
-  place-items: center;
-}
 
 /* Cards share one surface, border and elevation */
 .sinc-app-shell :is(.post-card, .content-card, .profile-section-card, .profile-completion-card, .domain-card-v2, .settings-panel-card) {
@@ -570,14 +566,6 @@
 }
 
 /* 10. Page refinements ----------------------------------------------------------------- */
-
-/* Feed post card: long names never push the handle onto two lines */
-.sinc-app-shell .post-author-details { min-width: 0; }
-.sinc-app-shell .post-author-details :is(.post-author-name, h3, h4, strong) {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 /* Profile header */
 .sinc-app-shell .profile-main-avatar {

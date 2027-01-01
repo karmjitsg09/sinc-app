@@ -79,6 +79,20 @@ Mobile primitives live in `apps/mobile/src/components/ui.tsx`: AppText, Button (
 secondary, ghost, danger; loading state), TextField (label, error, password toggle), Card,
 Avatar (image or initials), Chip, Divider, EmptyState, ErrorState, LoadingState, FormError.
 
+## Posts
+
+One card shows a post everywhere on the web: `src/components/post/PostCard.tsx`, styled in
+`src/styles/posts.css`. It measures its own width, so it also fits inside a profile section.
+
+- A picture keeps its own shape. New uploads carry their size in the file name
+  (`<id>_<width>x<height>.jpg`), so the space is reserved before the picture arrives and nothing jumps.
+  Shapes taller than 4:5 or wider than 3:1 are fitted with a blurred copy behind them, never cropped or barred.
+- A choice (like, save, comment) shows at once and is taken back with a message when it could not be saved.
+- On phones posts run from edge to edge, menus open from the bottom, and icon labels drop away but stay readable
+  to screen readers.
+
+`tests/e2e/feed.mjs` covers every action on a post.
+
 ## Accessibility rules
 
 - Visible focus ring on every interactive element (`:focus-visible`, 2 px brand ring plus offset).

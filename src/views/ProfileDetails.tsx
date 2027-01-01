@@ -21,12 +21,8 @@ import ProfileEducation from '../components/profile/ProfileEducation';
 import ProfileCertifications from '../components/profile/ProfileCertifications';
 import ProfileAchievements from '../components/profile/ProfileAchievements';
 import ProfileDomains from '../components/profile/ProfileDomains';
-import PostCardInteractions from '../components/PostCardInteractions';
 import { usePostSummaries } from '../lib/usePostSummaries';
-import PostMedia from '../components/PostMedia';
-import PostExtras from '../components/PostExtras';
-import ProfileItemPostEmbed from '../components/profile/ProfileItemPostEmbed';
-import { parseProfileItemRef } from '../lib/profileItemPostService';
+import PostCard from '../components/post/PostCard';
 
 function getInitials(name?: string) {
   if (!name) return 'U';
@@ -37,18 +33,6 @@ function getInitials(name?: string) {
     .join('')
     .substring(0, 2)
     .toUpperCase();
-}
-
-function formatTimeAgo(isoString?: string | null) {
-  if (!isoString) return 'Just now';
-  const diffMs = Date.now() - new Date(isoString).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
 }
 
 export interface ProfileDetailsProps {
@@ -1090,60 +1074,16 @@ export default function ProfileDetails({
                       No posts created yet.
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                      {userPosts.map((post) => {
-                        const { caption, itemRef } = parseProfileItemRef(post.content);
-
-                        return (
-                          <div
-                            key={post.id}
-                            style={{
-                              padding: '16px',
-                              backgroundColor: 'var(--bg-surface-secondary)',
-                              border: '1px solid var(--sinc-border-strong)',
-                              borderRadius: '14px'
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                              <span
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                  textTransform: 'uppercase',
-                                  backgroundColor: 'var(--sinc-brand-surface)',
-                                  color: 'var(--text-link)',
-                                  padding: '2px 8px',
-                                  borderRadius: '8px'
-                                }}
-                              >
-                                {post.domain_id || post.domain || 'Tech'}
-                              </span>
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                {formatTimeAgo(post.created_at)}
-                              </span>
-                            </div>
-
-                            {caption && (
-                              <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.45, margin: '0 0 8px 0', whiteSpace: 'pre-line' }}>
-                                {caption}
-                              </p>
-                            )}
-
-                            {itemRef && <ProfileItemPostEmbed itemRef={itemRef} />}
-
-                            <PostMedia
-                              media={post.media}
-                              layout={post.layout}
-                              legacyImageUrl={post.mediaUrl || post.media_url || post.image_url}
-                              legacyVideoUrl={post.video_url}
-                              postType={post.post_type}
-                            />
-                            <PostExtras post={post} />
-
-                            <PostCardInteractions post={post} initialSummary={summaries[post.id]} disableIndividualFetch />
-                          </div>
-                        );
-                      })}
+                    <div className="profile-posts-list">
+                      {userPosts.map((post) => (
+                        <PostCard
+                          key={post.id}
+                          post={post}
+                          summary={summaries[post.id]}
+                          onChanged={(saved) => setUserPosts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))}
+                          onGone={(gone) => setUserPosts((prev) => prev.filter((p) => !gone(p)))}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>

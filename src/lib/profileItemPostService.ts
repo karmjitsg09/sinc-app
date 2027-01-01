@@ -172,6 +172,10 @@ export function parseProfileItemRef(content: string | null | undefined): ParsedP
   };
 }
 
+/** The same post with other words; a shared profile item stays attached. */
+export const replaceCaption = (content: string, caption: string): string =>
+  [caption.trim(), content.match(MARKER)?.[0]].filter(Boolean).join('\n\n');
+
 export interface CreateProfileItemPostParams {
   userId: string;
   itemType: string;

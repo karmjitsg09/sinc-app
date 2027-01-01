@@ -1,313 +1,67 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, FileX2, WifiOff } from 'lucide-react';
+import PostCard, { PostCardsLoading } from '../components/post/PostCard';
 import { getPostById, FormattedPost } from '../lib/postService';
-import { useAuth } from '../context/AuthContext';
-import PostCardInteractions from '../components/PostCardInteractions';
-import PostInsightsModal from '../components/PostInsightsModal';
-import PostMedia from '../components/PostMedia';
-import PostExtras from '../components/PostExtras';
-import ProfileItemPostEmbed from '../components/profile/ProfileItemPostEmbed';
-import { categoryLabel } from '@sinc/shared';
-import { parseProfileItemRef } from '../lib/profileItemPostService';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
-
-function formatTimeAgo(isoString?: string | null): string {
-  if (!isoString) return 'Just now';
-  const diffMs = Date.now() - new Date(isoString).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
 
 export interface PostViewProps {
   postId?: string | null;
+  /** The post as the list showed it, so the page opens without waiting. */
   initialPost?: FormattedPost | null;
   onBack?: () => void;
   onNavigateToProfile?: (user: any) => void;
 }
 
+/** One post with its comments. */
 export default function PostView({ postId, initialPost = null, onBack, onNavigateToProfile }: PostViewProps) {
-  const { user: currentUser } = useAuth();
   const [post, setPost] = useState<FormattedPost | null>(initialPost);
-  const [loading, setLoading] = useState<boolean>(!initialPost);
-  const [notFound, setNotFound] = useState<boolean>(false);
-  const [showInsights, setShowInsights] = useState<boolean>(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'gone' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
-
-    async function loadPost() {
-      if (!postId) {
-        setNotFound(true);
-        setLoading(false);
-        return;
-      }
-
-      // Only show full blocking loader if we have no initial post data
-      if (!initialPost && !post) {
-        setLoading(true);
-      }
-      setNotFound(false);
-
-      try {
-        const data = await getPostById(postId);
-        if (isMounted) {
-          if (data) {
-            setPost(data);
-            setNotFound(false);
-          } else if (!initialPost && !post) {
-            setPost(null);
-            setNotFound(true);
-          }
-          setLoading(false);
-        }
-      } catch (err) {
+    setStatus('loading');
+    (postId ? getPostById(postId) : Promise.resolve(null)).then(
+      (found) => {
+        if (!isMounted) return;
+        setPost(found);
+        setStatus(found ? 'ready' : 'gone');
+      },
+      (err) => {
         console.error('[PostView] Error loading post:', err);
-        if (isMounted) {
-          if (!initialPost && !post) {
-            setPost(null);
-            setNotFound(true);
-          }
-          setLoading(false);
-        }
+        if (isMounted) setStatus('failed');
       }
-    }
-
-    loadPost();
-
+    );
     return () => {
       isMounted = false;
     };
-  }, [postId]);
+  }, [postId, attempt]);
 
-  const initials = (post?.author || 'User')
-    .split(' ')
-    .filter(Boolean)
-    .map((n) => n[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase();
-
+  const shown = post?.id === postId ? post : null;
   return (
-    <div className="main-content post-view-page">
-      <div className="content-card post-view-container">
-        {/* Navigation Top Row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', flexShrink: 0 }}>
-          <button
-            type="button"
-            className="back-btn"
-            onClick={onBack}
-            aria-label="Back"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--text-main, #1e3860)',
-              fontWeight: 600,
-              fontSize: '14px',
-              padding: '4px 8px',
-              borderRadius: '8px'
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
-            <span>Back</span>
-          </button>
-          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main, #1e3860)' }}>
-            Post
-          </span>
-          <div style={{ width: '40px' }} /> {/* Spacer for balance */}
-        </div>
-
-        {/* Loading State */}
-        {loading && (
-          <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', fontSize: '14px' }}>
-            Loading post...
-          </div>
-        )}
-
-        {/* Not Found State */}
-        {!loading && (notFound || !post) && (
-          <div style={{ padding: '40px 20px', textAlign: 'center' }}>
-            <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</div>
-            <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main, #1e3860)', margin: '0 0 8px 0' }}>
-              This post is no longer available.
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 20px 0' }}>
-              The post may have been deleted or the link is invalid.
-            </p>
-            <button
-              type="button"
-              onClick={onBack}
-              style={{
-                padding: '8px 20px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--sinc-brand)',
-                color: '#ffffff',
-                border: 'none',
-                fontWeight: 600,
-                fontSize: '13px',
-                cursor: 'pointer'
-              }}
-            >
-              Go Back
-            </button>
-          </div>
-        )}
-
-        {/* Loaded Post Display */}
-        {!loading && post && (
-          <div className="feed-card-inner post-view-card">
-            {/* Domain Badge & Timestamp */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <span
-                style={{
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  backgroundColor: 'var(--sinc-brand-surface)',
-                  color: 'var(--text-link)',
-                  padding: '4px 12px',
-                  borderRadius: '10px'
-                }}
-              >
-                {categoryLabel(post.domain) ?? 'Post'}
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {currentUser?.id && (post.user_id === currentUser.id || post.author_id === currentUser.id) && (
-                  <button
-                    type="button"
-                    className="post-info-btn"
-                    onClick={() => setShowInsights(true)}
-                    title="Post Insights"
-                    aria-label="Post Insights"
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: '2px 4px',
-                      color: 'var(--text-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: '50%',
-                      transition: 'color 0.15s ease, background-color 0.15s ease'
-                    }}
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="12" y1="16" x2="12" y2="12"></line>
-                      <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                    </svg>
-                  </button>
-                )}
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  {formatTimeAgo(post.created_at)}
-                </span>
-              </div>
-            </div>
-
-            {/* Author Row */}
-            <div className="feed-user-row" style={{ marginBottom: '14px' }}>
-              <div
-                style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '50%',
-                  backgroundColor: 'var(--sinc-brand-surface-strong)',
-                  border: '1.5px solid var(--border-color)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  color: 'var(--text-primary)',
-                  overflow: 'hidden',
-                  flexShrink: 0
-                }}
-              >
-                {post.avatar_url || post.avatarUrl ? (
-                  <img src={(post.avatar_url || post.avatarUrl) ?? undefined} alt={post.author} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                  <span>{initials}</span>
-                )}
-              </div>
-
-              <div className="feed-user-lines" style={{ marginLeft: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main, #1e3860)' }}>
-                    {post.author} <VerifiedBadge userId={post.user_id || post.author_id} />
-                  </span>
-                  {post.username && (
-                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      @{post.username}
-                    </span>
-                  )}
-                </div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted, #7b98bd)' }}>
-                  {post.role || 'Member'}
-                </span>
-              </div>
-            </div>
-
-            {/* Post Content */}
-            <div className="feed-post-lines" style={{ marginBottom: '16px' }}>
-              {(() => {
-                const { caption, itemRef } = parseProfileItemRef(post.content);
-                return (
-                  <>
-                    {caption && (
-                      <p style={{ fontSize: '14px', color: 'var(--text-main, #1e3860)', lineHeight: 1.6, margin: '0 0 12px 0', whiteSpace: 'pre-line', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                        {caption}
-                      </p>
-                    )}
-                    {itemRef && <ProfileItemPostEmbed itemRef={itemRef} />}
-                  </>
-                );
-              })()}
-
-              {/* Media: Single Image, Video, Collage, or Carousel */}
-              <PostMedia
-                media={post.media}
-                layout={post.layout}
-                legacyImageUrl={post.mediaUrl || post.media_url || post.image_url}
-                legacyVideoUrl={post.video_url}
-                postType={post.post_type}
-              />
-
-              <PostExtras post={post} />
-            </div>
-
-            {/* Social Interaction Buttons (Like, Comment, Share, Save) */}
-            <PostCardInteractions post={post} />
-          </div>
-        )}
-
-        {/* Dedicated Post Insights Modal (Owner-Only) */}
-        {showInsights && currentUser && post && (
-          <PostInsightsModal
-            post={post}
-            postId={post.id}
-            ownerId={currentUser.id}
-            onClose={() => setShowInsights(false)}
-            onNavigateToProfile={onNavigateToProfile}
-            onPostDeleted={() => {
-              setShowInsights(false);
-              if (onBack) {
-                onBack();
-              }
-            }}
-          />
-        )}
+    <div className="post-page">
+      <div className="post-page-bar">
+        <button type="button" className="sinc-btn sinc-btn-ghost" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />Back</button>
+        <h1 className="sinc-visually-hidden">Post</h1>
       </div>
+      {shown ? (
+        <PostCard key={shown.id} post={shown} detail onNavigateToProfile={onNavigateToProfile} onChanged={setPost} onGone={() => onBack?.()} />
+      ) : status === 'loading' ? (
+        <PostCardsLoading count={1} />
+      ) : status === 'failed' ? (
+        <div className="sinc-empty-state feed-state" role="alert">
+          <WifiOff size={28} aria-hidden="true" />
+          <h2 className="sinc-empty-state-title">This post could not be loaded</h2>
+          <p className="sinc-empty-state-body">Check your connection and try again.</p>
+          <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => setAttempt(attempt + 1)}>Try again</button>
+        </div>
+      ) : (
+        <div className="sinc-empty-state feed-state">
+          <FileX2 size={28} aria-hidden="true" />
+          <h2 className="sinc-empty-state-title">This post is not available</h2>
+          <p className="sinc-empty-state-body">It may have been deleted, or only the author's followers can see it.</p>
+          <button type="button" className="sinc-btn sinc-btn-primary" onClick={onBack}>Go back</button>
+        </div>
+      )}
     </div>
   );
 }

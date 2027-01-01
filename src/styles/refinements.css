@@ -230,37 +230,6 @@ p {
   cursor: default !important;
 }
 
-/* ---------- Feed cards ---------- */
-.feed-post-card {
-  border-color: var(--sinc-border-subtle);
-  box-shadow: var(--sinc-shadow-sm);
-  transition: border-color var(--sinc-duration-normal) var(--sinc-ease-standard), box-shadow var(--sinc-duration-normal) var(--sinc-ease-standard);
-}
-
-.feed-post-card:hover {
-  border-color: var(--sinc-border);
-  box-shadow: var(--sinc-shadow-md);
-  transform: none;
-}
-
-.post-domain-badge {
-  font: var(--sinc-text-caption);
-  letter-spacing: 0.01em;
-  color: var(--text-link);
-  background: var(--sinc-brand-surface);
-  border: 1px solid color-mix(in srgb, var(--sinc-brand) 30%, transparent);
-  border-radius: var(--sinc-radius-full);
-  padding: 2px 10px;
-  white-space: nowrap;
-}
-
-.post-caption-text {
-  font: var(--sinc-text-body);
-  color: var(--sinc-text-primary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

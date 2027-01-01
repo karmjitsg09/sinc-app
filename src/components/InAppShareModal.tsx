@@ -1,295 +1,103 @@
-import React, { useState, useEffect } from 'react';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Check, Link as LinkIcon, Search, Share2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { getAppProfiles, sharePost } from '../lib/postInteractionService';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
+import { copyPostLink, postLink } from '../lib/postLink';
+import Dialog from './moderation/Dialog';
+import PersonRow, { PersonRowsLoading } from './post/PersonRow';
 
 export interface InAppShareModalProps {
   postId: string;
-  postAuthorId?: string;
   onClose: () => void;
-  onShareSuccess?: (shareCount?: number) => void;
+  /** Called for each member who had not received the post before. */
+  onShared: () => void;
 }
 
-export default function InAppShareModal({ postId, postAuthorId, onClose, onShareSuccess }: InAppShareModalProps) {
-  const { user: currentUser } = useAuth();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [profiles, setProfiles] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [isSharing, setIsSharing] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
-
+/** Send a post to one or more members as a message, or take its link elsewhere. */
+export default function InAppShareModal({ postId, onClose, onShared }: InAppShareModalProps) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
+  const [sent, setSent] = useState<Record<string, 'sending' | 'sent'>>({});
   useEffect(() => {
-    let isMounted = true;
-    async function load() {
-      if (!currentUser?.id) return;
-      setLoading(true);
-      const list = await getAppProfiles(currentUser.id, searchQuery);
-      if (isMounted) {
-        setProfiles(list);
-        setLoading(false);
-      }
-    }
+    const timer = setTimeout(() => setSearch(typed.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
 
-    const timer = setTimeout(() => {
-      load();
-    }, 200);
+  const { data: people, isPending, isError, refetch } = useQuery({
+    queryKey: ['share-people', user?.id, search],
+    queryFn: () => getAppProfiles(user!.id, search),
+    enabled: !!user?.id,
+    placeholderData: keepPreviousData,
+  });
 
-    return () => {
-      isMounted = false;
-      clearTimeout(timer);
-    };
-  }, [currentUser?.id, searchQuery]);
-
-  const handleShareSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage('');
-    setStatusMessage('');
-
-    if (!selectedUserId) {
-      setErrorMessage('Please select a user to share this post with.');
-      return;
-    }
-
-    if (!currentUser?.id || !postId) {
-      setErrorMessage('You must be logged in to share posts.');
-      return;
-    }
-
-    setIsSharing(true);
-
+  const send = async (person: { id: string; name: string }) => {
+    if (!user?.id || sent[person.id]) return;
+    setSent((now) => ({ ...now, [person.id]: 'sending' }));
     try {
-      const res = await sharePost(postId, currentUser.id, selectedUserId, postAuthorId);
-      setIsSharing(false);
-      setStatusMessage('✓ Post shared successfully!');
-
-      if (onShareSuccess) {
-        onShareSuccess(res?.shareCount);
-      }
-
-      setTimeout(() => {
-        onClose();
-      }, 1000);
-    } catch (err: any) {
+      if (await sharePost(postId, user.id, person.id)) onShared();
+      setSent((now) => ({ ...now, [person.id]: 'sent' }));
+    } catch (err) {
       console.error('[InAppShareModal] Share error:', err);
-      setIsSharing(false);
-      setErrorMessage(err.message || 'Failed to share post. Please try again.');
+      setSent(({ [person.id]: _, ...rest }) => rest);
+      toast.error(`Could not send the post to ${person.name}. Please try again.`);
+    }
+  };
+
+  const shareElsewhere = async () => {
+    try {
+      await navigator.share({ url: postLink(postId) });
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') toast.error('Could not open the share menu. Copy the link instead.');
     }
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.45)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2000,
-        padding: '20px'
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          borderRadius: '24px',
-          width: '100%',
-          maxWidth: '460px',
-          padding: '24px',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.18)',
-          border: '1.5px solid var(--border-app, #b5d2fd)',
-          display: 'flex',
-          flexDirection: 'column',
-          maxHeight: '85vh'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexShrink: 0 }}>
-          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--text-main, #1e3860)' }}>
-            Share Post
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--text-muted)' }}
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Status / Error Banner */}
-        {statusMessage && (
-          <div style={{ padding: '10px 14px', backgroundColor: 'var(--sinc-success-surface)', color: 'var(--sinc-success)', borderRadius: '12px', fontSize: '13px', fontWeight: '600', marginBottom: '14px', flexShrink: 0 }}>
-            {statusMessage}
-          </div>
-        )}
-
-        {errorMessage && (
-          <div style={{ padding: '10px 14px', backgroundColor: 'var(--sinc-danger-surface)', color: 'var(--sinc-danger)', border: '1px solid var(--danger-border)', borderRadius: '12px', fontSize: '13px', fontWeight: '600', marginBottom: '14px', flexShrink: 0 }}>
-            {errorMessage}
-          </div>
-        )}
-
-        {/* Search Input */}
-        <div style={{ marginBottom: '14px', flexShrink: 0 }}>
-          <input
-            type="text"
-            placeholder="Search people..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '10px 14px',
-              borderRadius: '14px',
-              border: '1px solid var(--border-app, #b5d2fd)',
-              fontSize: '13px',
-              outline: 'none',
-              backgroundColor: 'var(--bg-surface-secondary)'
-            }}
-          />
-        </div>
-
-        {/* User Selection List */}
-        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px', minHeight: '160px', paddingRight: '4px' }}>
-          {loading ? (
-            <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)', fontSize: '13px' }}>
-              Loading users...
-            </div>
-          ) : profiles.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)', fontSize: '13px', fontStyle: 'italic' }}>
-              No matching users found.
-            </div>
-          ) : (
-            profiles.map((p) => {
-              const isSelected = selectedUserId === p.id;
-              const initials = (p.name || 'User')
-                .split(' ')
-                .filter(Boolean)
-                .map((n: string) => n[0])
-                .join('')
-                .substring(0, 2)
-                .toUpperCase();
-
-              return (
-                <div
-                  key={p.id}
-                  onClick={() => setSelectedUserId(p.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 14px',
-                    borderRadius: '14px',
-                    border: `1.5px solid ${isSelected ? 'var(--sinc-brand)' : 'var(--border-color)'}`,
-                    backgroundColor: isSelected ? 'var(--sinc-brand-surface)' : 'var(--bg-card)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '50%',
-                        backgroundColor: 'var(--sinc-brand-surface-strong)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: '700',
-                        fontSize: '12px',
-                        color: 'var(--text-primary)',
-                        overflow: 'hidden',
-                        flexShrink: 0
-                      }}
-                    >
-                      {p.avatar_url || p.avatarUrl ? (
-                        <img src={p.avatar_url || p.avatarUrl} loading="lazy" decoding="async" alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        initials
-                      )}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--text-main, #1e3860)' }}>
-                        {p.name} <VerifiedBadge userId={p.id} size={14} />
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted, #7b98bd)' }}>
-                        @{p.username || 'user'} • {p.role || 'Member'}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      border: `2px solid ${isSelected ? 'var(--sinc-brand)' : 'var(--sinc-border-strong)'}`,
-                      backgroundColor: isSelected ? 'var(--sinc-brand)' : 'transparent',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#ffffff',
-                      fontSize: '11px',
-                      fontWeight: '700'
-                    }}
-                  >
-                    {isSelected && '✓'}
-                  </div>
-                </div>
-              );
-            })
+    <Dialog
+      open
+      onClose={onClose}
+      title="Share post"
+      footer={
+        <div className="share-links">
+          <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => void copyPostLink(postId)}><LinkIcon size={17} aria-hidden="true" />Copy link</button>
+          {typeof navigator !== 'undefined' && 'share' in navigator && (
+            <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => void shareElsewhere()}><Share2 size={17} aria-hidden="true" />More options</button>
           )}
         </div>
-
-        {/* Modal Actions */}
-        <div style={{ display: 'flex', gap: '10px', flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              flex: 1,
-              padding: '10px 16px',
-              borderRadius: '14px',
-              border: '1px solid var(--sinc-border-strong)',
-              backgroundColor: 'var(--bg-card)',
-              color: 'var(--text-secondary)',
-              fontWeight: '600',
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleShareSubmit}
-            disabled={!selectedUserId || isSharing}
-            style={{
-              flex: 1,
-              padding: '10px 16px',
-              borderRadius: '14px',
-              border: 'none',
-              backgroundColor: selectedUserId ? 'var(--sinc-brand)' : '#94a3b8',
-              color: '#ffffff',
-              fontWeight: '700',
-              fontSize: '13px',
-              cursor: selectedUserId ? 'pointer' : 'default',
-              transition: 'background 0.15s ease'
-            }}
-          >
-            {isSharing ? 'Sharing...' : 'Share'}
-          </button>
-        </div>
+      }
+    >
+      <label className="share-search">
+        <Search size={18} aria-hidden="true" />
+        <input data-autofocus type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search people" aria-label="Search people" />
+      </label>
+      <div className="share-people">
+        {isPending ? (
+          <PersonRowsLoading />
+        ) : isError ? (
+          <p className="comments-note" role="alert">People could not be loaded. <button type="button" className="comment-act" onClick={() => void refetch()}>Try again</button></p>
+        ) : people.length === 0 ? (
+          <p className="comments-note">{search ? `Nobody found for “${search}”.` : 'There is nobody to send this to yet.'}</p>
+        ) : (
+          <ul className="person-list">
+            {people.map((p) => (
+              <PersonRow
+                key={p.id}
+                person={p}
+                action={
+                  <button type="button" className={`sinc-btn ${sent[p.id] === 'sent' ? 'sinc-btn-ghost' : 'sinc-btn-primary'} share-send`} onClick={() => void send(p)} disabled={!!sent[p.id]} aria-label={sent[p.id] === 'sent' ? `Sent to ${p.name}` : `Send to ${p.name}`}>
+                    {sent[p.id] === 'sent' ? <><Check size={16} aria-hidden="true" />Sent</> : sent[p.id] ? 'Sending…' : 'Send'}
+                  </button>
+                }
+              />
+            ))}
+          </ul>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }

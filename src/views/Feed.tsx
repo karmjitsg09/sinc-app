@@ -1,33 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AlertCircle, ArrowUp, MessageSquarePlus, WifiOff, X } from 'lucide-react';
 import { FEED_CATEGORIES, getCategoryMatchValues } from '../data/mockData';
 import { getPostsByDomain, getPostById, subscribeToPosts, FormattedPost } from '../lib/postService';
 import { usePostSummaries } from '../lib/usePostSummaries';
 import { useAuth } from '../context/AuthContext';
-import PostCardInteractions from '../components/PostCardInteractions';
-import PostInsightsModal from '../components/PostInsightsModal';
-import PostMedia from '../components/PostMedia';
-import PostExtras from '../components/PostExtras';
-import ProfileItemPostEmbed from '../components/profile/ProfileItemPostEmbed';
-import { parseProfileItemRef } from '../lib/profileItemPostService';
+import PostCard, { PostCardsLoading } from '../components/post/PostCard';
 import UpdatesStories, { UpdateGroup } from '../components/UpdatesStories';
 import TrendingTopicsWidget from '../components/TrendingTopicsWidget';
-import WhoToFollowWidget, { WhoToFollowUser } from '../components/WhoToFollowWidget';
+import WhoToFollowWidget from '../components/WhoToFollowWidget';
 import QuickPostComposer from '../components/QuickPostComposer';
-import { categoryLabel as topicLabel } from '@sinc/shared';
-import {
-  Link as LinkIcon,
-  BarChart2,
-  Sparkles,
-  CheckCircle2,
-  AlertCircle,
-  MoreHorizontal,
-  Copy,
-  Flag
-} from 'lucide-react';
-import ReportDialog from '../components/moderation/ReportDialog';
-import { blockUser } from '../lib/blockService';
-import { showToastSuccess, showToastError } from '../context/ToastContext';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
+
+const PAGE = 15;
 
 export interface FeedProps {
   selectedFeedCategory?: string;
@@ -40,26 +23,15 @@ export interface FeedProps {
   onNavigateToProfile?: (user: { id?: string; name?: string; [key: string]: any }) => void;
   onOpenCreatePost?: (type: string) => void;
   onNavigateToPostView?: (postId: string, options?: { activeTab?: string; initialPost?: any }) => void;
-  showComposer?: boolean;
+  /** The topic a new post starts with while the feed shows all topics. */
+  defaultTopic?: string;
 }
 
-function formatTimeAgo(isoString?: string | null): string {
-  if (!isoString) return 'Just now';
-  const diffMs = Date.now() - new Date(isoString).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
-
-function getCategoryLabel(categoryId?: string): string {
-  if (!categoryId || categoryId === 'all') return 'All';
-  const found = FEED_CATEGORIES.find((c) => c.id === categoryId);
-  return found ? found.name : categoryId;
-}
+/** Posts that are not in the list yet, added at its end. */
+const append = (list: FormattedPost[], more: FormattedPost[]) => {
+  const have = new Set(list.map((p) => p.id));
+  return [...list, ...more.filter((p) => !have.has(p.id))];
+};
 
 export default function Feed({
   selectedFeedCategory = 'all',
@@ -72,22 +44,21 @@ export default function Feed({
   onNavigateToProfile,
   onOpenCreatePost,
   onNavigateToPostView,
-  showComposer = false
+  defaultTopic = 'tech'
 }: FeedProps) {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<FormattedPost[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  // Posts that arrived while reading. They wait for a click, so the page never jumps.
+  const [waiting, setWaiting] = useState<FormattedPost[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
+  const [moreFailed, setMoreFailed] = useState<boolean>(false);
   const [page, setPage] = useState<number>(0);
   const [hasMore, setHasMore] = useState<boolean>(true);
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
   const [postNotFound, setPostNotFound] = useState<boolean>(false);
-  const [insightsPost, setInsightsPost] = useState<FormattedPost | null>(null);
-  const [activeMenuPostId, setActiveMenuPostId] = useState<string | null>(null);
-  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
-  const [reportTarget, setReportTarget] = useState<{ postId: string; authorId: string; authorName: string } | null>(null);
-  const postRefs = useRef<Record<string, HTMLElement | null>>({});
-  const categoryScrollRef = useRef<HTMLDivElement | null>(null);
+  const streamRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const [internalCategory, setInternalCategory] = useState<string>(selectedFeedCategory);
@@ -97,7 +68,7 @@ export default function Feed({
   }, [selectedFeedCategory]);
 
   const activeCategory = onSelectFeedCategory ? selectedFeedCategory : internalCategory;
-  const categoryLabel = getCategoryLabel(activeCategory);
+  const categoryName = FEED_CATEGORIES.find((c) => c.id === activeCategory)?.name ?? activeCategory;
 
   // Counts for every post in the list, read together
   const summaries = usePostSummaries(posts, currentUser?.id);
@@ -107,68 +78,43 @@ export default function Feed({
     let isMounted = true;
 
     async function load() {
-      setLoading(true);
+      setStatus('loading');
       setPostNotFound(false);
+      setMoreFailed(false);
+      setWaiting([]);
       setPage(0);
-      setHasMore(true);
 
-      const list = await getPostsByDomain(activeCategory, 0, 15);
-
-      if (!isMounted) return;
-
-      let finalPosts = list;
-      if (list.length < 15) {
-        setHasMore(false);
-      }
-
-      if (targetPostId) {
-        const found = list.find((p) => p.id === targetPostId);
-        if (found) {
-          finalPosts = list;
-          setHighlightedPostId(targetPostId);
-        } else {
-          const single = await getPostById(targetPostId);
-          if (isMounted) {
-            if (single) {
-              finalPosts = [single, ...list.filter((p) => p.id !== single.id)];
-              setHighlightedPostId(targetPostId);
-            } else {
-              finalPosts = list;
-              setPostNotFound(true);
-            }
-          }
+      try {
+        const [list, target] = await Promise.all([getPostsByDomain(activeCategory, 0, PAGE), targetPostId ? getPostById(targetPostId) : null]);
+        if (!isMounted) return;
+        setHasMore(list.length === PAGE);
+        if (targetPostId) {
+          if (target) setHighlightedPostId(targetPostId);
+          else setPostNotFound(true);
         }
+        setPosts(target && !list.some((p) => p.id === target.id) ? [target, ...list] : list);
+        setStatus('ready');
+      } catch (err) {
+        console.error('[Feed] Could not load posts:', err);
+        if (isMounted) setStatus('failed');
       }
-
-      setPosts(finalPosts);
-      setLoading(false);
     }
 
     load();
 
     const unsub = subscribeToPosts(
       (newPost: FormattedPost) => {
-        if (!isMounted) return;
-        const isAll = !activeCategory || activeCategory === 'all';
+        // Your own post is put in the list when it is published.
+        if (!isMounted || newPost.user_id === currentUser?.id) return;
         const matchValues = getCategoryMatchValues(activeCategory);
-        const matchesCategory =
-          isAll ||
-          (newPost.domain &&
-            (matchValues.length > 0
-              ? matchValues.includes(newPost.domain.toLowerCase())
-              : newPost.domain.toLowerCase() === activeCategory.toLowerCase()));
-
-        if (matchesCategory) {
-          setPosts((prev) => {
-            const exists = prev.some((p) => p.id === newPost.id);
-            if (exists) return prev;
-            return [newPost, ...prev];
-          });
-        }
+        const domain = (newPost.domain || '').toLowerCase();
+        if (activeCategory !== 'all' && !(matchValues.length > 0 ? matchValues.includes(domain) : domain === activeCategory.toLowerCase())) return;
+        setWaiting((prev) => (prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev]));
       },
       (deletedPostId: string) => {
         if (!isMounted) return;
         setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
+        setWaiting((prev) => prev.filter((p) => p.id !== deletedPostId));
       }
     );
 
@@ -176,100 +122,67 @@ export default function Feed({
       isMounted = false;
       unsub();
     };
-  }, [activeCategory, targetPostId]);
+  }, [activeCategory, targetPostId, currentUser?.id, attempt]);
 
   // Load next page of posts
   const loadMorePosts = useCallback(async () => {
-    if (loading || loadingMore || !hasMore) return;
+    if (status !== 'ready' || loadingMore || !hasMore) return;
     setLoadingMore(true);
-
-    const nextPage = page + 1;
+    setMoreFailed(false);
     try {
-      const nextList = await getPostsByDomain(activeCategory, nextPage, 15);
-      if (!nextList || nextList.length < 15) {
-        setHasMore(false);
-      }
-
-      if (nextList && nextList.length > 0) {
-        setPosts((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const uniqueNew = nextList.filter((p) => !existingIds.has(p.id));
-          return [...prev, ...uniqueNew];
-        });
-        setPage(nextPage);
-      }
+      const nextList = await getPostsByDomain(activeCategory, page + 1, PAGE);
+      setHasMore(nextList.length === PAGE);
+      setPosts((prev) => append(prev, nextList));
+      setPage(page + 1);
     } catch (err) {
       console.error('[Feed] loadMorePosts error:', err);
+      setMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
-  }, [loading, loadingMore, hasMore, page, activeCategory]);
+  }, [status, loadingMore, hasMore, page, activeCategory]);
 
-  // IntersectionObserver for infinite scrolling
+  // IntersectionObserver for infinite scrolling. After a failure the member decides when to try again.
   useEffect(() => {
-    if (loading || !hasMore) return;
     const sentinel = sentinelRef.current;
-    if (!sentinel) return;
+    if (status !== 'ready' || !hasMore || moreFailed || !sentinel) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !loadingMore && hasMore) {
-          loadMorePosts();
-        }
-      },
-      { rootMargin: '300px' }
-    );
-
+    const observer = new IntersectionObserver((entries) => entries[0].isIntersecting && loadMorePosts(), { rootMargin: '600px' });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [loading, loadingMore, hasMore, loadMorePosts]);
+  }, [status, hasMore, moreFailed, loadMorePosts]);
 
   // Scroll to targeted post
   useEffect(() => {
-    if (!loading && highlightedPostId) {
-      const timer = setTimeout(() => {
-        const el = postRefs.current[highlightedPostId];
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 150);
-
-      const clearHighlightTimer = setTimeout(() => {
-        setHighlightedPostId(null);
-        if (onClearTargetPostId) onClearTargetPostId();
-      }, 4000);
-
-      return () => {
-        clearTimeout(timer);
-        clearTimeout(clearHighlightTimer);
-      };
-    }
-  }, [loading, highlightedPostId, onClearTargetPostId]);
-
-  const handleCopyPostLink = (post: FormattedPost) => {
-    const postUrl = `${window.location.origin}/#post-${post.id}`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(postUrl);
-      setCopiedPostId(post.id);
-      setTimeout(() => setCopiedPostId(null), 2500);
-    }
-    setActiveMenuPostId(null);
-  };
+    if (status !== 'ready' || !highlightedPostId) return;
+    const timer = setTimeout(() => {
+      streamRef.current?.querySelector(`[data-post-id="${CSS.escape(highlightedPostId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    const clearHighlightTimer = setTimeout(() => {
+      setHighlightedPostId(null);
+      onClearTargetPostId?.();
+    }, 4000);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(clearHighlightTimer);
+    };
+  }, [status, highlightedPostId, onClearTargetPostId]);
 
   const handleSelectCategory = (catId: string) => {
-    if (onSelectFeedCategory) {
-      onSelectFeedCategory(catId);
-    }
+    onSelectFeedCategory?.(catId);
     setInternalCategory(catId);
   };
 
-  const currentUserInitials = (currentUser?.name || 'User')
-    .split(' ')
-    .filter(Boolean)
-    .map((n) => n[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase();
+  const showWaiting = () => {
+    setPosts((prev) => append(waiting, prev));
+    setWaiting([]);
+    streamRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const addOwnPost = (post: FormattedPost) => {
+    setPosts((prev) => append([post], prev));
+    setStatus('ready');
+  };
 
   return (
     <div className="home-feed-layout">
@@ -283,9 +196,17 @@ export default function Feed({
           onOpenStoryViewer={onOpenStoryViewer || (() => {})}
         />
 
-        {/* 2. Category Filter Pills Bar */}
+        {/* 2. Write a post */}
+        <QuickPostComposer
+          key={activeCategory}
+          initialTopic={activeCategory !== 'all' ? activeCategory : defaultTopic}
+          onPublished={addOwnPost}
+          onOpenCreatePost={onOpenCreatePost}
+        />
+
+        {/* 3. Category Filter Pills Bar */}
         <section className="feed-category-bar-wrapper" aria-label="Category Filters">
-          <div className="feed-category-bar" ref={categoryScrollRef}>
+          <div className="feed-category-bar">
             {FEED_CATEGORIES.map((cat) => {
               const isSelected = activeCategory === cat.id;
               return (
@@ -303,297 +224,68 @@ export default function Feed({
           </div>
         </section>
 
-        {/* 3. Quick Post Creation Prompt Box (Conditionally rendered when showComposer is true) */}
-        {showComposer && (
-          <QuickPostComposer
-            currentUser={currentUser}
-            currentUserInitials={currentUserInitials}
-            onOpenCreatePost={onOpenCreatePost}
-          />
-        )}
-
         {/* 4. Post Not Found Notice */}
         {postNotFound && (
-          <div className="post-not-found-banner" role="alert">
-            <div className="banner-content">
-              <AlertCircle size={18} className="text-red" />
-              <span>This post is no longer available or was removed.</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPostNotFound(false)}
-              className="banner-close-btn"
-              aria-label="Dismiss notice"
-            >
-              ✕
-            </button>
+          <div className="feed-notice" role="alert">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>This post is no longer available or was removed.</span>
+            <button type="button" className="sinc-icon-btn" onClick={() => setPostNotFound(false)} aria-label="Dismiss notice"><X size={17} /></button>
           </div>
         )}
 
         {/* 5. Posts Feed Stream */}
-        <div className="feed-posts-stream">
-          {loading ? (
-            <div className="feed-loading-skeleton">
-              <div className="skeleton-card" />
-              <div className="skeleton-card" />
+        <div className="feed-posts-stream" ref={streamRef}>
+          {waiting.length > 0 && status === 'ready' && (
+            <button type="button" className="feed-new-posts" onClick={showWaiting}>
+              <ArrowUp size={16} aria-hidden="true" />
+              {waiting.length === 1 ? '1 new post' : `${waiting.length} new posts`}
+            </button>
+          )}
+          {status === 'loading' ? (
+            <PostCardsLoading />
+          ) : status === 'failed' ? (
+            <div className="sinc-empty-state feed-state" role="alert">
+              <WifiOff size={28} aria-hidden="true" />
+              <h2 className="sinc-empty-state-title">The feed could not be loaded</h2>
+              <p className="sinc-empty-state-body">Check your connection and try again.</p>
+              <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => setAttempt(attempt + 1)}>Try again</button>
             </div>
           ) : posts.length === 0 ? (
-            <div className="feed-empty-state-card" role="region" aria-label="No posts found">
-              <div className="empty-state-icon-wrapper" aria-hidden="true">
-                <Sparkles size={32} className="empty-state-icon" />
-              </div>
-              <h3 className="empty-state-title">
-                {activeCategory === 'all'
-                  ? 'No posts in the network yet'
-                  : `No posts in ${categoryLabel} yet`}
-              </h3>
-              <p className="empty-state-description">
-                Be the first to share an update, start a discussion, or publish a project in this community.
-              </p>
-              <button
-                type="button"
-                className="empty-create-post-btn"
-                onClick={() => onOpenCreatePost?.('none')}
-                aria-label="Create the first post"
-              >
-                <span className="btn-plus-icon">+</span>
-                <span>Create the First Post</span>
-              </button>
+            <div className="sinc-empty-state feed-state" role="region" aria-label="No posts found">
+              <MessageSquarePlus size={28} aria-hidden="true" />
+              <h2 className="sinc-empty-state-title">{activeCategory === 'all' ? 'No posts yet' : `No posts in ${categoryName} yet`}</h2>
+              <p className="sinc-empty-state-body">Share what you are working on, ask a question, or show a project.</p>
+              <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => onOpenCreatePost?.('none')}>Create the first post</button>
             </div>
           ) : (
-            posts.map((post) => {
-              const initials = (post.author || 'User')
-                .split(' ')
-                .filter(Boolean)
-                .map((n) => n[0])
-                .join('')
-                .substring(0, 2)
-                .toUpperCase();
-
-              const isHighlighted = highlightedPostId === post.id;
-              const isOwner = !!(currentUser?.id && (post.user_id === currentUser.id || post.author_id === currentUser.id));
-              const isMenuOpen = activeMenuPostId === post.id;
-              const isCopied = copiedPostId === post.id;
-
-              return (
-                <article
-                  key={post.id}
-                  data-post-id={post.id}
-                  ref={(el) => { if (el) postRefs.current[post.id] = el; }}
-                  className={`feed-post-card ${isHighlighted ? 'highlighted-post' : ''}`}
-                >
-                  {/* Post Header */}
-                  <div className="post-card-header">
-                    <div
-                      className="post-author-block"
-                      onClick={() => onNavigateToProfile && onNavigateToProfile({ id: post.user_id || post.author_id, name: post.author })}
-                      role="button"
-                      tabIndex={0}
-                    >
-                      <div className="post-author-avatar">
-                        {post.avatar_url || post.avatarUrl ? (
-                          <img src={(post.avatar_url || post.avatarUrl) ?? undefined} loading="lazy" decoding="async" alt={post.author} className="avatar-img" />
-                        ) : (
-                          <span className="avatar-initials">{initials}</span>
-                        )}
-                      </div>
-
-                      <div className="post-author-details">
-                        <div className="author-name-row">
-                          <span className="author-display-name">{post.author} <VerifiedBadge userId={post.user_id || post.author_id} /></span>
-                          {post.username && (
-                            <span className="author-username">@{post.username}</span>
-                          )}
-                        </div>
-                        <div className="post-submeta-row">
-                          <span className="author-role">{post.role || 'Member'}</span>
-                          <span className="meta-bullet">•</span>
-                          <span className="post-timestamp" title={new Date(post.created_at).toLocaleString()}>
-                            {formatTimeAgo(post.created_at)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="post-header-actions">
-                      {topicLabel(post.domain) && (
-                        <span className="post-domain-badge">{topicLabel(post.domain)}</span>
-                      )}
-
-                      {/* Post Options Dropdown Menu */}
-                      <div className="post-overflow-menu-wrapper">
-                        <button
-                          type="button"
-                          className="post-overflow-btn"
-                          onClick={() => setActiveMenuPostId(isMenuOpen ? null : post.id)}
-                          aria-label="Post options"
-                          title="More options"
-                        >
-                          <MoreHorizontal size={17} />
-                        </button>
-
-                        {isMenuOpen && (
-                          <div className="post-dropdown-menu">
-                            <button
-                              type="button"
-                              className="dropdown-item"
-                              onClick={() => handleCopyPostLink(post)}
-                            >
-                              {isCopied ? <CheckCircle2 size={14} className="text-green" /> : <Copy size={14} />}
-                              <span>{isCopied ? 'Link Copied!' : 'Copy Link'}</span>
-                            </button>
-
-                            {isOwner && (
-                              <button
-                                type="button"
-                                className="dropdown-item"
-                                onClick={() => {
-                                  setActiveMenuPostId(null);
-                                  setInsightsPost(post);
-                                }}
-                              >
-                                <BarChart2 size={14} />
-                                <span>Post Insights</span>
-                              </button>
-                            )}
-
-                            {!isOwner && currentUser?.id && (
-                              <button
-                                type="button"
-                                className="dropdown-item"
-                                onClick={() => {
-                                  setActiveMenuPostId(null);
-                                  setReportTarget({ postId: post.id, authorId: post.user_id || post.author_id, authorName: post.author || 'this member' });
-                                }}
-                              >
-                                <Flag size={14} />
-                                <span>Report post</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Post Title */}
-                  {post.title && post.title !== 'Post' && (
-                    <h2
-                      className="post-card-title"
-                      onClick={() => onNavigateToPostView && onNavigateToPostView(post.id, { activeTab: 'home', initialPost: post })}
-                      style={{ cursor: onNavigateToPostView ? 'pointer' : 'default' }}
-                    >
-                      {post.title}
-                    </h2>
-                  )}
-
-                  {/* Post Content */}
-                  <div
-                    className="post-card-body"
-                    onClick={(e: React.MouseEvent) => {
-                      const target = e.target as HTMLElement;
-                      if (target.closest('a') || target.closest('button') || target.closest('pre') || target.closest('input')) return;
-                      if (onNavigateToPostView) onNavigateToPostView(post.id, { activeTab: 'home', initialPost: post });
-                    }}
-                    style={{ cursor: onNavigateToPostView ? 'pointer' : 'default' }}
-                  >
-                    {(() => {
-                      const { caption, itemRef } = parseProfileItemRef(post.content);
-                      return (
-                        <>
-                          {caption && (
-                            <p className="post-caption-text">{caption}</p>
-                          )}
-                          {itemRef && <ProfileItemPostEmbed itemRef={itemRef} />}
-                        </>
-                      );
-                    })()}
-
-                    {/* Media Attachments: Single, Collage, Carousel, Video */}
-                    <PostMedia
-                      media={post.media}
-                      layout={post.layout}
-                      legacyImageUrl={post.mediaUrl || post.media_url || post.image_url}
-                      legacyVideoUrl={post.video_url}
-                      postType={post.post_type}
-                    />
-
-                    <PostExtras post={post} />
-                  </div>
-
-                  {/* Social Interactions: Likes, Comments, Share, Save (Batched initial data) */}
-                  <PostCardInteractions
-                    post={post}
-                    initialSummary={summaries[post.id]}
-                    disableIndividualFetch={true}
-                  />
-                </article>
-              );
-            })
+            posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                summary={summaries[post.id]}
+                highlighted={highlightedPostId === post.id}
+                onOpen={onNavigateToPostView && ((p) => onNavigateToPostView(p.id, { activeTab: 'home', initialPost: p }))}
+                onNavigateToProfile={onNavigateToProfile}
+                onSelectTopic={handleSelectCategory}
+                onChanged={(saved) => setPosts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))}
+                onGone={(gone) => setPosts((prev) => prev.filter((p) => !gone(p)))}
+              />
+            ))
           )}
 
           {/* Sentinel for infinite scroll pagination */}
-          {posts.length > 0 && (
-            <div
-              ref={sentinelRef}
-              className="feed-infinite-scroll-sentinel"
-              style={{
-                padding: '16px 0',
-                textAlign: 'center',
-                minHeight: '48px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-muted)',
-                fontSize: '13px'
-              }}
-            >
-              {loadingMore ? (
-                <div className="feed-loading-more-indicator">Loading more posts...</div>
-              ) : !hasMore ? (
-                <div className="feed-caught-up-text">You've reached the end of the feed</div>
-              ) : null}
+          {status === 'ready' && posts.length > 0 && (
+            <div ref={sentinelRef} className="feed-end">
+              {moreFailed ? (
+                <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => void loadMorePosts()}>Could not load more. Try again</button>
+              ) : hasMore ? (
+                <PostCardsLoading count={1} />
+              ) : (
+                <p>You've seen every post{activeCategory === 'all' ? '' : ` in ${categoryName}`}.</p>
+              )}
             </div>
           )}
         </div>
-
-        {reportTarget && (
-          <ReportDialog
-            open
-            targetType="post"
-            targetId={reportTarget.postId}
-            authorName={reportTarget.authorName}
-            onClose={() => setReportTarget(null)}
-            onBlockAuthor={
-              currentUser?.id && reportTarget.authorId
-                ? async () => {
-                    const res = await blockUser(currentUser.id, reportTarget.authorId);
-                    if (res.success) {
-                      setPosts((prev) => prev.filter((p) => (p.user_id || p.author_id) !== reportTarget.authorId));
-                      showToastSuccess(`${reportTarget.authorName} is blocked`);
-                    } else {
-                      showToastError(res.error || 'Could not block this member');
-                    }
-                  }
-                : undefined
-            }
-          />
-        )}
-
-        {/* Dedicated Post Insights Modal (Owner-Only) */}
-        {insightsPost && currentUser && (
-          <PostInsightsModal
-            post={insightsPost}
-            postId={insightsPost.id}
-            ownerId={currentUser.id}
-            onClose={() => setInsightsPost(null)}
-            onNavigateToProfile={onNavigateToProfile}
-            onPostDeleted={(deletedId) => {
-              setPosts((prev) => prev.filter((p) => p.id !== deletedId));
-              setInsightsPost(null);
-            }}
-          />
-        )}
       </section>
 
       {/* Right Column: Trending Topics & Who To Follow */}

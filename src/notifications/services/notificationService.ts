@@ -339,7 +339,8 @@ export const createNotification = async ({
       console.warn('[NotificationService] Notification not created:', error.message);
       return { success: false };
     }
-    void sendPush({ recipientId, type, entityType, entityId: String(entityId) });
+    // Replies have no push message of their own yet; the server would refuse the request.
+    if (type !== 'comment_reply') void sendPush({ recipientId, type, entityType, entityId: String(entityId) });
     return { success: true };
   }
 

@@ -59,6 +59,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"comment_likes": {
+                  Row: {
+                    "comment_id": string,"created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comment_id": string,"created_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "comment_id"?: string,"created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comment_likes_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "post_comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comment_likes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"content_reports": {
                   Row: {
                     "created_at": string,"details": string | null,"id": string,"origin": string,"raised_by": string | null,"reason": string,"reporter_id": string | null,"resolution_note": string | null,"reviewed_at": string | null,"status": string,"target_id": string,"target_type": string,"target_user_id": string | null
@@ -347,17 +373,23 @@ isOneToOne: false
                   ]
                 },"post_comments": {
                   Row: {
-                    "content": string,"created_at": string,"id": string,"post_id": string,"updated_at": string,"user_id": string
+                    "content": string,"created_at": string,"edited_at": string | null,"id": string,"parent_id": string | null,"post_id": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content": string,"created_at"?: string,"id"?: string,"post_id": string,"updated_at"?: string,"user_id": string
+                    "content": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"parent_id"?: string | null,"post_id": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "content"?: string,"created_at"?: string,"id"?: string,"post_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "content"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"parent_id"?: string | null,"post_id"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "post_comments_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "post_comments"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "post_comments_post_id_fkey"
       columns: ["post_id"]
 isOneToOne: false
@@ -477,14 +509,14 @@ isOneToOne: false
                   ]
                 },"posts": {
                   Row: {
-                    "code_language": string | null,"code_snippet": string | null,"content": string,"created_at": string,"domain": string | null,"id": string,"image_url": string | null,"is_private": boolean,"link_url": string | null,"post_type": string,"updated_at": string,"user_id": string,"video_url": string | null
+                    "code_language": string | null,"code_snippet": string | null,"content": string,"created_at": string,"domain": string | null,"edited_at": string | null,"id": string,"image_url": string | null,"is_private": boolean,"link_url": string | null,"post_type": string,"updated_at": string,"user_id": string,"video_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "code_language"?: string | null,"code_snippet"?: string | null,"content"?: string,"created_at"?: string,"domain"?: string | null,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"post_type"?: string,"updated_at"?: string,"user_id": string,"video_url"?: string | null
+                    "code_language"?: string | null,"code_snippet"?: string | null,"content"?: string,"created_at"?: string,"domain"?: string | null,"edited_at"?: string | null,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"post_type"?: string,"updated_at"?: string,"user_id": string,"video_url"?: string | null
                   }
                   Update: {
-                    "code_language"?: string | null,"code_snippet"?: string | null,"content"?: string,"created_at"?: string,"domain"?: string | null,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"post_type"?: string,"updated_at"?: string,"user_id"?: string,"video_url"?: string | null
+                    "code_language"?: string | null,"code_snippet"?: string | null,"content"?: string,"created_at"?: string,"domain"?: string | null,"edited_at"?: string | null,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"post_type"?: string,"updated_at"?: string,"user_id"?: string,"video_url"?: string | null
                   }
                   Relationships: [
                     {

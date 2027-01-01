@@ -149,128 +149,6 @@ export const getPostLikers = async (postId: string): Promise<any[]> => {
 };
 
 // ============================================================
-// 3. COMMENTS
-// ============================================================
-export const addComment = async (
-  postId: string,
-  userId: string,
-  content: string,
-  authorId: string | null = null
-): Promise<any> => {
-  if (!postId || !userId) throw new Error('Authenticated user ID required to comment.');
-  const cleanContent = (content || '').trim();
-  if (!cleanContent) throw new Error('Comment content cannot be empty.');
-
-  let createdComment: any = null;
-
-  if (isSupabaseConfigured && !postId.startsWith('post-')) {
-    try {
-      const { data, error } = await supabase
-        .from('post_comments')
-        .insert([{ post_id: postId, user_id: userId, content: cleanContent }])
-        .select('*, profile:user_id(id, name, username, role, avatar_url)')
-        .single();
-
-      if (error) {
-        console.error('[PostInteractionService] addComment error:', error);
-        throw error;
-      } else if (data) {
-        createdComment = {
-          id: data.id,
-          post_id: data.post_id,
-          user_id: data.user_id,
-          content: data.content,
-          created_at: data.created_at,
-          profile: {
-            id: data.profile?.id || userId,
-            name: data.profile?.name || 'User',
-            username: data.profile?.username || 'user',
-            role: data.profile?.role || 'Member',
-            avatar_url: data.profile?.avatar_url || null
-          }
-        };
-
-        if (authorId && authorId !== userId) {
-          createNotification({
-            recipientId: authorId,
-            actorId: userId,
-            type: 'post_comment',
-            title: 'New Comment',
-            message: `commented: "${cleanContent.substring(0, 30)}${cleanContent.length > 30 ? '...' : ''}"`,
-            entityType: 'post',
-            entityId: postId
-          });
-        }
-      }
-    } catch (e) {
-      console.error('[PostInteractionService] addComment exception:', e);
-      throw e;
-    }
-  }
-
-  return createdComment;
-};
-
-export const getComments = async (postId: string): Promise<any[]> => {
-  if (!postId) return [];
-
-  if (isSupabaseConfigured && !postId.startsWith('post-')) {
-    try {
-      const { data, error } = await supabase
-        .from('post_comments')
-        .select('*, profile:user_id(id, name, username, role, avatar_url)')
-        .eq('post_id', postId)
-        .order('created_at', { ascending: true });
-
-      if (!error && data) {
-        return data.map((c: any) => ({
-          id: c.id,
-          post_id: c.post_id,
-          user_id: c.user_id,
-          content: c.content,
-          created_at: c.created_at,
-          profile: {
-            id: c.profile?.id || c.user_id,
-            name: c.profile?.name || 'User',
-            username: c.profile?.username || 'user',
-            role: c.profile?.role || 'Member',
-            avatar_url: c.profile?.avatar_url || null
-          }
-        }));
-      }
-    } catch (e) {
-      console.warn('[PostInteractionService] getComments exception:', e);
-    }
-  }
-
-  return [];
-};
-
-export const deleteComment = async (commentId: string, userId: string): Promise<boolean> => {
-  if (!commentId || !userId) return false;
-
-  if (isSupabaseConfigured && !commentId.startsWith('c-')) {
-    try {
-      const { error } = await supabase
-        .from('post_comments')
-        .delete()
-        .eq('id', commentId)
-        .eq('user_id', userId);
-
-      if (error) {
-        console.error('[PostInteractionService] deleteComment error:', error);
-        return false;
-      }
-      return true;
-    } catch (e) {
-      console.error('[PostInteractionService] deleteComment exception:', e);
-    }
-  }
-
-  return false;
-};
-
-// ============================================================
 // 4. SAVE / UNSAVE POST
 // ============================================================
 /** Saves or unsaves a post. The screen already shows the choice, so nothing is read back. */
@@ -288,133 +166,62 @@ export const setPostSaved = async (postId: string, userId: string, saved: boolea
 // 5. IN-APP USER-TO-USER SHARING
 // ============================================================
 export const getAppProfiles = async (currentUserId: string, searchQuery: string = ''): Promise<any[]> => {
-  let list: any[] = [];
+  let query = supabase
+    .from('profiles')
+    .select('id, name, username, role, avatar_url')
+    .neq('id', currentUserId);
 
-  if (isSupabaseConfigured) {
-    try {
-      let query = supabase
-        .from('profiles')
-        .select('id, name, username, role, avatar_url')
-        .neq('id', currentUserId);
-
-      if (searchTerm(searchQuery)) {
-        const q = `%${searchTerm(searchQuery)}%`;
-        query = query.or(`name.ilike.${q},username.ilike.${q}`);
-      }
-
-      const { data, error } = await query.order('name', { ascending: true }).limit(50);
-
-      if (!error && data) {
-        list = data.map((p: any) => ({
-          id: p.id,
-          name: p.name || 'User',
-          username: p.username || 'user',
-          role: p.role || 'Member',
-          avatarUrl: p.avatar_url || null,
-          avatar_url: p.avatar_url || null
-        }));
-      }
-    } catch (e) {
-      console.warn('[PostInteractionService] getAppProfiles exception:', e);
-    }
+  if (searchTerm(searchQuery)) {
+    const q = `%${searchTerm(searchQuery)}%`;
+    query = query.or(`name.ilike.${q},username.ilike.${q}`);
   }
 
-  return list;
+  const { data, error } = await query.order('name', { ascending: true }).limit(50);
+  if (error) throw error;
+  return data.map((p) => ({ ...p, name: p.name || 'User', username: p.username || 'user' }));
 };
 
-export const sharePost = async (
-  postId: string,
-  senderId: string,
-  recipientId: string,
-  _authorId: string | null = null
-): Promise<{ shareCount: number }> => {
-  if (!postId || !senderId || !recipientId) {
-    throw new Error('Valid post, sender, and recipient IDs required.');
-  }
+/**
+ * Sends the post to someone as a chat message. Throws when it could not be sent, so the screen never says it was.
+ * True when this person had not received it from the sender before; only that raises the count.
+ */
+export const sharePost = async (postId: string, senderId: string, recipientId: string): Promise<boolean> => {
+  if (!postId || !senderId || !recipientId) throw new Error('Valid post, sender, and recipient IDs required.');
+  if (senderId === recipientId) throw new Error('You cannot share a post with yourself.');
 
-  if (senderId === recipientId) {
-    throw new Error('You cannot share a post with yourself.');
-  }
+  const conversation = await getOrCreateDirectConversation(senderId, recipientId);
+  if (!conversation?.id || conversation.error) throw conversation?.error ?? new Error('The chat could not be opened.');
 
-  // 1. Insert into public.post_shares
-  if (isSupabaseConfigured && !postId.startsWith('post-')) {
-    try {
-      const { error: shareError } = await supabase
-        .from('post_shares')
-        .insert([{ post_id: postId, sender_id: senderId, recipient_id: recipientId }]);
+  const { error } = await supabase.from('post_shares').insert([{ post_id: postId, sender_id: senderId, recipient_id: recipientId }]);
+  if (error && error.code !== '23505') throw error; // 23505: shared with them before, which is fine to do again
 
-      if (shareError && shareError.code !== '23505') {
-        console.error('[SHARE DEBUG] post_shares insert error:', shareError);
-      }
-    } catch (e) {
-      console.error('[SHARE DEBUG] post_shares exception:', e);
-    }
-  }
-
-  // 2. Find or create direct conversation between sender and recipient
-  let conversationId: string | null = null;
-  try {
-    const conv = await getOrCreateDirectConversation(senderId, recipientId);
-    if (conv && conv.id && !conv.error) {
-      conversationId = conv.id;
-    } else if (conv?.error) {
-      console.error('[SHARE DEBUG] conversation error:', conv.error);
-    }
-  } catch (convErr) {
-    console.error('[SHARE DEBUG] conversation exception:', convErr);
-  }
-
-  // 3. Send shared-post message into public.messages
-  if (conversationId) {
-    const sharedPayload = JSON.stringify({
-      type: 'shared_post',
-      post_id: postId,
-      text: 'Shared a post with you'
-    });
-
-    // Shown at once; if it cannot be sent it stays in the chat with a Retry button.
-    getChatClient(senderId).send({ conversationId, text: sharedPayload });
-  }
-
-  // 4. Create in-app notification for recipient
-  try {
-    createNotification({
-      recipientId: recipientId,
-      actorId: senderId,
-      type: 'post_share',
-      title: 'Post Shared',
-      message: 'shared a post with you',
-      entityType: 'post',
-      entityId: postId
-    });
-  } catch (notifErr) {
-    console.error('[SHARE DEBUG] notification exception:', notifErr);
-  }
-
-  return { shareCount: await getShareCount(postId) };
-};
-
-export const getShareCount = async (postId: string): Promise<number> => {
-  if (!postId || !isSupabaseConfigured) return 0;
-  try {
-    const { count, error } = await supabase
-      .from('post_shares')
-      .select('*', { count: 'exact', head: true })
-      .eq('post_id', postId);
-    if (!error && typeof count === 'number') return count;
-  } catch (e) {}
-  return 0;
+  // Shown at once; if it cannot be sent it stays in the chat with a Retry button.
+  getChatClient(senderId).send({
+    conversationId: conversation.id,
+    text: JSON.stringify({ type: 'shared_post', post_id: postId, text: 'Shared a post with you' })
+  });
+  void createNotification({
+    recipientId,
+    actorId: senderId,
+    type: 'post_share',
+    title: 'Post Shared',
+    message: 'shared a post with you',
+    entityType: 'post',
+    entityId: postId
+  });
+  return !error;
 };
 
 // ============================================================
 // 6. REALTIME SUBSCRIPTION FOR POST INTERACTIONS
 // ============================================================
+let channels = 0;
 export const subscribeToPostInteractions = (postId: string, onUpdate: () => void): () => void => {
   if (!postId || !isSupabaseConfigured) return () => {};
 
   try {
     const channel = supabase
-      .channel(`post_interactions_channel_${postId}`)
+      .channel(`post_interactions_channel_${postId}_${++channels}`) // one of its own each time: a page and its insights both listen
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'post_likes', filter: `post_id=eq.${postId}` },
@@ -453,11 +260,10 @@ export const subscribeToPostInteractions = (postId: string, onUpdate: () => void
 // 6B. ONE LIVE CHANNEL FOR A WHOLE LIST OF POSTS
 // Reports the id of any post that got a like, comment, share or save.
 // ============================================================
-let listChannels = 0;
 export const subscribeToFeedInteractions = (onChange: (postId: string) => void): () => void => {
   if (!isSupabaseConfigured) return () => {};
 
-  const channel = supabase.channel(`post_list_interactions_${++listChannels}`);
+  const channel = supabase.channel(`post_list_interactions_${++channels}`);
   for (const table of ['post_likes', 'post_comments', 'post_shares', 'post_saves']) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table }, (payload: any) => {
       const postId = payload.new?.post_id || payload.old?.post_id;
@@ -516,10 +322,8 @@ export const getPostInsights = async (postId: string, ownerId: string): Promise<
       .order('created_at', { ascending: false })
   ]);
 
-  if (likesRes.error) console.error('[PostInteractionService] likes query error:', likesRes.error);
-  if (commentsRes.error) console.error('[PostInteractionService] comments query error:', commentsRes.error);
-  if (sharesRes.error) console.error('[PostInteractionService] shares query error:', sharesRes.error);
-  if (savesRes.error) console.error('[PostInteractionService] saves query error:', savesRes.error);
+  const failed = likesRes.error || commentsRes.error || sharesRes.error || savesRes.error;
+  if (failed) throw failed;
 
   const likes = (likesRes.data || [])
     .filter((item: any) => item && item.profile)

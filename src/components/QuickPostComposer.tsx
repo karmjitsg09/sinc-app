@@ -1,87 +1,42 @@
-import React from 'react';
-import { Image, Video, Code } from 'lucide-react';
+'use client';
 
-export interface QuickPostComposerProps {
-  currentUser?: {
-    id?: string;
-    name?: string;
-    avatarUrl?: string | null;
-    [key: string]: any;
-  } | null;
-  currentUserInitials?: string;
-  onOpenCreatePost?: (type: 'none' | 'image' | 'video' | 'code' | string) => void;
+import React, { useState } from 'react';
+import { Code, Image as ImageIcon, Video } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import type { FormattedPost } from '../lib/postService';
+import { useMediaQuery } from '../lib/useMediaQuery';
+import ChatAvatar from '../messaging/components/ChatAvatar';
+import PostComposer from './post/PostComposer';
+
+interface Props {
+  initialTopic: string;
+  onPublished: (post: FormattedPost) => void;
+  /** Phones write on a page of their own, where the keyboard leaves enough room. */
+  onOpenCreatePost?: (type: string) => void;
 }
 
-export default function QuickPostComposer({
-  currentUser,
-  currentUserInitials = 'U',
-  onOpenCreatePost
-}: QuickPostComposerProps) {
+/** The invitation to post at the top of the feed. On a wide screen it opens in place. */
+export default function QuickPostComposer({ initialTopic, onPublished, onOpenCreatePost }: Props) {
+  const { user } = useAuth();
+  const wide = useMediaQuery('(min-width: 768px)');
+  const [open, setOpen] = useState<string | null>(null);
+  const start = (type: string) => (wide ? setOpen(type) : onOpenCreatePost?.(type));
+
+  if (open) {
+    return (
+      <section className="composer-card" aria-label="Create a post">
+        <PostComposer initialTopic={initialTopic} initialMediaType={open} autoFocus onCancel={() => setOpen(null)} onPublished={(post) => { setOpen(null); onPublished(post); }} />
+      </section>
+    );
+  }
   return (
-    <section className="quick-create-card" aria-label="Create a post">
-      <div className="quick-create-row">
-        <div className="quick-user-avatar">
-          {currentUser?.avatarUrl ? (
-            <img src={currentUser.avatarUrl} alt={currentUser.name} className="avatar-img" />
-          ) : (
-            <span className="avatar-initials">{currentUserInitials}</span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          className="quick-create-input-btn"
-          onClick={() => onOpenCreatePost?.('none')}
-          aria-label="Create a new post"
-        >
-          <span>Share thoughts, tech updates, or project milestones...</span>
-        </button>
-      </div>
-
-      <div className="quick-create-actions-row">
-        <div className="quick-create-media-actions">
-          <button
-            type="button"
-            className="quick-action-pill"
-            onClick={() => onOpenCreatePost?.('image')}
-            title="Add Image Attachment"
-            aria-label="Attach Photo"
-          >
-            <Image size={17} className="quick-icon text-blue" />
-            <span>Photo</span>
-          </button>
-
-          <button
-            type="button"
-            className="quick-action-pill"
-            onClick={() => onOpenCreatePost?.('video')}
-            title="Add Video Attachment"
-            aria-label="Attach Video"
-          >
-            <Video size={17} className="quick-icon text-purple" />
-            <span>Video</span>
-          </button>
-
-          <button
-            type="button"
-            className="quick-action-pill"
-            onClick={() => onOpenCreatePost?.('code')}
-            title="Share Code Snippet"
-            aria-label="Attach Code Snippet"
-          >
-            <Code size={17} className="quick-icon text-cyan" />
-            <span>Code</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          className="quick-publish-btn"
-          onClick={() => onOpenCreatePost?.('none')}
-          aria-label="Open post publisher"
-        >
-          <span>Post</span>
-        </button>
+    <section className="composer-card composer-prompt" aria-label="Create a post">
+      <ChatAvatar name={user?.name || ''} url={user?.avatar_url || user?.avatarUrl} size={44} />
+      <button type="button" className="composer-prompt-text" onClick={() => start('none')}>What's on your mind?</button>
+      <div className="composer-tools">
+        <button type="button" onClick={() => start('image')} aria-label="Post a photo" title="Photo"><ImageIcon size={20} aria-hidden="true" /></button>
+        <button type="button" onClick={() => start('video')} aria-label="Post a video" title="Video"><Video size={20} aria-hidden="true" /></button>
+        <button type="button" onClick={() => start('code')} aria-label="Post code" title="Code"><Code size={20} aria-hidden="true" /></button>
       </div>
     </section>
   );

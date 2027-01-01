@@ -1,5 +1,6 @@
 import { batchLoader, POST_MEDIA_BUCKET } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
+import { uploadWithProgress } from './storageUpload';
 import { getCategoryMatchValues } from '../data/mockData';
 
 const listeners = new Set<() => void>();
@@ -48,6 +49,7 @@ export interface FormattedPost {
   code_language: string | null;
   is_private?: boolean;
   created_at: string;
+  edited_at?: string | null;
   [key: string]: any;
 };
 
@@ -110,7 +112,8 @@ export const formatPostRow = (p: any): FormattedPost => {
     code_snippet: p.code_snippet || null,
     code_language: p.code_language || null,
     is_private: Boolean(p.is_private),
-    created_at: p.created_at
+    created_at: p.created_at,
+    edited_at: p.edited_at ?? null
   };
 };
 
@@ -122,13 +125,17 @@ const attachPostMedia = async (postsList: any[]): Promise<FormattedPost[]> => {
 
 /**
  * Uploads one picture or video and returns its path, which is what the post keeps. The bucket is private;
- * usePostMediaUrls turns the path into an address for those who may see the post.
+ * usePostMediaUrls turns the path into an address for those who may see the post. The size is part of the
+ * name, so a card can reserve exactly the right space before the file arrives.
  */
-async function uploadPostMediaFile(file: File, userId: string, postId: string): Promise<string> {
+async function uploadPostMediaFile(item: CreatePostMediaItem, userId: string, postId: string, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<string> {
+  const { file, width, height } = item;
   const ext = file.name.match(/\.([a-z0-9]{1,5})$/i)?.[1].toLowerCase() ?? (file.type.startsWith('video') ? 'mp4' : 'jpg');
-  const path = `posts/${userId}/${postId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(POST_MEDIA_BUCKET).upload(path, file, { cacheControl: '3600' });
-  if (error) {
+  const path = `posts/${userId}/${postId}/${crypto.randomUUID()}${width && height ? `_${width}x${height}` : ''}.${ext}`;
+  try {
+    await uploadWithProgress(POST_MEDIA_BUCKET, path, file, onProgress, signal);
+  } catch (error: any) {
+    if (error.name === 'AbortError') throw error;
     console.error('[PostService] Storage upload error:', error);
     throw new Error(`"${file.name}" could not be uploaded, so nothing was posted. ${/mime|type/i.test(error.message) ? 'Use a JPEG, PNG, WebP or GIF picture, or an MP4, MOV or WebM video.' : 'Check your connection and try again.'}`);
   }
@@ -138,6 +145,8 @@ async function uploadPostMediaFile(file: File, userId: string, postId: string): 
 export interface CreatePostMediaItem {
   file: File;
   type: 'image' | 'video';
+  width?: number;
+  height?: number;
 }
 
 export interface CreatePostParams {
@@ -153,7 +162,10 @@ export interface CreatePostParams {
   codeSnippet?: string | null;
   codeLanguage?: string | null;
   is_private?: boolean;
-  onProgress?: ((pct: number, msg: string) => void) | null;
+  /** How much of all files together has been sent, from 0 to 1. */
+  onProgress?: (fraction: number) => void;
+  /** Stops the upload; nothing is posted. */
+  signal?: AbortSignal;
 }
 
 // ==========================================
@@ -171,7 +183,8 @@ export const createPost = async ({
   codeSnippet = null,
   codeLanguage = null,
   is_private = false,
-  onProgress = null
+  onProgress,
+  signal
 }: CreatePostParams): Promise<FormattedPost> => {
   // The title has no column of its own; it is the first line.
   const heading = title.trim();
@@ -200,16 +213,18 @@ export const createPost = async ({
   };
 
   try {
+    const total = mediaItems.reduce((sum, m) => sum + m.file.size, 0);
+    let sent = 0;
     for (const [i, item] of mediaItems.entries()) {
-      onProgress?.(Math.round((i / mediaItems.length) * 90) + 10, `Uploading ${item.type === 'video' ? 'video' : `image ${i + 1} of ${mediaItems.length}`}...`);
       media.push({
         media_type: item.type,
-        media_url: await uploadPostMediaFile(item.file, user.id, id),
+        media_url: await uploadPostMediaFile(item, user.id, id, (f) => onProgress?.((sent + f * item.file.size) / total), signal),
         display_order: i,
         layout_type: layout
       });
+      sent += item.file.size;
     }
-    if (media.length) onProgress?.(100, 'Finishing up...');
+    signal?.throwIfAborted();
 
     const video = media.find((m) => m.media_type === 'video');
     const image = media.length > 1 ? JSON.stringify(media) : media[0]?.media_type === 'image' ? media[0].media_url : imageUrl;
@@ -245,36 +260,16 @@ export const createPost = async ({
 // ==========================================
 // 2. GET ALL POSTS FROM PUBLIC.POSTS
 // ==========================================
-export const getPosts = async (page: number = 0, limit: number = 15): Promise<FormattedPost[]> => {
+const POST_COLUMNS = '*, profiles:user_id(id, name, username, role, avatar_url)';
+
+/** One page of the feed, newest first. Throws when it cannot be read: an empty list means there are no posts. */
+export const getPosts = async (page: number = 0, limit: number = 15, domains?: string[]): Promise<FormattedPost[]> => {
   if (!isSupabaseConfigured) return [];
-
-  try {
-    let query = supabase
-      .from('posts')
-      .select('*, profiles:user_id(id, name, username, role, avatar_url)')
-      .order('created_at', { ascending: false });
-
-    if (typeof page === 'number' && typeof limit === 'number' && limit > 0) {
-      const from = page * limit;
-      const to = from + limit - 1;
-      query = query.range(from, to);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error('[PostService] getPosts error:', error);
-      throw error;
-    }
-
-    if (data) {
-      return await attachPostMedia(data);
-    }
-  } catch (e) {
-    console.error('[PostService] getPosts exception:', e);
-  }
-
-  return [];
+  let query = supabase.from('posts').select(POST_COLUMNS).order('created_at', { ascending: false }).range(page * limit, (page + 1) * limit - 1);
+  if (domains) query = query.in('domain', domains);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data.map(formatPostRow);
 };
 
 // ==========================================
@@ -318,38 +313,7 @@ export const getPostsByDomain = async (
   }
 
   const matchValues = getCategoryMatchValues(domain);
-  const targets = matchValues.length > 0 ? matchValues : [domain.toLowerCase()];
-
-  if (!isSupabaseConfigured) return [];
-
-  try {
-    let query = supabase
-      .from('posts')
-      .select('*, profiles:user_id(id, name, username, role, avatar_url)')
-      .in('domain', targets)
-      .order('created_at', { ascending: false });
-
-    if (typeof page === 'number' && typeof limit === 'number' && limit > 0) {
-      const from = page * limit;
-      const to = from + limit - 1;
-      query = query.range(from, to);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error('[PostService] getPostsByDomain error:', error);
-      throw error;
-    }
-
-    if (data) {
-      return await attachPostMedia(data);
-    }
-  } catch (e) {
-    console.error('[PostService] getPostsByDomain exception:', e);
-  }
-
-  return [];
+  return getPosts(page, limit, matchValues.length > 0 ? matchValues : [domain.toLowerCase()]);
 };
 
 // ==========================================
@@ -417,30 +381,13 @@ export const subscribeToPosts = (
 // ==========================================
 // 6. GET POST BY ID FROM PUBLIC.POSTS
 // ==========================================
+/** Null when the post is gone or not for this member; throws when it cannot be read. */
 export const getPostById = async (postId: string): Promise<FormattedPost | null> => {
   if (!postId || !isSupabaseConfigured) return null;
-
-  try {
-    const { data, error } = await supabase
-      .from('posts')
-      .select('*, profiles:user_id(id, name, username, role, avatar_url)')
-      .eq('id', postId)
-      .maybeSingle();
-
-    if (error) {
-      console.error('[PostService] getPostById error:', error);
-      return null;
-    }
-
-    if (data) {
-      const [formatted] = await attachPostMedia([data]);
-      return formatted;
-    }
-  } catch (e) {
-    console.error('[PostService] getPostById exception:', e);
-  }
-
-  return null;
+  const { data, error } = await supabase.from('posts').select(POST_COLUMNS).eq('id', postId).maybeSingle();
+  // 22P02: the address holds something that is not a post number.
+  if (error && error.code !== '22P02') throw error;
+  return data ? formatPostRow(data) : null;
 };
 
 /** For posts shared in a chat: all those on screen are read in one request. */

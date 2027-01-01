@@ -27,7 +27,9 @@ export const getSavedPosts = async (userId: string | null | undefined): Promise<
         code_language,
         domain,
         post_type,
+        is_private,
         created_at,
+        edited_at,
         profiles:user_id (
           id,
           name,

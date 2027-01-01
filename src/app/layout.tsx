@@ -7,6 +7,7 @@ import '../styles/refinements.css';
 import '../styles/system.css';
 import '../styles/stories.css';
 import '../styles/messaging.css';
+import '../styles/posts.css';
 import '../styles/login.css';
 import QueryProvider from '@/providers/QueryProvider';
 import { AuthProvider } from '@/context/AuthContext';

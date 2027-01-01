@@ -102,7 +102,10 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
     async function fetchPosts() {
       if (searchMode === 'post' || searchMode === 'all') {
         setLoadingPosts(true);
-        const posts = await getPostsByDomain('all');
+        const posts = await getPostsByDomain('all').catch((err) => {
+          console.error('[Search] Could not load posts:', err);
+          return [];
+        });
         if (isMounted) {
           setAllPosts(posts || []);
           setLoadingPosts(false);
