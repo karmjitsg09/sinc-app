@@ -1,0 +1,141 @@
+/* Posts, stories, profiles and links inside a chat, and the sheet they are sent with.
+   A card carries its own surface, the same for both sides of a chat, so the content is what stands out and not the bubble. */
+
+.chat-msg .chat-bubble.is-shared { padding: 0; border-radius: var(--sinc-radius-lg); background: none; box-shadow: none !important; color: var(--sinc-text-primary); }
+.chat-bubble.is-shared > .chat-meta { margin: 4px 4px 0 10px; color: var(--sinc-text-muted); }
+.chat-app .chat-bubble.is-shared .chat-ticks.is-read { color: var(--sinc-brand); }
+[data-theme='dark'] .chat-app .chat-bubble.is-shared .chat-ticks.is-read { color: var(--sinc-brand-bright); }
+.chat-bubble.is-shared > .chat-forwarded { padding: 0 4px 4px; color: var(--sinc-text-muted); opacity: 1; }
+.chat-bubble.is-shared > .chat-quote { background: var(--sinc-bg-surface-secondary); color: var(--sinc-text-secondary); }
+.chat-msg-col > .chat-bubble.is-shared ~ .chat-reactions { margin: 2px 4px 4px; }
+.chat-msg.is-flash .share-card { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sinc-warning) 70%, transparent); }
+
+/* A card needs more air than a line of text. */
+.chat-msg:has(> .chat-msg-col > .is-shared), .chat-msg:has(> .chat-msg-col > .is-shared) + .chat-msg { margin-top: 10px; }
+
+.share-card {
+  display: block;
+  position: relative;
+  width: min(340px, 76cqi);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--sinc-border);
+  border-radius: var(--sinc-radius-lg);
+  background: var(--sinc-bg-card);
+  color: var(--sinc-text-primary);
+  font: var(--sinc-text-footnote);
+  text-align: left;
+  transition: box-shadow var(--sinc-duration-normal);
+}
+.share-card.is-portrait { width: min(256px, 66cqi); }
+.share-card button { border: 0; background: none; color: inherit; text-align: left; }
+.share-card :is(button, a):focus-visible, .share-card:is(button, a):focus-visible { outline: 2px solid var(--sinc-focus-ring) !important; outline-offset: -2px !important; }
+/* Words above a card: the card sits inside the bubble. */
+.chat-bubble:not(.is-shared) > .share-card { margin: 8px -6px 0; max-width: calc(100% + 12px); border-color: transparent; border-radius: var(--sinc-radius-md); }
+
+/* Who made it */
+.share-card-creator { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; }
+.share-card-creator > span:last-child { display: grid; min-width: 0; }
+.share-card strong { display: flex; align-items: center; gap: 4px; min-width: 0; font: var(--sinc-text-footnote); font-weight: 600; }
+.share-card strong > span:first-child, .share-card-creator small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-card small { color: var(--sinc-text-muted); font: var(--sinc-text-caption); }
+
+/* Picture or video */
+.share-card-media { position: relative; width: 100%; overflow: hidden; background: var(--sinc-bg-surface-secondary); }
+.share-card-badge { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: var(--sinc-radius-full); background: rgba(5, 8, 14, 0.7); color: #fff; font: var(--sinc-text-caption); font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.share-card-badge.is-time { top: auto; bottom: 10px; }
+.share-card-media:has(.post-carousel-dots) .is-time { bottom: 30px; }
+.share-card-video { position: relative; display: block; width: 100%; height: 100%; padding: 0; background: #0b1017 !important; }
+.share-card-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--sinc-duration-normal) ease-out; pointer-events: none; }
+.share-card-video.is-ready video { opacity: 1; }
+.share-card-play { position: absolute; inset: 0; display: grid; place-items: center; width: 60px; height: 60px; margin: auto; border-radius: 50%; background: rgba(5, 8, 14, 0.62); color: #fff; transition: scale var(--sinc-duration-fast) var(--sinc-ease-out), background var(--sinc-duration-fast); }
+.share-card-play svg { translate: 2px 0; }
+@media (hover: hover) { .share-card-video:hover .share-card-play { scale: 1.06; background: rgba(5, 8, 14, 0.8); } }
+.share-card-video:active .share-card-play { scale: 0.96; }
+
+/* Words, and the way in */
+.share-card-details { display: grid; gap: 6px; width: 100%; padding: 10px 12px; }
+.share-card-caption { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.share-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.share-card-foot > span { display: inline-flex; align-items: center; gap: 2px; color: var(--sinc-brand); font-weight: 600; }
+[data-theme='dark'] .share-card-foot > span { color: var(--sinc-brand-bright); }
+.share-card-foot svg { transition: translate var(--sinc-duration-fast) var(--sinc-ease-out); }
+@media (hover: hover) { .share-card-details:hover .share-card-foot svg { translate: 3px 0; } }
+/* Without a picture the words are the post. */
+.share-card.is-words .share-card-caption { -webkit-line-clamp: 8; line-clamp: 8; font: var(--sinc-text-body); }
+.share-card.is-words .share-card-details { padding-top: 2px; }
+.share-card-code { max-height: 132px; margin: 0 12px 10px; padding: 10px 12px; overflow: hidden; border-radius: var(--sinc-radius-sm); background: var(--sinc-bg-surface-secondary); color: var(--sinc-text-secondary); font: 12px/18px ui-monospace, Menlo, Consolas, monospace; text-overflow: ellipsis; }
+.share-card-site { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px; padding: 10px 12px; border-radius: var(--sinc-radius-sm); background: var(--sinc-bg-surface-secondary); color: var(--sinc-text-secondary); }
+.share-card-site svg { flex: none; }
+.share-card-site span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Story: the ring means the same as in the row of stories */
+.share-card.is-story .chat-avatar { box-shadow: 0 0 0 2px var(--sinc-bg-card), 0 0 0 4px var(--sinc-brand); }
+.share-card.is-story .share-card-creator { gap: 14px; padding-left: 16px; }
+.share-card-story-text { display: grid; place-items: center; width: 100%; height: 100%; padding: 20px; background: var(--sinc-brand-surface-strong) !important; text-align: center !important; }
+.share-card-story-text span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; font: var(--sinc-text-title3); overflow-wrap: anywhere; }
+
+/* Profile */
+button.share-card.is-profile { display: grid; justify-items: center; gap: 2px; width: min(280px, 72cqi); padding: 24px 16px 16px; border: 1px solid var(--sinc-border); background: var(--sinc-bg-card); text-align: center; }
+.share-card.is-profile > * { max-width: 100%; }
+.share-card.is-profile strong { margin-top: 10px; font: var(--sinc-text-body-strong); }
+.share-card.is-profile .share-card-role { display: -webkit-box; overflow: hidden; margin-top: 4px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: var(--sinc-text-secondary); }
+.share-card-pill { width: 100%; box-sizing: border-box; margin-top: 14px; padding: 9px; border-radius: var(--sinc-radius-full); background: var(--sinc-brand-surface-strong); font-weight: 600; transition: background var(--sinc-duration-fast); }
+@media (hover: hover) { .share-card.is-profile:hover .share-card-pill { background: var(--sinc-brand); color: var(--sinc-text-on-brand); } }
+
+/* Link to another website */
+.share-card-wait { display: block; height: 0; }
+.share-card.is-link { text-decoration: none; }
+.share-card.is-link img { display: block; width: 100%; max-height: 190px; object-fit: cover; border-bottom: 1px solid var(--sinc-border-subtle); }
+.share-card.is-link > span { display: grid; gap: 2px; padding: 10px 12px; }
+.share-card.is-link strong, .share-card.is-link > span > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.share-card.is-link > span > span { color: var(--sinc-text-secondary); }
+@media (hover: hover) { .share-card.is-link:hover strong { text-decoration: underline; text-underline-offset: 2px; } }
+
+/* Not there, or not loaded */
+.share-card.is-notice { display: flex; align-items: center; gap: 12px; width: min(300px, 76cqi); padding: 12px; background: var(--sinc-bg-surface); }
+.share-card-notice-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--sinc-bg-surface-secondary); color: var(--sinc-text-muted); }
+.share-card.is-notice > span:last-child { display: grid; min-width: 0; color: var(--sinc-text-secondary); }
+.share-card.is-notice strong { color: var(--sinc-text-primary); }
+.share-card.is-notice button { justify-self: start; min-height: 32px; padding: 0; color: var(--sinc-brand); font: inherit; font-weight: 600; }
+[data-theme='dark'] .share-card.is-notice button { color: var(--sinc-brand-bright); }
+.share-card-loading-head { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px; }
+.share-card-loading-head > .chat-skeleton { width: 36px; height: 36px; border-radius: 50%; }
+.share-card-loading-head > span:last-child { display: grid; gap: 6px; }
+.share-card-loading-head > span:last-child > :first-child { width: 120px; }
+.share-card-loading-head > span:last-child > :last-child { width: 76px; height: 10px; }
+.share-card-loading-media { height: auto; aspect-ratio: 4 / 3; margin-bottom: 44px; border-radius: 0; }
+.is-portrait > .share-card-loading-media { aspect-ratio: 9 / 16; }
+
+/* Share sheet ------------------------------------------------------------------- */
+.share-people h3 { margin: 10px 0 4px; font: var(--sinc-text-footnote); font-weight: 600; color: var(--sinc-text-muted); }
+.share-people h3:first-child { margin-top: 2px; }
+.share-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; margin: 0 -4px; padding: 0; list-style: none; }
+.share-tile { display: grid; justify-items: center; width: 100%; min-width: 0; padding: 10px 4px 8px; border: 0; border-radius: var(--sinc-radius-md); background: none; color: var(--sinc-text-primary); font-family: inherit; text-align: center; cursor: pointer; transition: background var(--sinc-duration-fast); -webkit-tap-highlight-color: transparent; }
+.share-tile:hover:not(:disabled) { background: var(--sinc-bg-card-hover); }
+.share-tile:focus-visible { outline: 2px solid var(--sinc-focus-ring); outline-offset: -2px; }
+.share-tile[aria-pressed='true'], .share-tile[aria-pressed='true']:hover:not(:disabled) { background: var(--sinc-brand-surface); }
+.share-tile:disabled { cursor: default; }
+.share-tile-face { position: relative; display: block; margin-bottom: 6px; line-height: 0; }
+.share-tile-check { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--sinc-bg-surface); border-radius: 50%; background: var(--sinc-brand); color: var(--sinc-text-on-brand); animation: chat-pop var(--sinc-duration-normal) var(--sinc-ease-spring); }
+.share-tile.is-failed .share-tile-check { background: var(--sinc-danger); }
+.share-tile-name, .share-tile-detail { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-tile-name { font: var(--sinc-text-footnote); font-weight: 600; }
+.share-tile-detail { color: var(--sinc-text-muted); font: var(--sinc-text-caption); }
+.share-tile.is-loading { gap: 10px; }
+.share-tile.is-loading > :first-child { width: 60px; height: 60px; border-radius: 50%; }
+.share-tile.is-loading > :last-child { width: 64px; height: 10px; }
+.share-compose { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.share-compose input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 16px; border: 1.5px solid var(--sinc-border); border-radius: var(--sinc-radius-full); background: var(--sinc-bg-input); color: var(--sinc-text-primary); font: var(--sinc-text-body); }
+.share-compose input:focus { border-color: var(--sinc-focus-ring); outline: none; }
+.share-compose .sinc-btn { flex: none; min-width: 112px; min-height: 44px; }
+.share-problem { flex: 0 0 100%; margin: 0; color: var(--sinc-danger); font: var(--sinc-text-footnote); }
+.share-spinner { width: 16px; height: 16px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: chat-spin 0.8s linear infinite; }
+
+@media (pointer: coarse) { .share-compose input { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  .share-tile-check { animation: none; }
+  .share-spinner { animation-duration: 2.4s; }
+}

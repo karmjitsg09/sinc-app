@@ -1,18 +1,17 @@
 'use client';
 
 import React, { memo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Ban, Check, CheckCheck, ChevronDown, Clock, Forward, Newspaper, Reply, SmilePlus } from 'lucide-react';
+import { AlertCircle, Ban, Check, CheckCheck, ChevronDown, Clock, Forward, Reply, SmilePlus } from 'lucide-react';
 import {
-  attachmentKind, clockTime, conversationTitle, firstName, groupReactions, isEmojiOnly, messageText, parseSharedPost, splitLinks, splitMatches,
+  attachmentKind, clockTime, conversationTitle, firstName, groupReactions, isEmojiOnly, messageText, parseAppLink, parseShared, splitLinks, splitMatches,
   type ChatAttachment, type ChatConversation, type ChatMessage, type DeliveryStatus, type OutboxItem,
 } from '@sinc/shared';
-import { getSharedPost } from '../../lib/postService';
-import { usePostMediaUrls } from '../../lib/usePostMediaUrls';
-import { useChatContext } from '../ChatContext';
+import { useChatContext, type ChatPlace } from '../ChatContext';
 import { anchorBelow, type MenuAnchor } from './ActionMenu';
 import ChatAvatar from './ChatAvatar';
 import { FileCard, MediaThumb } from './Attachments';
+import LinkPreview from './shared/LinkPreview';
+import SharedContent from './shared/SharedContent';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
 const STATUS_LABEL: Record<DeliveryStatus, string> = { sent: 'Sent', delivered: 'Delivered', read: 'Read' };
@@ -20,23 +19,6 @@ const STATUS_LABEL: Record<DeliveryStatus, string> = { sent: 'Sent', delivered: 
 export function Ticks({ status }: { status: DeliveryStatus }) {
   const Icon = status === 'sent' ? Check : CheckCheck;
   return <Icon size={15} className={`chat-ticks is-${status}`} role="img" aria-label={STATUS_LABEL[status]} />;
-}
-
-function SharedPost({ postId }: { postId: string }) {
-  const { openPost } = useChatContext();
-  const post = useQuery({ queryKey: ['messaging-shared-post', postId], queryFn: () => getSharedPost(postId), staleTime: 5 * 60_000 });
-  const picture = post.data?.media.find((x) => x.media_type === 'image')?.media_url;
-  const image = usePostMediaUrls([picture]).resolve(picture);
-  if (post.isPending) return <span className="chat-post"><span className="chat-skeleton" /></span>;
-  if (!post.data) return <span className="chat-post is-missing"><Newspaper size={16} aria-hidden="true" />This post is no longer available.</span>;
-  return (
-    <button type="button" className="chat-post" onClick={() => openPost(postId)}>
-      {image && <img src={image} alt="" loading="lazy" />}
-      <span className="chat-post-kicker"><Newspaper size={14} aria-hidden="true" />Post by {post.data.author}</span>
-      {post.data.content && <span className="chat-post-text">{post.data.content}</span>}
-      <span className="chat-post-link">View post</span>
-    </button>
-  );
 }
 
 function MessageBody({ text, query }: { text: string; query: string }) {
@@ -67,6 +49,15 @@ export interface MessageRowProps {
   onOpenMedia: (items: ChatAttachment[], index: number) => void;
 }
 
+/** What the first link of a message shows under its words. */
+function LinkedContent({ text, place }: { text: string; place: ChatPlace }) {
+  const link = splitLinks(text).find((p) => p.type === 'link')?.value;
+  if (!link) return null;
+  const item = parseAppLink(link, window.location.origin);
+  if (item) return <SharedContent item={item} place={place} />;
+  return link.startsWith(`${window.location.origin}/`) ? null : <LinkPreview url={link} />;
+}
+
 const SWIPE = 56;
 
 function MessageRow({ message: m, conversation, first, last, status, pending, flash, query, onMenu, onReact, onPickReaction, onReply, onJump, onOpenMedia }: MessageRowProps) {
@@ -82,7 +73,8 @@ function MessageRow({ message: m, conversation, first, last, status, pending, fl
   const nameOf = (id: string) => (id === me ? 'You' : firstName(conversation.members.find((x) => x.id === id)?.name));
   const live = !m.deleted_at && !pending;
   const canReply = live && !conversation.is_blocked;
-  const shared = parseSharedPost(m.content);
+  const shared = m.deleted_at ? null : parseShared(m.content, window.location.origin);
+  const place = { id: m.id, createdAt: m.created_at, conversationId: m.conversation_id };
   const files = m.attachments.filter((a) => attachmentKind(a.mime) === 'file');
   const media = m.attachments.filter((a) => attachmentKind(a.mime) !== 'file');
   const big = !m.deleted_at && !m.attachments.length && !m.reply_to && isEmojiOnly(m.content);
@@ -132,7 +124,7 @@ function MessageRow({ message: m, conversation, first, last, status, pending, fl
       {group && !mine && <span className="chat-msg-avatar">{last && <ChatAvatar name={m.sender?.name ?? 'Member'} url={m.sender?.avatar_url} size={28} />}</span>}
       <div className="chat-msg-col" style={drag ? { transform: `translateX(${drag}px)` } : undefined} onClickCapture={(e) => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation(); suppressClick.current = false; } }} {...touch}>
         {group && !mine && first && <span className="chat-msg-name">{m.sender?.name ?? 'Deleted account'} <VerifiedBadge userId={m.sender_id} size={13} /></span>}
-        <div className={`chat-bubble${big ? ' is-big' : ''}${media.length + waiting.length > 0 ? ' has-media' : ''}${m.deleted_at ? ' is-deleted' : ''}`}>
+        <div className={`chat-bubble${big ? ' is-big' : ''}${media.length + waiting.length > 0 ? ' has-media' : ''}${m.deleted_at ? ' is-deleted' : ''}${shared ? ' is-shared' : ''}`}>
           {m.forwarded && !m.deleted_at && <span className="chat-forwarded"><Forward size={13} aria-hidden="true" />Forwarded</span>}
           {m.reply_to && !m.deleted_at && (
             <button type="button" className="chat-quote" onClick={() => onJump(m.reply_to!.id, m.reply_to!.created_at)}>
@@ -149,8 +141,9 @@ function MessageRow({ message: m, conversation, first, last, status, pending, fl
           {files.map((a) => <FileCard key={a.path} attachment={a} />)}
           {!files.length && waiting.filter((w) => attachmentKind(w.mime) === 'file').map((w, i) => <FileCard key={i} attachment={w} pending />)}
           {m.deleted_at ? <p className="chat-text"><Ban size={14} aria-hidden="true" /> {mine ? 'You deleted this message' : 'This message was deleted'}</p>
-            : shared ? <SharedPost postId={shared.postId} />
+            : shared ? <SharedContent item={shared} place={place} />
             : m.content && <MessageBody text={m.content} query={query} />}
+          {live && !shared && !m.attachments.length && m.content.includes('://') && <LinkedContent text={m.content} place={place} />}
           <span className="chat-meta">
             {m.edited_at && !m.deleted_at && <span>Edited</span>}
             <time dateTime={m.created_at}>{clockTime(m.created_at)}</time>

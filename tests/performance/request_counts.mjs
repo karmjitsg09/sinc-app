@@ -9,7 +9,8 @@ const BASE = process.env.BASE_URL ?? 'http://localhost:3100';
 const REPORT = process.argv.includes('--report');
 const ITEMS = 12;
 const IDLE_MS = 13_000;
-const LIMITS = { home: 20, idle: 2, search: 4, profile: 18, saved: 16, chat: 16 };
+// chat: one of these asks for the verified badges of all authors of shared posts together.
+const LIMITS = { home: 20, idle: 2, search: 4, profile: 18, saved: 16, chat: 17 };
 
 const stack = getLocalStack();
 const admin = adminClient(stack);
@@ -96,7 +97,7 @@ await settled();
 await measure('search', async () => { await page.getByPlaceholder(/Search people by name/).fill('Perfcount'); await page.locator('.profile-result-item').nth(ITEMS - 1).waitFor(); });
 await measure('profile', async () => { await page.goto(`${BASE}/profile`); await page.getByText('My post 1', { exact: true }).first().waitFor(); });
 await measure('saved', async () => { await page.goto(`${BASE}/saved`); await page.getByText('Their post 1', { exact: true }).first().waitFor(); });
-await measure('chat', async () => { await page.goto(`${BASE}/messages/${chatId}`); await page.locator('.chat-post-link').nth(7).waitFor(); });
+await measure('chat', async () => { await page.goto(`${BASE}/messages/${chatId}`); await page.locator('.share-card-details').nth(7).waitFor(); });
 for (const e of errors) console.log('page error:', e);
 await browser.close();
 process.exit(!REPORT && (failed || errors.length) ? 1 : 0);

@@ -5,6 +5,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getFollowStatus, sendFollowRequest, respondToFollowRequest, removeFollow, subscribeToLocalState } from '../lib/socialService';
 import { rejectAndBlockUser, unblockUser, blockUser, subscribeToBlockState } from '../lib/blockService';
 import ReportDialog from '../components/moderation/ReportDialog';
+import ShareSheet from '../components/share/ShareSheet';
 import Dialog from '../components/moderation/Dialog';
 import RejectFollowRequestModal from '../components/RejectFollowRequestModal';
 import { getPostsByAuthor, subscribeToPostState, FormattedPost } from '../lib/postService';
@@ -460,6 +461,7 @@ export default function Profile({
   };
 
   const [showReport, setShowReport] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
 
   const handleBlock = () => {
@@ -615,6 +617,7 @@ export default function Profile({
     <div className="main-content profile-page-content">
       {terms.dialog}
       <div className="content-card profile-content-card">
+        {sharing && activeUserId && <ShareSheet item={{ kind: 'profile', id: activeUserId }} onClose={() => setSharing(false)} />}
         {showReport && activeUserId && (
           <ReportDialog
             open
@@ -653,6 +656,7 @@ export default function Profile({
             onAccept={handleAccept}
             onReject={handleReject}
             onUnblock={handleUnblock}
+            onShare={currentUser?.id && activeUserId ? () => setSharing(true) : undefined}
             onReport={!isSelf && currentUser?.id ? () => setShowReport(true) : undefined}
             onBlock={!isSelf && currentUser?.id ? () => setConfirmBlock(true) : undefined}
             onStartChat={handleStartChat}

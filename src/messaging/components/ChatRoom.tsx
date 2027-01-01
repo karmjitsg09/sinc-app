@@ -2,13 +2,14 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ChevronDown, ChevronUp, Copy, Flag, Forward, Info, Paperclip, Pencil, Reply, Search, SmilePlus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ChevronDown, ChevronUp, Copy, Flag, Forward, Info, Link as LinkIcon, Paperclip, Pencil, Reply, Search, SmilePlus, Trash2, X } from 'lucide-react';
 import {
-  chatErrorText, chatKeys, continuesGroup, conversationTitle, dayKey, dayLabel, deliveryStatus, firstName, isEditable, lastSeenLabel, messageText, otherMember, parseSharedPost, QUICK_REACTIONS,
+  chatErrorText, chatKeys, continuesGroup, conversationTitle, dayKey, dayLabel, deliveryStatus, firstName, isEditable, lastSeenLabel, messageText, otherMember, parseShared, QUICK_REACTIONS,
   type ChatAttachment, type ChatConversation, type ChatMessage,
 } from '@sinc/shared';
 import ReportDialog from '../../components/moderation/ReportDialog';
 import { useToast } from '../../context/ToastContext';
+import { copyShareLink } from '../../lib/postLink';
 import { useChatContext } from '../ChatContext';
 import { useDebounced, useHistory, useOutbox, useTyping } from '../hooks/useChat';
 import ActionMenu, { type MenuAnchor } from './ActionMenu';
@@ -65,7 +66,7 @@ export default function ChatRoom({ conversation: c, conversations, jump, onJumpe
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const view = useRef({ stick: true, height: 0, first: '', last: '', ready: false });
+  const view = useRef({ stick: true, height: 0, first: '', last: '', ready: false, top: 0, anchor: null as { el: Element; at: number } | null });
   const drags = useRef(0);
 
   const title = conversationTitle(c, me);
@@ -124,13 +125,19 @@ export default function ChatRoom({ conversation: c, conversations, jump, onJumpe
     v.height = el.scrollHeight;
   }, [messages, firstUnread, me, toBottom]);
 
-  // Images loading, the keyboard opening or a growing composer must not push the newest message out of view.
+  // Shared posts and images loading, the keyboard opening or a growing composer must not move what is being read:
+  // the newest message when that is in view, otherwise the first message on screen.
   useEffect(() => {
     const el = scroller.current;
     if (!el || !content.current) return;
     const observer = new ResizeObserver(() => {
-      if (view.current.stick) el.scrollTop = el.scrollHeight;
-      view.current.height = el.scrollHeight;
+      const v = view.current;
+      if (v.stick) el.scrollTop = el.scrollHeight;
+      else if (v.anchor?.el.isConnected) {
+        const moved = v.anchor.el.getBoundingClientRect().top - el.getBoundingClientRect().top - v.anchor.at;
+        if (Math.abs(moved) > 1) el.scrollTop += moved;
+      }
+      v.height = el.scrollHeight;
     });
     observer.observe(el);
     observer.observe(content.current);
@@ -141,7 +148,20 @@ export default function ChatRoom({ conversation: c, conversations, jump, onJumpe
     const el = scroller.current;
     if (!el) return;
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-    view.current.stick = gap < NEAR_BOTTOM;
+    const v = view.current;
+    // Only moving up leaves the newest message. On the way down to it, it can still grow.
+    if (gap < NEAR_BOTTOM) v.stick = true;
+    else if (el.scrollTop < v.top) v.stick = false;
+    v.top = el.scrollTop;
+    if (!v.stick) {
+      const box = el.getBoundingClientRect().top;
+      for (const row of el.querySelectorAll('[data-message]')) {
+        const at = row.getBoundingClientRect().top - box;
+        if (at < 0) continue;
+        v.anchor = { el: row, at };
+        break;
+      }
+    }
     setAway(gap > 320);
     if (gap < NEAR_BOTTOM) setUnseen(0);
   };
@@ -211,10 +231,12 @@ export default function ChatRoom({ conversation: c, conversations, jump, onJumpe
 
   const menuActions = (m: ChatMessage) => {
     const mine = m.sender_id === me;
-    const copyable = m.content && !parseSharedPost(m.content);
+    const shared = parseShared(m.content, window.location.origin);
+    const copyable = m.content && !shared;
     return [
       ...(c.is_blocked ? [] : [{ label: 'Reply', icon: Reply, onSelect: () => onReply(m) }]),
       ...(copyable ? [{ label: 'Copy text', icon: Copy, onSelect: () => void navigator.clipboard.writeText(m.content).then(() => toast.success('Copied'), () => toast.error('Could not copy. Your browser blocked it.')) }] : []),
+      ...(shared ? [{ label: 'Copy link', icon: LinkIcon, onSelect: () => void copyShareLink(shared) }] : []),
       { label: 'Forward', icon: Forward, onSelect: () => setOverlay({ type: 'forward' as const, message: m }) },
       ...(isEditable(m, me) && !c.is_blocked ? [{ label: 'Edit', icon: Pencil, onSelect: () => setMode({ type: 'edit' as const, message: m }) }] : []),
       ...(mine

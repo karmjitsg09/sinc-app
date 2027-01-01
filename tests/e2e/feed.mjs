@@ -265,14 +265,14 @@ try {
   await check('share sends a message once and the link can be copied', async () => {
     await card(other, first).getByRole('button', { name: 'Share', exact: true }).click();
     const dialog = other.getByRole('dialog', { name: 'Share post' });
-    await dialog.getByLabel('Search people').fill('Nadia Voss');
-    await dialog.getByRole('button', { name: 'Send to Nadia Voss' }).click();
-    await dialog.getByRole('button', { name: 'Sent to Nadia Voss' }).waitFor();
     await dialog.getByRole('button', { name: 'Copy link' }).click();
     await other.getByText('Link copied').waitFor();
     assert.equal(await other.evaluate(() => navigator.clipboard.readText()), `${WEB}/post/${post()}`);
+    await dialog.getByLabel('Search people and groups').fill('Nadia Voss');
+    await dialog.getByRole('button', { name: /Nadia Voss/ }).click();
     await shot(other, 'feed-share');
-    await other.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+    await other.getByText('Sent to Nadia Voss').waitFor();
     await card(other, first).getByRole('button', { name: 'Share, shared once' }).waitFor();
     assert.equal(sql(`select count(*) from public.post_shares where post_id = '${post()}'`), '1');
   });

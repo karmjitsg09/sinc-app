@@ -192,8 +192,6 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
 .share-search:focus-within { border-color: var(--sinc-focus-ring); }
 .share-search input { flex: 1; min-width: 0; height: 42px; border: 0; outline: none !important; box-shadow: none !important; background: none; color: var(--sinc-text-primary); font: var(--sinc-text-body); }
 .share-people { height: min(360px, 44dvh); overflow-y: auto; overflow-x: hidden; padding: 0 8px; margin: 0 -8px; }
-.share-send { flex: none; min-width: 86px; min-height: 36px !important; }
-.share-send.sinc-btn-ghost { color: var(--sinc-success); opacity: 1; }
 .share-links { display: flex; flex: 1; gap: 8px; }
 .share-links .sinc-btn { flex: 1; }
 .insight-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--sinc-border); }
@@ -313,7 +311,7 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
   .post-menu-btn, .comment-tool, .comment-send, .composer-tools button { width: auto; min-width: 44px; min-height: 44px; }
   .comment-box { border-radius: 27px; }
   .comment-box textarea { padding-block: 12px; font-size: 16px; }
-  .comment-act, .comments-more, .post-more, .share-send, .composer-layout button { min-height: 44px !important; }
+  .comment-act, .comments-more, .post-more, .composer-layout button { min-height: 44px !important; }
   .comment-act { min-width: 44px; justify-content: center; }
   .comment-acts { margin-left: -14px; }
   .comment-replies-toggle { justify-content: flex-start; }

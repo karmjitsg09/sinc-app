@@ -426,8 +426,8 @@ export class ChatClient<S = unknown> {
   }
 
   // ── Sending ───────────────────────────────────────────────────────────────
-  /** Shows the message at once and sends it in the background, in order within each conversation. */
-  send(input: SendInput<S>) {
+  /** Shows the message at once and sends it in the background, in order within each conversation. Returns its client id. */
+  send(input: SendInput<S>): string | undefined {
     const text = (input.text ?? '').trim();
     const files = input.files ?? [];
     if (!text && !files.length && !input.attachments?.length) return;
@@ -448,6 +448,22 @@ export class ChatClient<S = unknown> {
     this.outbox = [...this.outbox, item];
     this.emit();
     this.enqueue(item);
+    return id;
+  }
+
+  /** Resolves once the message is stored, and fails with the reason when it could not be sent. */
+  settled(clientId: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const look = () => {
+        const item = this.outbox.find((o) => o.message.id === clientId);
+        if (item?.state === 'sending') return;
+        stop();
+        if (item) reject(new Error(item.error));
+        else resolve();
+      };
+      const stop = this.subscribe(look);
+      look();
+    });
   }
 
   retry(clientId: string) {

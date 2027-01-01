@@ -1,8 +1,6 @@
 import { searchTerm } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
-import { getOrCreateDirectConversation } from '../messaging/services/conversationService';
-import { getChatClient } from '../messaging/services/chatClient';
 
 export interface PostInteractionSummary {
   likeCount: number;
@@ -182,24 +180,12 @@ export const getAppProfiles = async (currentUserId: string, searchQuery: string 
 };
 
 /**
- * Sends the post to someone as a chat message. Throws when it could not be sent, so the screen never says it was.
- * True when this person had not received it from the sender before; only that raises the count.
+ * Notes that a post was sent to someone, after the message arrived. True when this person had not received it
+ * from the sender before; only that raises the count.
  */
-export const sharePost = async (postId: string, senderId: string, recipientId: string): Promise<boolean> => {
-  if (!postId || !senderId || !recipientId) throw new Error('Valid post, sender, and recipient IDs required.');
-  if (senderId === recipientId) throw new Error('You cannot share a post with yourself.');
-
-  const conversation = await getOrCreateDirectConversation(senderId, recipientId);
-  if (!conversation?.id || conversation.error) throw conversation?.error ?? new Error('The chat could not be opened.');
-
+export const recordPostShare = async (postId: string, senderId: string, recipientId: string): Promise<boolean> => {
   const { error } = await supabase.from('post_shares').insert([{ post_id: postId, sender_id: senderId, recipient_id: recipientId }]);
   if (error && error.code !== '23505') throw error; // 23505: shared with them before, which is fine to do again
-
-  // Shown at once; if it cannot be sent it stays in the chat with a Retry button.
-  getChatClient(senderId).send({
-    conversationId: conversation.id,
-    text: JSON.stringify({ type: 'shared_post', post_id: postId, text: 'Shared a post with you' })
-  });
   void createNotification({
     recipientId,
     actorId: senderId,

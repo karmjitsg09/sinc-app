@@ -16,6 +16,7 @@ import {
   X,
   Flag,
   Ban,
+  Send,
 } from 'lucide-react';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
@@ -58,6 +59,7 @@ export interface ProfileHeaderProps {
   onScrollToPosts?: () => void;
   onOpenProfileDetails?: () => void;
   onUnblock?: () => void;
+  onShare?: () => void;
   onReport?: () => void;
   onBlock?: () => void;
 }
@@ -81,6 +83,7 @@ export default function ProfileHeader({
   onScrollToPosts,
   onOpenProfileDetails,
   onUnblock,
+  onShare,
   onReport,
   onBlock
 }: ProfileHeaderProps) {
@@ -94,6 +97,18 @@ export default function ProfileHeader({
   const isFollowing = followStatus === 'accepted';
   const isBlocked = followInfo?.isBlocked || followStatus === 'blocked';
   const hasIncomingRequest = followStatus === 'pending_received';
+
+  const share = onShare && (
+    <button
+      type="button"
+      className="profile-btn profile-secondary-btn profile-icon-only-btn"
+      onClick={onShare}
+      aria-label="Share profile"
+      title="Share profile"
+    >
+      <Send size={15} />
+    </button>
+  );
 
   return (
     <div className="profile-header-card-v2">
@@ -170,6 +185,7 @@ export default function ProfileHeader({
                   <Plus size={15} />
                   <span>New Post</span>
                 </button>
+                {share}
               </>
             ) : isBlocked ? (
               <button
@@ -253,6 +269,7 @@ export default function ProfileHeader({
                   )}
                 </button>
 
+                {share}
                 {onReport && (
                   <button
                     type="button"

@@ -14,6 +14,7 @@ import Feed from './views/Feed';
 import DomainList from './views/DomainList';
 import Domain from './views/Domain';
 import DomainChat from './views/DomainChat';
+import LinkedStory from './components/LinkedStory';
 import MessagesPage from './views/MessagesPage';
 import PostView from './views/PostView';
 import Search from './views/Search';
@@ -109,9 +110,12 @@ function AppContent() {
   }, []);
 
   const [activeTab, setActiveTab] = useState(initialRoute.tab || 'home');
+  const [linkedStoryId, setLinkedStoryId] = useState(initialRoute.activeStoryId ?? null);
 
   const handleNavigateToReturnUrl = useCallback((url: string) => {
-    const parsed = parseRoute(url);
+    const [path, search = ''] = url.split('?');
+    const parsed = parseRoute(path, undefined, search && `?${search}`);
+    setLinkedStoryId(parsed.activeStoryId ?? null);
     if (parsed.tab === 'post-view' && parsed.activePostId) {
       setActivePostId(parsed.activePostId);
       setActiveTab('post-view');
@@ -303,6 +307,7 @@ function AppContent() {
   useEffect(() => {
     const handlePopState = () => {
       const parsed = parseRoute(window.location.pathname, window.location.hash, window.location.search);
+      setLinkedStoryId(parsed.activeStoryId ?? null);
 
       if (parsed.tab === 'post-view' && parsed.activePostId) {
         setActivePostId(parsed.activePostId);
@@ -1186,6 +1191,8 @@ function AppContent() {
         isSidebarOpen={isLeftSidebarOpen}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
+
+      {linkedStoryId && <LinkedStory id={linkedStoryId} onClose={() => { setLinkedStoryId(null); replaceRoute({ tab: 'home' }); }} />}
 
       <CommandPalette
         open={isCommandPaletteOpen}

@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { STORY_IMAGE_DURATION_MS, relativeTime, signStoryMedia, storyTimeLeft } from '@sinc/shared';
 import { supabase } from '../lib/supabase';
-import { ChevronLeft, ChevronRight, Eye, Flag, MoreHorizontal, Pause, Play, Trash2, UserX, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Flag, MoreHorizontal, Pause, Play, Send, Trash2, UserX, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { deleteUpdate, getUpdateViewers, recordUpdateView, type UpdateViewer } from '../lib/updatesService';
 import { getUpdateCategoryLabel } from '../data/updatesData';
 import { blockUser } from '../lib/blockService';
 import ReportDialog from '../components/moderation/ReportDialog';
 import Dialog from '../components/moderation/Dialog';
+import ShareSheet from '../components/share/ShareSheet';
 import type { UpdateGroup, UpdateItem } from '../components/UpdatesStories';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
@@ -47,6 +48,7 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
   const [mediaState, setMediaState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [viewersOpen, setViewersOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [viewers, setViewers] = useState<UpdateViewer[] | null>(null);
@@ -60,7 +62,7 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
   const story = stories[storyIndex];
   const isOwn = !!story && story.user_id === currentUser?.id;
   const name = group?.user?.name || group?.user?.username || 'Member';
-  const overlayOpen = menuOpen || reportOpen || viewersOpen || confirmDelete;
+  const overlayOpen = menuOpen || reportOpen || shareOpen || viewersOpen || confirmDelete;
   const isPaused = paused || held || overlayOpen || mediaState !== 'ready';
 
   // Signed URLs for every media item in the viewer (bucket is private).
@@ -234,6 +236,9 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
           </span>
           {menuOpen ? (
             <div className="story-viewer-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); setShareOpen(true); }}>
+                <Send size={16} /> Share story
+              </button>
               {isOwn ? (
                 <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenuOpen(false); setConfirmDelete(true); }}>
                   <Trash2 size={16} /> Delete story
@@ -320,6 +325,7 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
         ) : null}
       </div>
 
+      {shareOpen && <ShareSheet item={{ kind: 'story', id: story.id, until: story.expires_at }} onClose={() => setShareOpen(false)} />}
       <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} targetType="update" targetId={story.id} authorName={name} onBlockAuthor={block} />
 
       <Dialog open={viewersOpen} onClose={() => setViewersOpen(false)} title="Viewers" description="People who opened this story. Only you can see this list.">

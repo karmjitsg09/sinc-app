@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { MessagesSquare } from 'lucide-react';
 import { chatErrorText, type ChatConversation, type ChatMessage } from '@sinc/shared';
 import { useAuth } from '../context/AuthContext';
-import { ChatContext, type ChatContextValue } from '../messaging/ChatContext';
+import { ChatContext, type ChatContextValue, type ChatPlace } from '../messaging/ChatContext';
 import { getChatClient } from '../messaging/services/chatClient';
 import { useConversations } from '../messaging/hooks/useConversations';
 import { useConversation } from '../messaging/hooks/useChat';
@@ -12,6 +12,12 @@ import ConversationList from '../messaging/components/ConversationList';
 import ChatRoom, { type JumpTarget } from '../messaging/components/ChatRoom';
 import InfoPanel from '../messaging/components/InfoPanel';
 import { NewChatDialog } from '../messaging/components/Dialogs';
+import type { UpdateRecord } from '../lib/updatesService';
+
+const UpdateStoryViewer = lazy(() => import('./UpdateStoryViewer'));
+
+/** Where a post or profile was opened from. This page is gone while it is shown, so it is kept outside. */
+let cameFrom: ChatPlace | null = null;
 
 export interface MessagesPageProps {
   conversationId: string | null;
@@ -60,7 +66,12 @@ export default function MessagesPage({ conversationId, onOpenConversation, onNav
   const me = user?.id;
   const { conversations, loading, error, retry } = useConversations(me);
   const [composing, setComposing] = useState(false);
-  const [jump, setJump] = useState<(JumpTarget & { conversationId: string }) | null>(null);
+  const [jump, setJump] = useState<ChatPlace | null>(() => (cameFrom?.conversationId === conversationId ? cameFrom : null));
+  React.useEffect(() => {
+    cameFrom = null;
+  }, []);
+  const [story, setStory] = useState<UpdateRecord | null>(null);
+  const storyGroup = useMemo(() => story && { user: story.profile, updates: [story] }, [story]);
   // Chats opened from the list go back through history, so the browser's Back button never loops.
   const cameFromList = useRef(false);
 
@@ -81,8 +92,14 @@ export default function MessagesPage({ conversationId, onOpenConversation, onNav
     } else open(null);
   }, [open]);
 
-  const openProfile = useCallback((p: { id: string }) => actions.current.onNavigateToProfile(p), []);
-  const openPost = useCallback((id: string) => actions.current.onNavigateToPostView(id), []);
+  const openProfile = useCallback((p: { id: string }, from?: ChatPlace) => {
+    cameFrom = from ?? null;
+    actions.current.onNavigateToProfile(p);
+  }, []);
+  const openPost = useCallback((id: string, from?: ChatPlace) => {
+    cameFrom = from ?? null;
+    actions.current.onNavigateToPostView(id);
+  }, []);
 
   // iOS keeps the page full height behind the keyboard, so make room for it here.
   const root = useRef<HTMLDivElement>(null);
@@ -104,6 +121,7 @@ export default function MessagesPage({ conversationId, onOpenConversation, onNav
     openConversation: open,
     openProfile,
     openPost,
+    openStory: setStory,
   } : null, [me, open, openProfile, openPost]);
   const onJumped = useCallback(() => setJump(null), []);
   const openMessage = (m: ChatMessage) => {
@@ -139,6 +157,7 @@ export default function MessagesPage({ conversationId, onOpenConversation, onNav
           </section>
         )}
       </div>
+      {storyGroup && <Suspense fallback={null}><UpdateStoryViewer initialGroup={storyGroup} onClose={() => setStory(null)} /></Suspense>}
       {composing && <NewChatDialog conversations={conversations} onClose={() => setComposing(false)} />}
     </ChatContext.Provider>
   );

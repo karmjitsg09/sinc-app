@@ -1,4 +1,4 @@
-import { STORY_BUCKET, storyMediaPath, storyMediaPathFromUrl } from '@sinc/shared';
+import { batchLoader, STORY_BUCKET, storyMediaPath, storyMediaPathFromUrl } from '@sinc/shared';
 import { supabase, isSupabaseConfigured, supabaseProjectUrl, supabasePublishableKey } from './supabase';
 
 /** Stories are called Updates in the product. Media lives in a private bucket (migration 20261211000008). */
@@ -100,6 +100,13 @@ export async function getActiveUpdates(): Promise<{ data: UpdateRecord[]; error:
 
   return { data: await attachProfiles(data || []), error: null };
 }
+
+/** For stories shared in a chat. Null when it ended, was deleted, or is not for this member: the database does not say which. */
+export const getSharedStory = batchLoader<UpdateRecord>(async (ids) => {
+  const { data, error } = await supabase.from('updates').select(UPDATE_COLUMNS).in('id', ids);
+  if (error) throw error;
+  return new Map((await attachProfiles(data)).map((u) => [u.id, u]));
+});
 
 export interface CreateUpdateParams {
   id?: string;

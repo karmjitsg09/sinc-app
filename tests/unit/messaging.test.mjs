@@ -105,3 +105,22 @@ test('dates', () => {
   assert.equal(m.listTime(iso(1), now), '1 Dec');
   assert.equal(m.lastSeenLabel({ online: false, last_seen_at: iso(27, 11) }, now.getTime()), 'Last seen 1 h ago');
 });
+
+test('shared content is recognised, and nothing else is', () => {
+  const site = 'https://sinc.example';
+  const id = '0f0e0d0c-1111-4222-8333-444455556666';
+  const until = '2027-01-02T03:04:05.000Z';
+  for (const ref of [{ kind: 'post', id }, { kind: 'profile', id }, { kind: 'story', id, until }]) assert.deepEqual(m.parseShared(m.sharedMessage(ref, site), site), ref);
+  // Sent from another address of the same website, for example a preview.
+  assert.deepEqual(m.parseShared(m.sharedMessage({ kind: 'profile', id }, 'http://localhost:3100'), site), { kind: 'profile', id });
+  assert.deepEqual(m.parseShared(` ${site}/post/${id} `, site), { kind: 'post', id });
+  assert.equal(m.parseShared(`https://other.example/post/${id}`, site), null);
+  assert.equal(m.parseShared(`look ${site}/post/${id}`, site), null);
+  assert.equal(m.parseShared(`${site}/post/not-an-id`, site), null);
+  assert.equal(m.parseShared(`Shared a story\n${site}/profile/${id}`, site), null);
+  assert.deepEqual(m.parseAppLink(`${site}/story/${id}?until=9999-99-99T99`, site), { kind: 'story', id });
+  const story = msg('x', 1, { content: m.sharedMessage({ kind: 'story', id, until }, site) });
+  assert.equal(m.messageText(story), 'Shared a story');
+  assert.equal(m.isEditable(story, 'me'), false);
+  assert.equal(m.isEditable(msg('x', 1, { content: 'Shared a story with my sister' }), 'me'), true);
+});

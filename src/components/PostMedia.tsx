@@ -118,7 +118,7 @@ interface PictureProps {
   onOpen: () => void;
 }
 
-function Picture({ source, url, alt, fit, onExpired, onOpen }: PictureProps) {
+export function Picture({ source, url, alt, fit, onExpired, onOpen }: PictureProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading');
   if (url === '') return <Missing kind="Picture" />;
   if (state === 'broken') return <Missing kind="Picture" onRetry={() => setState('loading')} />;

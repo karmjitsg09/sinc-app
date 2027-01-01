@@ -14,13 +14,13 @@ import { usePostInteractions } from '../../lib/usePostInteractions';
 import ActionMenu, { anchorBelow, type MenuAction, type MenuAnchor } from '../../messaging/components/ActionMenu';
 import ChatAvatar from '../../messaging/components/ChatAvatar';
 import VerifiedBadge from '../common/VerifiedBadge';
-import InAppShareModal from '../InAppShareModal';
 import Dialog from '../moderation/Dialog';
 import ReportDialog from '../moderation/ReportDialog';
 import PostExtras from '../PostExtras';
 import PostInsightsModal from '../PostInsightsModal';
 import PostLikersModal from '../PostLikersModal';
 import PostMedia from '../PostMedia';
+import ShareSheet from '../share/ShareSheet';
 import ProfileItemPostEmbed from '../profile/ProfileItemPostEmbed';
 import Comments from './Comments';
 import EditPostDialog from './EditPostDialog';
@@ -156,7 +156,7 @@ export default function PostCard({ post, summary, detail = false, highlighted, o
       )}
 
       {menuAt && <ActionMenu anchor={menuAt} label="Post options" actions={actions} onClose={() => setMenuAt(null)} />}
-      {dialog === 'share' && <InAppShareModal postId={post.id} onClose={close} onShared={addShare} />}
+      {dialog === 'share' && <ShareSheet item={{ kind: 'post', id: post.id }} onClose={close} onShared={addShare} />}
       {dialog === 'likers' && <PostLikersModal postId={post.id} onClose={close} onNavigateToProfile={onNavigateToProfile} />}
       {dialog === 'insights' && user?.id && <PostInsightsModal postId={post.id} ownerId={user.id} onClose={close} onNavigateToProfile={onNavigateToProfile} />}
       {dialog === 'edit' && <EditPostDialog post={post} onClose={close} onSaved={(saved) => onChanged?.(saved)} />}

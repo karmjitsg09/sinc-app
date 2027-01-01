@@ -9,6 +9,7 @@ export interface ParsedRoute {
   url: string;
   search: string;
   activePostId?: string | null;
+  activeStoryId?: string | null;
   messagesSubView?: 'list' | 'detail';
   conversationId?: string | null;
   domainSubView?: 'list' | 'domain' | 'chat';
@@ -38,6 +39,10 @@ export function parseRoute(
     const postId = path.replace(/^\/post\//i, '').split('/')[0];
     return { tab: 'post-view', activePostId: postId, url: path, search: searchStr };
   }
+
+  // A story is shown on top of the feed.
+  const storyId = path.match(/^\/story\/([0-9a-f-]{36})\/?$/i)?.[1];
+  if (storyId) return { tab: 'home', activeStoryId: storyId, url: path, search: '' };
 
   // 1.1 Hash-based tab shortcuts for legacy links
   if (cleanHash === 'search') return { tab: 'search', url: '/search', search: searchStr };
@@ -175,6 +180,8 @@ export function getRouteUrl(state: Partial<ParsedRoute>): string {
   let path = '/';
   if (state.tab === 'post-view' && state.activePostId) {
     path = `/post/${state.activePostId}`;
+  } else if (state.activeStoryId) {
+    path = `/story/${state.activeStoryId}`;
   } else if (state.tab === 'notifications') {
     path = '/notifications';
   } else if (state.tab === 'settings') {

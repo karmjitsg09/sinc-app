@@ -57,8 +57,14 @@ Last reviewed 12 Dec 2026.
   the main web tech-debt item (see `IMPLEMENTATION-REPORT.md`).
 - **Data:** the browser talks to Supabase directly with the publishable (anon) key. RLS is
   the security boundary. TanStack Query caches server state; Zustand holds UI state.
-- **Server code:** only the `/api/*-web-push` routes run on the server. They verify the caller's
-  Supabase JWT and use `SUPABASE_SECRET_KEY` (server-only, never `NEXT_PUBLIC_`).
+- **Server code:** the `/api/*-web-push` routes verify the caller's Supabase JWT and use
+  `SUPABASE_SECRET_KEY` (server-only, never `NEXT_PUBLIC_`). `/api/link-preview` verifies the JWT too and
+  reads the title and picture of a linked web page; `src/lib/linkPreviewServer.ts` only connects to public
+  addresses, checked on the address really used and at every redirect.
+- **Sharing into chats:** a message holds only a reference, never a copy: `{"type":"shared_post","post_id":…}` for
+  a post, and a sentence with a SINC link for a story or a profile, which apps without the preview show as a link.
+  `parseShared` in `packages/shared/src/messaging/model.ts` reads them. Each card in
+  `src/messaging/components/shared/` loads the original as the person looking at it, so RLS decides what they see.
 - **Fonts:** Plus Jakarta Sans through `next/font` (self-hosted at build time, no runtime Google request).
 - **SEO:** metadata in `layout.tsx`, `robots.ts`, `sitemap.ts`, web manifest. Signed-in areas are disallowed in robots.
 

@@ -161,6 +161,41 @@ export function parseSharedPost(content: string): { postId: string; text: string
   return null;
 }
 
+/** Something from SINC shown inside a chat. Only its id is sent: what it holds is read by, and only for, whoever opens the chat. */
+export interface SharedRef {
+  kind: 'post' | 'story' | 'profile';
+  id: string;
+  /** When a story ends, so a chat can still say that it did after the story is gone. */
+  until?: string;
+}
+
+const APP_LINK = /^https?:\/\/([^/\s?#]+)\/(post|story|profile)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?(?:\?until=([\dT:.Z+-]+))?$/i;
+const SHARED_LINK = /^Shared a (story|profile)\n(\S+)$/;
+
+/** What a link to this website points to. `origin` keeps links to other websites out. */
+export function parseAppLink(url: string, origin?: string): SharedRef | null {
+  const m = APP_LINK.exec(url);
+  if (!m || (origin !== undefined && m[1].toLowerCase() !== origin.replace(/^https?:\/\//, '').toLowerCase())) return null;
+  const until = Date.parse(m[4] ?? '');
+  return { kind: m[2].toLowerCase() as SharedRef['kind'], id: m[3].toLowerCase(), ...(until > 0 && { until: new Date(until).toISOString() }) };
+}
+
+export const sharedUrl = (ref: SharedRef, origin: string): string =>
+  `${origin}/${ref.kind}/${ref.id}${ref.until ? `?until=${new Date(ref.until).toISOString()}` : ''}`;
+
+/** The stored message. Stories and profiles are a sentence with a link, so apps that do not know them still show something that works. */
+export const sharedMessage = (ref: SharedRef, origin: string): string =>
+  ref.kind === 'post' ? JSON.stringify({ type: 'shared_post', post_id: ref.id, text: 'Shared a post with you' }) : `Shared a ${ref.kind}\n${sharedUrl(ref, origin)}`;
+
+/** What a message shares when that is all it says: sent with Share, or a pasted link to this website. */
+export function parseShared(content: string, origin: string): SharedRef | null {
+  const post = parseSharedPost(content);
+  if (post) return { kind: 'post', id: post.postId };
+  const sent = SHARED_LINK.exec(content);
+  const ref = sent && parseAppLink(sent[2]);
+  return ref && ref.kind === sent[1] ? ref : parseAppLink(content.trim(), origin);
+}
+
 /** Anything that is not a picture or video type, a damaged value from an old message included, is a file. */
 export function attachmentKind(mime: unknown): AttachmentKind {
   if (typeof mime !== 'string') return 'file';
@@ -182,6 +217,8 @@ function attachmentSummary(list: ChatAttachment[]): string {
 export function messageText(m: Pick<ChatMessage, 'content' | 'attachments' | 'deleted_at'>): string {
   if (m.deleted_at) return 'Message deleted';
   if (parseSharedPost(m.content)) return 'Shared a post';
+  const sent = SHARED_LINK.exec(m.content);
+  if (sent) return `Shared a ${sent[1]}`;
   return m.content.replace(/\s+/g, ' ').trim() || (m.attachments.length ? attachmentSummary(m.attachments) : '');
 }
 
@@ -247,7 +284,7 @@ export function isEmojiOnly(text: string): boolean {
   return t.length > 0 && t.length <= 40 && /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\s*){1,3}$/u.test(t);
 }
 
-export const isEditable = (m: ChatMessage, me: string) => m.sender_id === me && m.kind === 'text' && !m.deleted_at && !!m.content && !parseSharedPost(m.content);
+export const isEditable = (m: ChatMessage, me: string) => m.sender_id === me && m.kind === 'text' && !m.deleted_at && !!m.content && !parseSharedPost(m.content) && !SHARED_LINK.test(m.content);
 
 export function groupReactions(list: ChatReaction[], me: string): { emoji: string; count: number; mine: boolean; users: string[] }[] {
   const map = new Map<string, string[]>();

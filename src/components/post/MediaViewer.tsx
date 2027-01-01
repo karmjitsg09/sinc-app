@@ -8,11 +8,13 @@ import { Carousel } from '../PostMedia';
 interface Props {
   items: { url?: string; video: boolean; alt: string }[];
   index: number;
+  /** Start the first video at once, because its play button was pressed. */
+  play?: boolean;
   onClose: () => void;
 }
 
 /** The pictures of a post on the whole screen. The browser's own dialog keeps focus inside and closes it with Escape. */
-export default function MediaViewer({ items, index, onClose }: Props) {
+export default function MediaViewer({ items, index, play, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -20,8 +22,8 @@ export default function MediaViewer({ items, index, onClose }: Props) {
     return () => dialog?.close();
   }, []);
 
-  const slides = items.map((item) =>
-    item.video ? <video key={item.alt} src={item.url} controls playsInline preload="metadata" /> : <img key={item.alt} src={item.url} alt={item.alt} decoding="async" />,
+  const slides = items.map((item, i) =>
+    item.video ? <video key={item.alt} src={item.url} controls autoPlay={play && i === index} playsInline preload="metadata" /> : <img key={item.alt} src={item.url} alt={item.alt} decoding="async" />,
   );
   return createPortal(
     <dialog

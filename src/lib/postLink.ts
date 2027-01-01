@@ -1,12 +1,15 @@
+import { sharedUrl, type SharedRef } from '@sinc/shared';
 import { showToastError, showToastSuccess } from '../context/ToastContext';
 
-export const postLink = (postId: string): string => `${window.location.origin}/post/${postId}`;
+export const shareLink = (ref: SharedRef): string => sharedUrl(ref, window.location.origin);
 
-export async function copyPostLink(postId: string): Promise<void> {
+export async function copyShareLink(ref: SharedRef): Promise<void> {
   try {
-    await navigator.clipboard.writeText(postLink(postId));
+    await navigator.clipboard.writeText(shareLink(ref));
     showToastSuccess('Link copied');
   } catch {
     showToastError('Could not copy the link. Your browser did not allow it.');
   }
 }
+
+export const copyPostLink = (postId: string): Promise<void> => copyShareLink({ kind: 'post', id: postId });

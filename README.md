@@ -68,7 +68,7 @@ SINC brings the pieces professionals need into one focused, safe product:
 | Home feed | Read and filter posts by topic; like, comment, reply, save and share; create and edit posts with images, video, links or code |
 | Updates | Post photo, video or text stories for 24 hours; see who viewed yours; report or block |
 | Domains | Join topic communities and talk in their channels |
-| Messages | Private one-to-one conversations with real-time delivery |
+| Messages | Private one-to-one and group conversations with real-time delivery; posts, stories, profiles and links arrive as previews that open the original |
 | Profiles | Showcase experience, education, projects, certifications, achievements and skills; public or private |
 | Search | Find members by name or username |
 | Notifications | Likes, comments, follows and messages, in real time |
@@ -82,6 +82,7 @@ SINC brings the pieces professionals need into one focused, safe product:
 - Report any post, comment, message, profile or Update; moderation console for the team
 - Server-side filter for spam, scams and explicit language
 - Saved posts, profile strength guidance, shareable post links
+- Share a post, story or profile with several people and groups at once, with a message
 - Light, dark and system themes, synchronised across web and mobile
 - Accessible, responsive web interface and native mobile apps
 
