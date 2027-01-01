@@ -54,7 +54,7 @@ export default function ProfileFollowersModal({ userId, onClose, onSelectUser }:
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'var(--sinc-bg-overlay)',
+        backgroundColor: 'var(--backdrop-list)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',

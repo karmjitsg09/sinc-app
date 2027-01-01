@@ -5,8 +5,9 @@ import { useTheme } from '@/context/ThemeContext';
 import type { EffectiveTheme } from '@/lib/theme';
 
 const CHOICES: { value: AppearancePreference; name: string; text: string; shows: EffectiveTheme[] }[] = [
-  { value: 'dark', name: 'Dark Black', text: 'Deep black appearance for a modern experience.', shows: ['dark'] },
-  { value: 'system', name: 'System Default', text: 'Automatically follows your device appearance.', shows: ['light', 'dark'] },
+  { value: 'default', name: 'Default', text: 'Automatically follows your device settings.', shows: ['light', 'dark'] },
+  { value: 'light', name: 'Light', text: 'A clean white appearance.', shows: ['light'] },
+  { value: 'dark', name: 'Dark', text: 'A premium black appearance.', shows: ['dark'] },
 ];
 
 /** A small drawing of the app. Its colours are the real ones: data-theme switches the tokens inside it. */
@@ -35,7 +36,7 @@ export function ThemePicker() {
           <span className="theme-choice-name">{name}</span>
           <span className="theme-choice-text" id={`theme-${value}-text`}>
             {text}
-            {value === 'system' && theme === 'system' && ` Your device is using ${effectiveTheme} mode now.`}
+            {value === 'default' && theme === 'default' && ` Your device is using ${effectiveTheme} mode now.`}
           </span>
         </label>
       ))}

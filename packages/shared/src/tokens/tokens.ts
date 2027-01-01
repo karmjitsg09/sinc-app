@@ -50,7 +50,7 @@ export interface ColorTokens {
 }
 
 export const colors: Record<ThemeName, ColorTokens> = {
-  // "Dark Black" (docs/THEME-REDESIGN.md): neutral black surfaces with no blue in them, one clear
+  // Dark (docs/THEME-REDESIGN.md): neutral black surfaces with no blue in them, one clear
   // lightness step per level (app < surface < input < card < elevated < hover) and hairline borders,
   // because shadows do not show on black. Blue is left to the brand: actions, links, selected states.
   dark: {

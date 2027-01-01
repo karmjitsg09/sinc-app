@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Appearance, Platform } from 'react-native';
-import { appearanceFrom, type AppearancePreference } from '@sinc/shared';
+import { appearanceFrom, appearanceToSave, type AppearancePreference } from '@sinc/shared';
 import * as SecureStore from 'expo-secure-store';
 import { supabase } from '@/lib/supabase';
 
@@ -24,23 +24,24 @@ type Api = {
   /** Called by AppearanceSync when the signed-in account changes. */
   bindAccount: (userId: string | null) => void;
 };
-const Ctx = createContext<Api>({ preference: 'system', setPreference: () => {}, bindAccount: () => {} });
+const Ctx = createContext<Api>({ preference: 'default', setPreference: () => {}, bindAccount: () => {} });
 
 /**
- * Lets members pick Dark Black or System Default in Settings. The choice is saved on the device
+ * Lets members pick Default, Light or Dark in Settings. The choice is saved on the device
  * and applied with Appearance.setColorScheme, so native controls (alerts, keyboards,
  * the status bar) switch with the app.
  */
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
-  const [preference, setPref] = useState<AppearancePreference>('system');
+  const [preference, setPref] = useState<AppearancePreference>('default');
 
   useEffect(() => {
     store
       .get()
       .then((v) => {
-        if (appearanceFrom(v) === 'dark') {
-          setPref('dark');
-          Appearance.setColorScheme?.('dark');
+        const stored = appearanceFrom(v);
+        if (stored !== 'default') {
+          setPref(stored);
+          Appearance.setColorScheme?.(stored);
         }
       })
       .catch(() => {});
@@ -50,7 +51,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
 
   const apply = useCallback((p: AppearancePreference) => {
     setPref(p);
-    Appearance.setColorScheme?.(p === 'system' ? 'auto' : p);
+    Appearance.setColorScheme?.(p === 'default' ? 'auto' : p);
     store.set(p).catch(() => {});
   }, []);
 
@@ -58,7 +59,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   const setPreference = useCallback(
     (p: AppearancePreference) => {
       apply(p);
-      if (account.current) supabase.from('profiles').update({ appearance: p }).eq('id', account.current).then(() => undefined, () => undefined);
+      if (account.current) supabase.from('profiles').update({ appearance: appearanceToSave(p) }).eq('id', account.current).then(() => undefined, () => undefined);
     },
     [apply],
   );

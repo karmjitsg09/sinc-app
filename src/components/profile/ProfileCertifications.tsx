@@ -462,7 +462,7 @@ export default function ProfileCertifications({
             position: 'fixed',
             inset: 0,
             zIndex: 10000,
-            backgroundColor: 'var(--sinc-bg-overlay)',
+            backgroundColor: 'var(--backdrop-confirm)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',

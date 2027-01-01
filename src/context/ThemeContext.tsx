@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { appearanceFrom, type AppearancePreference } from '@sinc/shared';
+import { appearanceFrom, appearanceToSave, type AppearancePreference } from '@sinc/shared';
 import { useAuth } from './AuthContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { forget } from '../lib/cachedRead';
@@ -18,7 +18,7 @@ export interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: 'system',
+  theme: 'default',
   effectiveTheme: 'light',
   setTheme: () => {}
 });
@@ -33,12 +33,12 @@ const remember = (theme: AppearancePreference) => {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<AppearancePreference>(() => {
-    if (typeof window === 'undefined') return 'system';
+    if (typeof window === 'undefined') return 'default';
     try {
       return appearanceFrom(localStorage.getItem(THEME_KEY));
     } catch (e) {
       console.warn('[Theme] the saved choice could not be read', e);
-      return 'system';
+      return 'default';
     }
   });
   const [deviceIsDark, setDeviceIsDark] = useState(() => typeof window !== 'undefined' && window.matchMedia(DARK_QUERY).matches);
@@ -82,7 +82,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(newTheme);
     remember(newTheme);
     if (userId && isSupabaseConfigured) {
-      supabase.from('profiles').update({ appearance: newTheme }).eq('id', userId).then(({ error }) => {
+      supabase.from('profiles').update({ appearance: appearanceToSave(newTheme) }).eq('id', userId).then(({ error }) => {
         if (error) {
           console.warn('[Theme] could not save appearance to the account', error.message);
           showToastError('The theme changed on this device, but could not be saved to your account.');

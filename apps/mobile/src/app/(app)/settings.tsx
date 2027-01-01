@@ -10,9 +10,10 @@ import { useAppearance } from '@/providers/AppearanceProvider';
 import { env } from '@/lib/env';
 import { contentFrame, useTheme } from '@/theme';
 
-const APPEARANCE: { value: AppearancePreference; label: string; icon: 'phone-portrait-outline' | 'moon-outline'; hint: string }[] = [
-  { value: 'dark', label: 'Dark Black', icon: 'moon-outline', hint: 'Deep black appearance for a modern experience' },
-  { value: 'system', label: 'System Default', icon: 'phone-portrait-outline', hint: 'Automatically follows your device appearance' },
+const APPEARANCE: { value: AppearancePreference; label: string; icon: 'phone-portrait-outline' | 'sunny-outline' | 'moon-outline'; hint: string }[] = [
+  { value: 'default', label: 'Default', icon: 'phone-portrait-outline', hint: 'Automatically follows your device settings' },
+  { value: 'light', label: 'Light', icon: 'sunny-outline', hint: 'A clean white appearance' },
+  { value: 'dark', label: 'Dark', icon: 'moon-outline', hint: 'A premium black appearance' },
 ];
 
 export default function Settings() {

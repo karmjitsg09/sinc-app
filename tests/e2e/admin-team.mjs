@@ -195,7 +195,17 @@ try {
         await shot(page, `${path}-${name}`);
       }
     }
-    await page.getByRole('button', { name: 'Dark Black theme' }).click();
+    // The one button goes round all three choices.
+    const themeButton = page.getByRole('button', { name: /^Theme: / });
+    const first = await themeButton.getAttribute('aria-label');
+    for (let i = 0; i < 3; i++) {
+      const next = (await themeButton.getAttribute('aria-label')).split('Change to ')[1];
+      await themeButton.click();
+      await page.getByRole('button', { name: `Theme: ${next}.` }).waitFor();
+      if (next !== 'Default') assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), next.toLowerCase());
+    }
+    assert.equal(await themeButton.getAttribute('aria-label'), first);
+    await themeButton.click();
     await shot(page, 'activity-tablet-other-theme');
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(`${WEB}/admin/team`);

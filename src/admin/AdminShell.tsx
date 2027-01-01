@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Flag, Gauge, History, LogOut, MessageSquareOff, Moon, Search, Monitor, UsersRound, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Flag, Gauge, History, LogOut, MessageSquareOff, Monitor, Moon, Search, Sun, UsersRound, type LucideIcon } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
 import { useTheme } from '@/context/ThemeContext';
 import { adminCall, adminKey } from './api';
@@ -23,9 +23,18 @@ const SECTIONS: { href: string; label: string; short?: string; icon: LucideIcon;
   { href: '/admin/activity', label: 'Activity log', short: 'Activity', icon: History, needs: 'view_log' },
 ];
 
+// One button goes round the three choices.
+const THEMES = {
+  default: { name: 'Default', icon: Monitor, next: 'light' },
+  light: { name: 'Light', icon: Sun, next: 'dark' },
+  dark: { name: 'Dark', icon: Moon, next: 'default' },
+} as const;
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { me, can, signOut } = useAdmin();
   const { theme, setTheme } = useTheme();
+  const { name: themeName, icon: ThemeIcon, next: nextTheme } = THEMES[theme];
+  const themeLabel = `Theme: ${themeName}. Change to ${THEMES[nextTheme].name}`;
   const pathname = usePathname();
   const [leaving, setLeaving] = useState(false);
   const counts = useQuery({
@@ -59,8 +68,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="adm-me">
           <Person username={me.username} name={ROLE_NAME[me.role]} avatarUrl={me.avatar_url} />
-          <button type="button" className="sinc-icon-btn" aria-label="Dark Black theme" title={theme === 'dark' ? 'Follow the device instead' : 'Always use Dark Black'} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'system' : 'dark')}>
-            {theme === 'dark' ? <Moon size={18} /> : <Monitor size={18} />}
+          <button type="button" className="sinc-icon-btn" aria-label={themeLabel} title={themeLabel} onClick={() => setTheme(nextTheme)}>
+            <ThemeIcon size={18} />
           </button>
           <button type="button" className="sinc-icon-btn" aria-label="Log out" disabled={leaving} onClick={() => { setLeaving(true); void signOut(); }}>
             <LogOut size={18} />

@@ -371,7 +371,7 @@ export default function ProfileProjects({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'var(--sinc-bg-overlay)',
+            backgroundColor: 'var(--backdrop-dialog)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',

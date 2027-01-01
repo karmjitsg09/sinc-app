@@ -317,7 +317,7 @@ export default function Settings({
   };
 
   const navItems = [
-    { id: 'appearance', label: 'Appearance & Theme', icon: Palette, description: 'Dark Black or your device setting' },
+    { id: 'appearance', label: 'Appearance & Theme', icon: Palette, description: 'Default, Light or Dark' },
     { id: 'account', label: 'Account & Security', icon: User, description: 'User info, email & credentials' },
     { id: 'privacy', label: 'Privacy & Visibility', icon: Shield, description: 'Profile audience and data visibility' },
     { id: 'notifications', label: 'Notifications & Web Push', icon: Bell, description: 'Browser push alerts & preferences' },
@@ -846,7 +846,7 @@ export default function Settings({
               </div>
 
               {/* Status & Master Switch Card */}
-              <div className="settings-card" style={{ marginBottom: '24px' }}>
+              <div className="settings-card push-status" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <div style={{

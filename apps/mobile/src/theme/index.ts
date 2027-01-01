@@ -137,7 +137,7 @@ const themes = { dark: buildTheme('dark'), light: buildTheme('light') };
 export function useTheme(): Theme {
   const scheme = useColorScheme();
   const { preference } = useAppearance();
-  return preference === 'system' && scheme === 'light' ? themes.light : themes.dark;
+  return (preference === 'default' ? scheme : preference) === 'light' ? themes.light : themes.dark;
 }
 
 /**
