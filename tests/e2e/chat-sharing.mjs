@@ -280,6 +280,84 @@ try {
     assert.equal((await ask('x'.repeat(3000), token)).status, 400);
   });
 
+  // ── React, reply and more, shown while pointing at a message ───────────────
+  const clientOf = { [ada.id]: sender, [ben.id]: await signedIn(ben) };
+  const photo = async (by, where, content = '') => {
+    const path = ok(await clientOf[by.id].storage.from('chat-attachments').upload(`${where}/${by.id}/${randomUUID()}.jpg`, wide, { contentType: 'image/jpeg' })).path;
+    ok(await clientOf[by.id].from('messages').insert({ conversation_id: where, sender_id: by.id, content, client_id: randomUUID(), attachments: [{ path, name: 'launch.jpg', mime: 'image/jpeg', size: wide.length, width: 1200, height: 675 }] }));
+  };
+  await photo(ada, chat, 'Two words');
+  await photo(ada, group);
+  await say('No picture here: https://example.com/words-only');
+  await say(`${WEB}/post/${randomUUID()}`);
+  await say(LONG);
+  await say(`${WEB}/post/${posts.text}`);
+  await say(`${WEB}/profile/${author.id}`, group);
+  await say(LONG, group);
+  /** Points at every message and returns what is wrong with its buttons. */
+  const misplaced = async (p) => {
+    const rows = p.locator('.chat-msg');
+    const wrong = [];
+    for (let i = 0; i < (await rows.count()); i++) {
+      const row = rows.nth(i);
+      await row.locator('.chat-tools').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await p.waitForTimeout(60);
+      const at = await row.locator('.share-card, .chat-media-grid, .chat-bubble').last().boundingBox();
+      await p.mouse.move(at.x + at.width / 2, Math.min(Math.max(at.y + at.height / 2, 120), p.viewportSize().height - 120));
+      await p.waitForTimeout(160);
+      const problem = await row.evaluate((el) => {
+        const buttons = [...el.querySelectorAll('.chat-tools button')];
+        const box = (x) => x.getBoundingClientRect();
+        const card = el.querySelector('.share-card:not(.share-card-wait), .chat-media-grid');
+        const bubble = el.querySelector('.chat-bubble');
+        const room = box(el.closest('.chat-stream'));
+        const meets = (x, y) => x.left < y.right - 1 && x.right > y.left + 1 && x.top < y.bottom - 1 && x.bottom > y.top + 1;
+        if (buttons.length !== 3) return `${buttons.length} buttons`;
+        if (card && box(card).right > box(bubble).right + 0.5) return 'the card leaves its bubble';
+        for (const b of buttons) {
+          const r = box(b);
+          const name = b.getAttribute('aria-label');
+          if (r.left < room.left || r.right > room.right) return `${name} leaves the chat`;
+          if (card && (r.left < box(card).left || r.right > box(card).right || r.top < box(card).top || r.bottom > box(card).bottom)) return `${name} leaves the card`;
+          if (!card && meets(r, box(bubble))) return `${name} covers the words`;
+          if (!b.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))) return `${name} cannot be pressed`;
+          if (getComputedStyle(b.parentElement).opacity !== '1') return `${name} is not shown`;
+        }
+        // Names, titles and labels on the card stay readable.
+        for (const text of card?.querySelectorAll('strong, strong + small, small:first-child, .share-card-badge, .chat-avatar, .is-link > span > *, .is-notice > span > *') ?? []) {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const shown = [...range.getClientRects()].map((r) => ({ left: r.left, top: r.top, bottom: r.bottom, right: Math.min(r.right, box(text).right) }));
+          if (shown.some((r) => meets(box(el.querySelector('.chat-tools')), r))) return `covers ${text.className || text.tagName}`;
+        }
+        return null;
+      });
+      if (problem) wrong.push(`${(await row.locator('.share-card').first().getAttribute('aria-label', { timeout: 200 }).catch(() => null)) ?? (await row.innerText()).slice(0, 30)}: ${problem}`);
+    }
+    return wrong;
+  };
+  await Promise.all([[390, 844, 'light'], [768, 1024, 'dark'], [1280, 900, 'light']].map(([width, height, colorScheme]) =>
+    check(`the buttons of a message stay on its card at ${width}px, sent and received`, async () => {
+      const found = await Promise.all([[ada, chat], [ben, chat], [ben, group]].map(async ([person, where]) => {
+        const p = await open(person, '/messages', { viewport: { width, height }, colorScheme });
+        await p.route('**/api/link-preview', (r) => r.fulfill({ json: { preview: { title: 'How we teach design to people who never drew', description: 'A short read.', site: 'example.com', image: r.request().postData().includes('words-only') ? null : `data:image/jpeg;base64,${wide.toString('base64')}` } } }));
+        await p.goto(`${WEB}/messages/${where}`);
+        await p.locator('.chat-msg').last().waitFor();
+        const who = `${person === ada ? 'sent' : 'received'}${where === group ? ' in a group' : ''}`;
+        const wrong = (await misplaced(p)).map((w) => `${who}: ${w}`);
+        for (const [name, one] of Object.entries({ post: p.locator('article.share-card').first(), profile: p.locator('.share-card.is-profile'), photo: p.locator('.chat-media-grid'), notice: p.locator('.share-card.is-notice'), link: p.locator('.share-card.is-link').last() })) {
+          if (!process.env.SHOTS || !(await one.count())) continue;
+          await one.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await one.hover();
+          await p.waitForTimeout(250);
+          await shot(p, `tools-${width}-${who.replaceAll(' ', '-')}-${name}`);
+        }
+        await p.context().close();
+        return wrong;
+      }));
+      assert.equal(found.flat().join('\n'), '');
+    })));
+
   // ── What can no longer be seen ────────────────────────────────────────────
   await check('deleted, ended and private content say so and show nothing', async () => {
     await say(`Shared a story\n${WEB}/story/${words}`);

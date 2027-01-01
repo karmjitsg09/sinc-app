@@ -118,13 +118,25 @@ function MessageRow({ message: m, conversation, first, last, status, pending, fl
       }
     : {};
 
+  const tools = live && (
+    <div className="chat-tools">
+      {canReply && <button type="button" aria-label="React" title="React" aria-haspopup="menu" onClick={(e) => onPickReaction(m, anchorBelow(e.currentTarget))}><SmilePlus size={17} /></button>}
+      {canReply && <button type="button" aria-label="Reply" title="Reply" onClick={() => onReply(m)}><Reply size={17} /></button>}
+      <button type="button" aria-label="More options" title="More options" aria-haspopup="menu" onClick={(e) => onMenu(m, anchorBelow(e.currentTarget))}><ChevronDown size={17} /></button>
+    </div>
+  );
+  // A card or picture carries the tools in its own corner. Words are too small for that and have them beside the bubble.
+  const hasMedia = media.length + waiting.length > 0;
+  const hasLink = live && !shared && !m.attachments.length && m.content.includes('://');
+  const framed = hasMedia || !!shared || hasLink;
+
   return (
     <div className={`chat-msg${mine ? ' is-mine' : ''}${first ? ' is-first' : ''}${last ? ' is-last' : ''}${flash ? ' is-flash' : ''}`} data-message={m.id} onContextMenu={live ? (e) => { e.preventDefault(); onMenu(m, { x: e.clientX, y: e.clientY }); } : undefined}>
       {drag > 0 && <span className="chat-swipe" style={{ opacity: Math.min(1, drag / SWIPE) }}><Reply size={18} aria-hidden="true" /></span>}
       {group && !mine && <span className="chat-msg-avatar">{last && <ChatAvatar name={m.sender?.name ?? 'Member'} url={m.sender?.avatar_url} size={28} />}</span>}
       <div className="chat-msg-col" style={drag ? { transform: `translateX(${drag}px)` } : undefined} onClickCapture={(e) => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation(); suppressClick.current = false; } }} {...touch}>
         {group && !mine && first && <span className="chat-msg-name">{m.sender?.name ?? 'Deleted account'} <VerifiedBadge userId={m.sender_id} size={13} /></span>}
-        <div className={`chat-bubble${big ? ' is-big' : ''}${media.length + waiting.length > 0 ? ' has-media' : ''}${m.deleted_at ? ' is-deleted' : ''}${shared ? ' is-shared' : ''}`}>
+        <div className={`chat-bubble${big ? ' is-big' : ''}${hasMedia ? ' has-media' : ''}${m.deleted_at ? ' is-deleted' : ''}${shared ? ' is-shared' : ''}`}>
           {m.forwarded && !m.deleted_at && <span className="chat-forwarded"><Forward size={13} aria-hidden="true" />Forwarded</span>}
           {m.reply_to && !m.deleted_at && (
             <button type="button" className="chat-quote" onClick={() => onJump(m.reply_to!.id, m.reply_to!.created_at)}>
@@ -132,18 +144,21 @@ function MessageRow({ message: m, conversation, first, last, status, pending, fl
               <span>{messageText(m.reply_to)}</span>
             </button>
           )}
-          {media.length + waiting.length > 0 && (
-            <div className="chat-media-grid" data-count={Math.min(media.length + waiting.filter((w) => attachmentKind(w.mime) !== 'file').length, 4)}>
-              {media.map((a, i) => <MediaThumb key={a.path} attachment={a} single={media.length === 1} onOpen={() => onOpenMedia(media, i)} />)}
-              {!media.length && waiting.filter((w) => attachmentKind(w.mime) !== 'file').map((w, i) => <MediaThumb key={i} attachment={w} localUrl={w.url} single={waiting.length === 1} />)}
+          {hasMedia && (
+            <div className="chat-frame">
+              <div className="chat-media-grid" data-count={Math.min(media.length + waiting.filter((w) => attachmentKind(w.mime) !== 'file').length, 4)}>
+                {media.map((a, i) => <MediaThumb key={a.path} attachment={a} single={media.length === 1} onOpen={() => onOpenMedia(media, i)} />)}
+                {!media.length && waiting.filter((w) => attachmentKind(w.mime) !== 'file').map((w, i) => <MediaThumb key={i} attachment={w} localUrl={w.url} single={waiting.length === 1} />)}
+              </div>
+              {tools}
             </div>
           )}
           {files.map((a) => <FileCard key={a.path} attachment={a} />)}
           {!files.length && waiting.filter((w) => attachmentKind(w.mime) === 'file').map((w, i) => <FileCard key={i} attachment={w} pending />)}
           {m.deleted_at ? <p className="chat-text"><Ban size={14} aria-hidden="true" /> {mine ? 'You deleted this message' : 'This message was deleted'}</p>
-            : shared ? <SharedContent item={shared} place={place} />
+            : shared ? <div className="chat-frame"><SharedContent item={shared} place={place} />{!hasMedia && tools}</div>
             : m.content && <MessageBody text={m.content} query={query} />}
-          {live && !shared && !m.attachments.length && m.content.includes('://') && <LinkedContent text={m.content} place={place} />}
+          {hasLink && <div className="chat-frame"><LinkedContent text={m.content} place={place} />{tools}</div>}
           <span className="chat-meta">
             {m.edited_at && !m.deleted_at && <span>Edited</span>}
             <time dateTime={m.created_at}>{clockTime(m.created_at)}</time>
@@ -171,13 +186,7 @@ function MessageRow({ message: m, conversation, first, last, status, pending, fl
             ))}
           </div>
         )}
-        {live && (
-          <div className="chat-tools">
-            {canReply && <button type="button" aria-label="React" title="React" aria-haspopup="menu" onClick={(e) => onPickReaction(m, anchorBelow(e.currentTarget))}><SmilePlus size={17} /></button>}
-            {canReply && <button type="button" aria-label="Reply" title="Reply" onClick={() => onReply(m)}><Reply size={17} /></button>}
-            <button type="button" aria-label="More options" title="More options" aria-haspopup="menu" onClick={(e) => onMenu(m, anchorBelow(e.currentTarget))}><ChevronDown size={17} /></button>
-          </div>
-        )}
+        {!framed && tools}
       </div>
     </div>
   );

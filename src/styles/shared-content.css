@@ -33,7 +33,11 @@
 .share-card button { border: 0; background: none; color: inherit; text-align: left; }
 .share-card :is(button, a):focus-visible, .share-card:is(button, a):focus-visible { outline: 2px solid var(--sinc-focus-ring) !important; outline-offset: -2px !important; }
 /* Words above a card: the card sits inside the bubble. */
-.chat-bubble:not(.is-shared) > .share-card { margin: 8px -6px 0; max-width: calc(100% + 12px); border-color: transparent; border-radius: var(--sinc-radius-md); }
+.chat-bubble:not(.is-shared) > .chat-frame:has(> .share-card) { margin: 8px -6px 0; max-width: calc(100% + 12px); }
+.chat-bubble:not(.is-shared) > .chat-frame > .share-card { border-color: transparent; border-radius: var(--sinc-radius-md); }
+/* While the tools of the message are shown, a long name ends before them. */
+@media (hover: hover) { .chat-msg:hover .share-card-creator { padding-right: 106px; } }
+.chat-frame:has(> .chat-tools:focus-within) .share-card-creator { padding-right: 106px; }
 
 /* Who made it */
 .share-card-creator { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; }
@@ -92,10 +96,13 @@ button.share-card.is-profile { display: grid; justify-items: center; gap: 2px; w
 .share-card.is-link > span { display: grid; gap: 2px; padding: 10px 12px; }
 .share-card.is-link strong, .share-card.is-link > span > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .share-card.is-link > span > span { color: var(--sinc-text-secondary); }
+/* Without a picture the tools of the message are beside the words. */
+@media (hover: hover) { .share-card.is-link > span:first-child { padding-right: 106px; } }
 @media (hover: hover) { .share-card.is-link:hover strong { text-decoration: underline; text-underline-offset: 2px; } }
 
 /* Not there, or not loaded */
 .share-card.is-notice { display: flex; align-items: center; gap: 12px; width: min(300px, 76cqi); padding: 12px; background: var(--sinc-bg-surface); }
+@media (hover: hover) { .share-card.is-notice { width: min(394px, 76cqi); padding-right: 106px; } }
 .share-card-notice-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--sinc-bg-surface-secondary); color: var(--sinc-text-muted); }
 .share-card.is-notice > span:last-child { display: grid; min-width: 0; color: var(--sinc-text-secondary); }
 .share-card.is-notice strong { color: var(--sinc-text-primary); }
