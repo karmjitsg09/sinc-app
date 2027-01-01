@@ -1,7 +1,9 @@
 // Link previews: which addresses the server may talk to, and what it reads from a page.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getLinkPreview, isPublicAddress, publicUrl, readMeta } from '../../src/lib/linkPreviewServer.ts';
+import dns from 'node:dns';
+import { syncBuiltinESMExports } from 'node:module';
+import { getLinkPreview, isPublicAddress, publicLookup, publicUrl, readMeta } from '../../src/lib/linkPreviewServer.ts';
 
 test('only public addresses are allowed', () => {
   for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111']) assert.equal(isPublicAddress(ip), true, ip);
@@ -21,6 +23,24 @@ test('addresses that lead inside, or carry a login or port, are refused', () => 
 test('a name that leads to this computer is refused when connecting', async () => {
   assert.equal(await getLinkPreview('http://localtest.me/'), null);
   assert.equal(await getLinkPreview('http://127.0.0.1:3100/'), null);
+});
+
+test('a connection is only ever given the public addresses of a name', async () => {
+  const v4 = (address) => ({ address, family: 4 });
+  const given = (addresses) => new Promise((resolve) => {
+    mock.method(dns, 'lookup', (_host, _options, done) => done(null, addresses));
+    syncBuiltinESMExports();
+    publicLookup('example.com', { all: true }, (err, found) => resolve(err ? 'refused' : found));
+  });
+  try {
+    assert.deepEqual(await given([{ address: '64:ff9b::87eb:9590', family: 6 }, v4('135.235.149.144')]), [v4('135.235.149.144')]);
+    assert.deepEqual(await given([v4('127.0.0.1'), v4('8.8.8.8')]), [v4('8.8.8.8')]);
+    assert.equal(await given([v4('127.0.0.1'), v4('10.0.0.1')]), 'refused');
+    assert.equal(await given([]), 'refused');
+  } finally {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+  }
 });
 
 test('the title, description and picture of a page', () => {

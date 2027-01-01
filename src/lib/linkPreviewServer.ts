@@ -47,10 +47,12 @@ export function publicUrl(value: string, base?: string): URL | null {
   return url;
 }
 
-const publicLookup: LookupFunction = (host, options, done) =>
-  lookup(host, { ...options, all: true }, (err, found) => {
+/** Gives the connection only the public addresses of a name. Some networks add a translated one of their own (64:ff9b::). */
+export const publicLookup: LookupFunction = (host, options, done) =>
+  lookup(host, { ...options, all: true }, (err, all) => {
     if (err) return done(err, '', 4);
-    if (!found.length || found.some((a) => !isPublicAddress(a.address))) return done(new Error('Not a public address'), '', 4);
+    const found = all.filter((a) => isPublicAddress(a.address));
+    if (!found.length) return done(new Error('Not a public address'), '', 4);
     if (options.all) done(null, found);
     else done(null, found[0].address, found[0].family);
   });
