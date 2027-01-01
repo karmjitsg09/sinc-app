@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { cachedRead, forget } from './cachedRead';
+import { saveOptional } from './storageConsent';
 
 
 // ---------------------------------------------------------------------------
@@ -91,7 +92,7 @@ function getLocalExperiences(userId: string | null | undefined): Experience[] {
 function saveLocalExperiences(userId: string | null | undefined, experiences: Experience[]): void {
   if (!userId || typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${EXPERIENCE_CACHE_PREFIX}${userId}`, JSON.stringify(sortExperiences(experiences)));
+    saveOptional(`${EXPERIENCE_CACHE_PREFIX}${userId}`, JSON.stringify(sortExperiences(experiences)));
   } catch (err) {
     console.warn('Error saving local experiences:', err);
   }

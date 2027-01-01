@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Linking, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -7,7 +7,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useQueryClient } from '@tanstack/react-query';
-import { STORY_CAPTION_MAX_LENGTH, STORY_CATEGORIES, STORY_MAX_VIDEO_SECONDS, validateStoryMedia } from '@sinc/shared';
+import { STORY_CAPTION_MAX_LENGTH, STORY_MAX_VIDEO_SECONDS, TOPICS, validateStoryMedia } from '@sinc/shared';
 import { AppText, Button, Chip, FormError, PressableScale } from '@/components/ui';
 import { STORIES_KEY } from '@/components/StoriesTray';
 import { goBack } from '@/components/HeaderCancel';
@@ -16,7 +16,6 @@ import { useToast } from '@/providers/ToastProvider';
 import { createStory, type PickedMedia } from '@/features/stories';
 import { useAuth } from '@/providers/AuthProvider';
 import { useCommunityTerms } from '@/components/CommunityTermsConsent';
-import { env } from '@/lib/env';
 import { friendlyError } from '@/lib/errors';
 import { contentFrame, fonts, textStyle, useTheme } from '@/theme';
 
@@ -40,7 +39,7 @@ export default function StoryCompose() {
   const qc = useQueryClient();
   const [media, setMedia] = useState<PickedMedia | null>(null);
   const [caption, setCaption] = useState('');
-  const [category, setCategory] = useState<string>('tech');
+  const [category, setCategory] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
@@ -71,6 +70,7 @@ export default function StoryCompose() {
 
   const publish = async () => {
     if (!user || (!caption.trim() && !media)) return;
+    if (!category) return setError('Choose a topic for your story.');
     setError(null);
     setProgress(0);
     try {
@@ -164,24 +164,22 @@ export default function StoryCompose() {
         </View>
 
         <View style={{ gap: t.space[2] }}>
-          <AppText variant="bodyStrong">Topic</AppText>
+          <View>
+            <AppText variant="bodyStrong">Topic</AppText>
+            <AppText variant="footnote" tone="muted">
+              Choose one, so the right people find your story.
+            </AppText>
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            {STORY_CATEGORIES.map((c) => (
+            {TOPICS.map((c) => (
               <Chip key={c.id} label={c.name} selected={category === c.id} onPress={() => !busy && setCategory(c.id)} />
             ))}
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: t.space[2], padding: t.space[3], borderRadius: t.radius.md, backgroundColor: t.c.bgSurfaceSecondary }}>
-          <Ionicons name="shield-checkmark-outline" size={18} color={t.c.textMuted} />
-          <AppText variant="caption" tone="muted" style={{ flex: 1 }}>
-            Visible for 24 hours to people who can see your profile. Stories must follow the{' '}
-            <AppText variant="caption" tone="brand" onPress={() => env.webUrl && Linking.openURL(`${env.webUrl}/terms`)}>
-              Terms and Community Guidelines
-            </AppText>
-            . Anyone can report a story; reported stories are reviewed and removed if they break the rules.
-          </AppText>
-        </View>
+        <AppText variant="caption" tone="muted">
+          Visible for 24 hours to people who can see your profile.
+        </AppText>
 
         {terms.element}
 

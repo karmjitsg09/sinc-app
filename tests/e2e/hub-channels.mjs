@@ -31,6 +31,7 @@ async function check(name, work) {
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 async function open(who, options) {
   const context = await browser.newContext(options);
+  await context.addInitScript(() => localStorage.setItem('sinc.welcomeFilmSeen', '1')); // the opening film would cover the first screen
   await context.route(/supabase\.co/, (r) => (problems.push(`${who}: not using the local stack`), r.abort()));
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);

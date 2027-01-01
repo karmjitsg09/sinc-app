@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { LEGAL_DOCUMENTS } from '@/lib/legal/documents';
 import { siteUrl } from '@/lib/site';
 
 export default function robots(): MetadataRoute.Robots {
@@ -10,14 +11,7 @@ export default function robots(): MetadataRoute.Robots {
           '/',
           '/login',
           '/signup',
-          '/privacy-policy',
-          '/terms-of-service',
-          '/community-guidelines',
-          '/content-moderation-policy',
-          '/child-safety',
-          '/data-deletion-policy',
-          '/cookies-and-device-storage',
-          '/grievance-policy',
+          ...LEGAL_DOCUMENTS.map((doc) => doc.href),
         ],
         // Signed-in areas render per-user data and have no value in search results.
         disallow: ['/admin', '/api/', '/messages', '/notifications', '/settings', '/saved', '/profile/'],

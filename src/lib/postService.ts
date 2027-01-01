@@ -151,7 +151,8 @@ export interface CreatePostMediaItem {
 
 export interface CreatePostParams {
   authorId?: string;
-  domain?: string;
+  /** The topic the member chose. Never filled in for them. */
+  domain: string;
   content?: string;
   title?: string;
   /** A picture that already has an address, such as a project's. */
@@ -196,6 +197,7 @@ export const createPost = async ({
   if (!text && !mediaItems.length && !imageUrl && !link && !code) {
     throw new Error('Post content cannot be empty.');
   }
+  if (!domain) throw new Error('Choose a topic for your post.');
   if (link && !/^https?:\/\/\S+$/i.test(link)) {
     throw new Error('The link must start with http:// or https://.');
   }
@@ -239,7 +241,7 @@ export const createPost = async ({
         link_url: link,
         code_snippet: code,
         code_language: code ? codeLanguage : null,
-        domain: (domain || 'tech').toLowerCase(),
+        domain: domain.toLowerCase(),
         post_type: video ? 'video' : image ? 'image' : link ? 'link' : code ? 'code' : 'text',
         is_private
       })

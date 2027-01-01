@@ -4,6 +4,8 @@ import { useToast } from '../context/ToastContext';
 import { getUpdates, deleteUpdate, subscribeToUpdates, ProfileItemUpdate } from '../lib/profileItemUpdateService';
 import { extractItemDetails, ITEM_TYPE_ICONS, shareUpdateToFeed } from '../lib/profileItemPostService';
 import { useCommunityTermsGate } from '../components/moderation/useCommunityTermsGate';
+import Dialog from '../components/moderation/Dialog';
+import TopicPicker, { TOPIC_NEEDED } from '../components/topics/TopicPicker';
 import ProfileItemUpdateModal from '../components/profile/ProfileItemUpdateModal';
 
 export interface ItemUpdatesPageProps {
@@ -56,6 +58,11 @@ export default function ItemUpdatesPage({
   const [editingUpdate, setEditingUpdate] = useState<ProfileItemUpdate | null>(null);
   const [deletingUpdate, setDeletingUpdate] = useState<ProfileItemUpdate | null>(null);
   const [sharingUpdateId, setSharingUpdateId] = useState<string | null>(null);
+  // The update waiting for a topic before it goes to the feed.
+  const [toShare, setToShare] = useState<ProfileItemUpdate | null>(null);
+  const [topic, setTopic] = useState('');
+  const [topicOpen, setTopicOpen] = useState(true);
+  const [topicError, setTopicError] = useState('');
   const [sharedSuccessId, setSharedSuccessId] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState('');
 
@@ -105,8 +112,20 @@ export default function ItemUpdatesPage({
     }
   };
 
+  const openShare = (update: ProfileItemUpdate) => {
+    setTopic('');
+    setTopicError('');
+    setTopicOpen(true);
+    setToShare(update);
+  };
+
   const handleShareUpdate = async (update: ProfileItemUpdate) => {
     if (!isOwner || sharingUpdateId || !currentUser?.id) return;
+    if (!topic) {
+      setTopicError(TOPIC_NEEDED);
+      return setTopicOpen(true);
+    }
+    setToShare(null);
     setSharingUpdateId(update.id);
     try {
       if (!(await terms.ensureAccepted(currentUser.id))) {
@@ -118,6 +137,7 @@ export default function ItemUpdatesPage({
         update,
         itemType,
         item,
+        domain: topic,
         caption: `Progress update on my ${itemType}: ${update.title || details.title}`
       });
       setSharedSuccessId(update.id);
@@ -136,6 +156,29 @@ export default function ItemUpdatesPage({
   return (
     <div className="main-content item-updates-page">
       {terms.dialog}
+      <Dialog
+        open={!!toShare}
+        onClose={() => setToShare(null)}
+        title="Share to feed"
+        description={toShare?.title || details.title}
+        footer={
+          <>
+            <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => setToShare(null)}>Cancel</button>
+            <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => toShare && handleShareUpdate(toShare)}>Share</button>
+          </>
+        }
+      >
+        <TopicPicker
+          value={topic}
+          onChange={(id) => {
+            setTopic(id);
+            setTopicError('');
+          }}
+          open={topicOpen}
+          onOpenChange={setTopicOpen}
+          error={topicError}
+        />
+      </Dialog>
       <div
         className="content-card"
         style={{
@@ -392,7 +435,7 @@ export default function ItemUpdatesPage({
                       >
                         <button
                           type="button"
-                          onClick={() => handleShareUpdate(update)}
+                          onClick={() => openShare(update)}
                           disabled={isSharing || isShared}
                           style={{
                             display: 'inline-flex',

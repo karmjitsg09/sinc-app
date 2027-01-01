@@ -9,6 +9,7 @@ import UpdatesStories, { UpdateGroup } from '../components/UpdatesStories';
 import TrendingTopicsWidget from '../components/TrendingTopicsWidget';
 import WhoToFollowWidget from '../components/WhoToFollowWidget';
 import QuickPostComposer from '../components/QuickPostComposer';
+import TopicFilter from '../components/topics/TopicFilter';
 
 const PAGE = 15;
 
@@ -23,8 +24,6 @@ export interface FeedProps {
   onNavigateToProfile?: (user: { id?: string; name?: string; [key: string]: any }) => void;
   onOpenCreatePost?: (type: string) => void;
   onNavigateToPostView?: (postId: string, options?: { activeTab?: string; initialPost?: any }) => void;
-  /** The topic a new post starts with while the feed shows all topics. */
-  defaultTopic?: string;
 }
 
 /** Posts that are not in the list yet, added at its end. */
@@ -43,8 +42,7 @@ export default function Feed({
   onClearTargetPostId,
   onNavigateToProfile,
   onOpenCreatePost,
-  onNavigateToPostView,
-  defaultTopic = 'tech'
+  onNavigateToPostView
 }: FeedProps) {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<FormattedPost[]>([]);
@@ -198,31 +196,12 @@ export default function Feed({
 
         {/* 2. Write a post */}
         <QuickPostComposer
-          key={activeCategory}
-          initialTopic={activeCategory !== 'all' ? activeCategory : defaultTopic}
           onPublished={addOwnPost}
           onOpenCreatePost={onOpenCreatePost}
         />
 
         {/* 3. Category Filter Pills Bar */}
-        <section className="feed-category-bar-wrapper" aria-label="Category Filters">
-          <div className="feed-category-bar">
-            {FEED_CATEGORIES.map((cat) => {
-              const isSelected = activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`feed-category-chip ${isSelected ? 'active' : ''}`}
-                  onClick={() => handleSelectCategory(cat.id)}
-                  aria-pressed={isSelected}
-                >
-                  <span>{cat.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <TopicFilter value={activeCategory} onChange={handleSelectCategory} />
 
         {/* 4. Post Not Found Notice */}
         {postNotFound && (

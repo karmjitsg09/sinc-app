@@ -5,6 +5,7 @@ import ProfileSearchResults, { SearchProfileUser } from '../components/ProfileSe
 import DomainSearchResults from '../components/DomainSearchResults';
 import JobSearchResults from '../components/JobSearchResults';
 import EmptySearchState from '../components/EmptySearchState';
+import TopicFilter from '../components/topics/TopicFilter';
 
 import { domains as allDomains } from '../data/mockData';
 import { categoryLabel } from '@sinc/shared';
@@ -54,6 +55,7 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
   const [asyncProfiles, setAsyncProfiles] = useState<SearchProfileUser[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
 
+  const [topic, setTopic] = useState('all');
   const [allPosts, setAllPosts] = useState<FormattedPost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
 
@@ -96,13 +98,14 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
     return () => { isMounted = false; };
   }, [debouncedQuery, searchMode, currentUserId]);
 
-  // Load and search posts
+  // Load and search posts. The topic counts only where its filter is shown.
+  const postTopic = searchMode === 'post' ? topic : 'all';
   useEffect(() => {
     let isMounted = true;
     async function fetchPosts() {
       if (searchMode === 'post' || searchMode === 'all') {
         setLoadingPosts(true);
-        const posts = await getPostsByDomain('all').catch((err) => {
+        const posts = await getPostsByDomain(postTopic).catch((err) => {
           console.error('[Search] Could not load posts:', err);
           return [];
         });
@@ -114,7 +117,7 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
     }
     fetchPosts();
     return () => { isMounted = false; };
-  }, [searchMode]);
+  }, [searchMode, postTopic]);
 
   const handleModeChange = (mode: string) => {
     setSearchMode(mode as any);
@@ -126,7 +129,7 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
       case 'profile':
         return 'Search people by name, @username, skill, or role...';
       case 'post':
-        return 'Search posts by keywords, tags, or domain...';
+        return 'Search posts by word, author or topic...';
       case 'domain':
         return 'Search domains & hubs...';
       case 'job':
@@ -143,7 +146,7 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
     if (!qClean) return true;
     const matchTitle = p.title?.toLowerCase().includes(qClean);
     const matchContent = p.content?.toLowerCase().includes(qClean);
-    const matchDomain = p.domain?.toLowerCase().includes(qClean);
+    const matchDomain = `${p.domain} ${categoryLabel(p.domain) ?? ''}`.toLowerCase().includes(qClean);
     const matchAuthor = p.author?.toLowerCase().includes(qClean);
     return matchTitle || matchContent || matchDomain || matchAuthor;
   });
@@ -326,14 +329,28 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
     }
 
     if (searchMode === 'post') {
+      const filter = <TopicFilter value={topic} onChange={setTopic} />;
       if (loadingPosts) {
-        return <div className="search-loading-text">Searching posts...</div>;
+        return <>{filter}<div className="search-loading-text" role="status">Searching posts...</div></>;
       }
       if (filteredPosts.length === 0) {
-        return <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />;
+        return (
+          <>
+            {filter}
+            {topic !== 'all' && !searchQuery.trim() ? (
+              <div className="search-empty-state">
+                <p className="empty-title">No posts in {categoryLabel(topic)} yet</p>
+                <p className="empty-subtitle">Choose another topic, or write the first one.</p>
+              </div>
+            ) : (
+              <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />
+            )}
+          </>
+        );
       }
       return (
         <div className="search-posts-stream">
+          {filter}
           {filteredPosts.map((post) => (
             <div
               key={post.id}

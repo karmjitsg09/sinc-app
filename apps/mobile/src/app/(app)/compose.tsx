@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, TextInput, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FEED_CATEGORIES, POST_MAX_LENGTH, fieldErrors, postSchema } from '@sinc/shared';
+import { POST_MAX_LENGTH, TOPICS, fieldErrors, postSchema } from '@sinc/shared';
 import { AppText, Avatar, Button, Chip, FormError } from '@/components/ui';
 import { goBack } from '@/components/HeaderCancel';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
@@ -43,6 +43,7 @@ export default function Compose() {
 
   const submit = () => {
     setError(null);
+    if (!domain) return setError('Choose a topic for your post.');
     const parsed = postSchema.safeParse({ content, domain });
     if (!parsed.success) return setError(Object.values(fieldErrors(parsed.error))[0] ?? 'Check your post');
     publish.mutate();
@@ -87,12 +88,12 @@ export default function Compose() {
           <View>
             <AppText variant="bodyStrong">Topic</AppText>
             <AppText variant="footnote" tone="muted">
-              Helps the right people find your post. Optional.
+              Choose one, so the right people find your post.
             </AppText>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            {FEED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
-              <Chip key={c.id} label={c.name} selected={domain === c.id} onPress={() => setDomain(domain === c.id ? undefined : c.id)} />
+            {TOPICS.map((c) => (
+              <Chip key={c.id} label={c.name} selected={domain === c.id} onPress={() => setDomain(c.id)} />
             ))}
           </View>
         </View>

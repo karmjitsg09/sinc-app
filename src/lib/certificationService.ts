@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { cachedRead, forget } from './cachedRead';
 import type { CertificationItem } from '@/types';
+import { saveOptional } from './storageConsent';
 
 
 // ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ function getLocalCertifications(userId: string | null | undefined): any[] {
 function saveLocalCertifications(userId: string | null | undefined, certList: any[]): void {
   if (!userId || typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${CERTIFICATIONS_CACHE_PREFIX}${userId}`, JSON.stringify(sortCertifications(certList)));
+    saveOptional(`${CERTIFICATIONS_CACHE_PREFIX}${userId}`, JSON.stringify(sortCertifications(certList)));
   } catch (err) {
     console.warn('Error saving local certifications:', err);
   }

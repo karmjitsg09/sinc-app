@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { cachedRead, forget } from './cachedRead';
+import { saveOptional } from './storageConsent';
 
 export interface Project {
   id: string;
@@ -74,7 +75,7 @@ const getLocalProjects = (userId: string | null | undefined): Project[] => {
 const saveLocalProjects = (userId: string | null | undefined, projects: Project[]): void => {
   if (!userId || typeof window === 'undefined') return;
   try {
-    localStorage.setItem(getStorageKey(userId), JSON.stringify(projects));
+    saveOptional(getStorageKey(userId), JSON.stringify(projects));
   } catch (e) {
     console.error('Error saving local projects:', e);
   }

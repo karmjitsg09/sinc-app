@@ -300,6 +300,8 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
   .composer-foot .composer-tools button { gap: 5px; padding: 0 6px; }
   .feed-state { padding: 40px 20px; }
 }
+/* The floating bottom menu must not cover the last button. */
+.has-bottom-nav .post-page { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 @media (max-width: 400px) {
   /* Out of sight, but still the name of the button. */
   .composer-foot .composer-tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -326,3 +328,35 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
   .post-like.is-on svg, .comment-like.is-on svg, .post-picture.is-loading, .feed-new-posts, .media-viewer, .comments { animation: none; }
   .post-action-btn:active svg { scale: 1; }
 }
+
+/* ---------- Topics ---------- */
+.topic-picker { border: 1px solid var(--sinc-border); border-radius: var(--sinc-radius-md); background: var(--sinc-bg-input); }
+.topic-picker.has-error { border-color: var(--sinc-danger); }
+.topic-picker-button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: inherit; background: none; color: var(--sinc-text-secondary); text-align: left; cursor: pointer; }
+.topic-picker-button:disabled { opacity: 0.6; cursor: default; }
+.topic-picker-icon { display: grid; }
+.topic-picker-value { flex: 1; display: grid; min-width: 0; }
+.topic-picker-value small { color: var(--sinc-text-muted); font: var(--sinc-text-caption); }
+.topic-picker-value strong { color: var(--sinc-text-primary); font: var(--sinc-text-body-strong); }
+.topic-picker-chevron { transition: transform var(--sinc-duration-fast); }
+[aria-expanded='true'] > .topic-picker-chevron, [aria-expanded='true'] > .topic-filter-chevron { transform: rotate(180deg); }
+.topic-picker-panel { display: grid; gap: 8px; padding: 0 10px 10px; }
+.topic-picker-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--sinc-border); border-radius: var(--sinc-radius-sm); background: var(--sinc-bg-card); color: var(--sinc-text-muted); }
+.topic-picker-search:focus-within { border-color: var(--sinc-focus-ring); }
+.topic-picker-search input { flex: 1; min-width: 0; height: 40px; border: 0; outline: none !important; box-shadow: none !important; background: none; color: var(--sinc-text-primary); font: var(--sinc-text-footnote); }
+.topic-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; }
+.topic-option { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 10px; border: 0; border-radius: var(--sinc-radius-sm); background: none; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); font-weight: 500; text-align: left; cursor: pointer; }
+.topic-option > span { flex: 1; min-width: 0; color: var(--sinc-text-primary); }
+.topic-option:hover { background: var(--sinc-bg-card-hover); }
+.topic-option[aria-pressed='true'] { background: var(--sinc-brand-surface); color: var(--text-link); }
+.topic-option[aria-pressed='true'] > span { color: inherit; font-weight: 600; }
+.topic-picker-none, .topic-picker-error { margin: 0; padding: 4px 4px 8px; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); }
+.topic-picker-error { padding: 0 14px 12px; color: var(--sinc-danger); }
+
+.topic-filter { display: flex; align-items: flex-start; gap: 8px; width: 100%; }
+.topic-filter .feed-category-bar { flex: 1; min-width: 0; }
+.topic-filter.is-open .feed-category-bar { flex-wrap: wrap; }
+.topic-filter .feed-category-chip { display: inline-flex; align-items: center; gap: 7px; }
+.topic-filter-more { display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 36px; padding: 0 6px; border: 0; background: none; color: var(--text-link); font: var(--sinc-text-footnote); font-weight: 600; cursor: pointer; }
+.topic-filter-chevron { transition: transform var(--sinc-duration-fast); }
+@media (max-width: 768px) { .topic-picker-search input { font-size: 16px; } }

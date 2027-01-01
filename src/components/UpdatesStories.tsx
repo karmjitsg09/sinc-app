@@ -1,18 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { STORY_CAPTION_MAX_LENGTH, STORY_IMAGE_TYPES, STORY_VIDEO_TYPES, signStoryMedia, validateStoryMedia } from '@sinc/shared';
-import { Plus, ImagePlus, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { TOPICS, categoryLabel, signStoryMedia } from '@sinc/shared';
+import { Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { UPDATE_CATEGORIES, getUpdateCategoryLabel } from '../data/updatesData';
-import Dialog from './moderation/Dialog';
+import StoryCreator from './stories/StoryCreator';
 import { supabase } from '../lib/supabase';
 import {
   classifyUpdateError,
-  createUpdate,
   getActiveUpdates,
   getViewedUpdateIds,
-  removeUpdateMedia,
   subscribeToUpdates,
-  uploadUpdateMedia,
   UpdateRecord
 } from '../lib/updatesService';
 
@@ -55,189 +51,6 @@ function groupByUser(updates: UpdateItem[], viewed: Set<string>, me?: string): U
     if (am !== bm) return bm - am;
     return Number(unseen(b)) - Number(unseen(a));
   });
-}
-
-const ACCEPT = [...STORY_IMAGE_TYPES, ...STORY_VIDEO_TYPES].join(',');
-
-/** Create-a-story dialog: pick, preview, caption, topic, upload with progress, cancel. */
-function StoryComposer({ open, onClose, onPosted }: { open: boolean; onClose: () => void; onPosted: () => void }) {
-  const { user: currentUser } = useAuth();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [caption, setCaption] = useState('');
-  const [categoryId, setCategoryId] = useState('tech');
-  const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  // One-time explicit acceptance of the Terms and Community Guidelines (Google Play UGC policy).
-  // The database refuses stories until profiles.community_terms_accepted_at is set.
-  const [termsNeeded, setTermsNeeded] = useState<boolean | null>(null);
-  const [termsChecked, setTermsChecked] = useState(false);
-
-  useEffect(() => {
-    if (!open || !currentUser?.id) return;
-    supabase
-      .from('profiles')
-      .select('community_terms_accepted_at')
-      .eq('id', currentUser.id)
-      .maybeSingle()
-      // When it cannot be read, ask: someone who agreed before keeps their first date.
-      .then(({ data, error }) => setTermsNeeded(error !== null || !data?.community_terms_accepted_at));
-  }, [open, currentUser?.id]);
-
-  useEffect(() => {
-    if (!file) return setPreview(null);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  const reset = () => {
-    setFile(null);
-    setCaption('');
-    setProgress(null);
-    setError(null);
-  };
-  const close = () => {
-    if (progress != null) return; // uploading: wait for it
-    reset();
-    onClose();
-  };
-
-  async function pick(f: File | null) {
-    setError(null);
-    if (!f) return;
-    let durationMs: number | null = null;
-    if (f.type.startsWith('video/')) {
-      durationMs = await new Promise<number | null>((resolve) => {
-        const v = document.createElement('video');
-        v.preload = 'metadata';
-        v.onloadedmetadata = () => resolve(Number.isFinite(v.duration) ? v.duration * 1000 : null);
-        v.onerror = () => resolve(null);
-        v.src = URL.createObjectURL(f);
-      });
-    }
-    const problem = validateStoryMedia({ type: f.type, size: f.size, durationMs });
-    if (problem) return setError(problem);
-    setFile(f);
-  }
-
-  async function publish() {
-    if (!currentUser?.id || (!caption.trim() && !file)) return;
-    setError(null);
-    const id = crypto.randomUUID();
-    let uploaded: string | null = null;
-    try {
-      if (termsNeeded) {
-        const accepted = await supabase.from('profiles').update({ community_terms_accepted_at: new Date().toISOString() }).eq('id', currentUser.id).is('community_terms_accepted_at', null);
-        if (accepted.error) throw accepted.error;
-        setTermsNeeded(false);
-      }
-      setProgress(file ? 0 : null);
-      if (file) {
-        const up = await uploadUpdateMedia(file, currentUser.id, id, setProgress);
-        if (up.error) throw up.error;
-        uploaded = up.data!.path;
-      }
-      const res = await createUpdate({
-        id,
-        userId: currentUser.id,
-        categoryId,
-        content: caption.trim(),
-        mediaUrl: uploaded,
-        mediaType: file ? (file.type.startsWith('video/') ? 'video' : 'image') : 'none'
-      });
-      if (res.error) throw res.error;
-      setProgress(null);
-      reset();
-      onPosted();
-      onClose();
-    } catch (e: any) {
-      if (uploaded) await removeUpdateMedia(uploaded, currentUser.id);
-      setProgress(null);
-      const type = classifyUpdateError(e);
-      if (e?.hint === 'blocked_terms' || String(e?.message || '').includes('not allowed on SINC')) return setError(e.message);
-      setError(type === 'authentication' ? 'Sign in again before posting.' : type === 'network' ? 'Connection lost. Try again.' : 'Could not post your story. Try again.');
-    }
-  }
-
-  const busy = progress != null;
-  return (
-    <Dialog
-      open={open}
-      onClose={close}
-      title="New story"
-      description="Visible for 24 hours to people who can see your profile."
-      footer={
-        <>
-          <button type="button" className="sinc-btn sinc-btn-secondary" onClick={close} disabled={busy}>
-            Cancel
-          </button>
-          <button type="button" className="sinc-btn sinc-btn-primary" onClick={publish} disabled={busy || termsNeeded === null || (termsNeeded && !termsChecked) || (!caption.trim() && !file)}>
-            {busy ? (file ? `Uploading ${Math.round((progress ?? 0) * 100)}%` : 'Posting…') : 'Share story'}
-          </button>
-        </>
-      }
-    >
-      <div className="story-composer">
-        <input ref={inputRef} type="file" accept={ACCEPT} hidden onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-        {preview ? (
-          <div className="story-composer-preview">
-            {file?.type.startsWith('video/') ? <video src={preview} muted loop autoPlay playsInline /> : <img src={preview} alt="Selected media preview" />}
-            {caption.trim() ? <p className="story-composer-caption">{caption}</p> : null}
-            {!busy ? (
-              <button type="button" className="story-composer-remove" aria-label="Remove media" onClick={() => setFile(null)}>
-                <X size={16} />
-              </button>
-            ) : null}
-            {busy ? (
-              <div className="story-composer-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress ?? 0) * 100)}>
-                <span style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <button type="button" className="story-composer-pick" onClick={() => inputRef.current?.click()}>
-            <ImagePlus size={28} aria-hidden="true" />
-            <strong>Add a photo or video</strong>
-            <span>JPEG, PNG, WebP, HEIC, MP4, MOV or WebM · up to 50 MB · videos up to 60 s</span>
-          </button>
-        )}
-        <label className="sinc-field">
-          <span className="sinc-field-label">Caption</span>
-          <textarea className="sinc-textarea" value={caption} maxLength={STORY_CAPTION_MAX_LENGTH} onChange={(e) => setCaption(e.target.value)} placeholder="Say something about it (optional with media)" rows={3} disabled={busy} />
-          <span className="sinc-field-hint">{caption.length} / {STORY_CAPTION_MAX_LENGTH}</span>
-        </label>
-        <div className="sinc-field">
-          <span className="sinc-field-label">Topic</span>
-          <div className="story-topic-row" role="radiogroup" aria-label="Topic">
-            {UPDATE_CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
-              <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} className={`update-filter-pill ${categoryId === c.id ? 'selected' : ''}`} onClick={() => setCategoryId(c.id)} disabled={busy}>
-                {c.name}
-              </button>
-            ))}
-          </div>
-        </div>
-        {error ? (
-          <p className="story-composer-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {termsNeeded ? (
-          <label className="story-composer-terms">
-            <input type="checkbox" checked={termsChecked} onChange={(e) => setTermsChecked(e.target.checked)} />
-            <span>
-              <strong>I agree to the <a href="/terms" target="_blank" rel="noreferrer">Terms and Community Guidelines</a></strong>
-              No harassment, hate, sexual content, violence or spam. Content that breaks the rules is removed and repeat offenders lose access.
-            </span>
-          </label>
-        ) : null}
-        <p className="story-composer-note">
-          Stories must follow the <a href="/terms">Terms and Community Guidelines</a>. Anyone can report a story; reported stories are reviewed and removed if they break the rules.
-        </p>
-      </div>
-    </Dialog>
-  );
 }
 
 export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelectUpdateCategory, onOpenStoryViewer }: UpdatesStoriesProps) {
@@ -293,7 +106,8 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
   const groups = useMemo(() => groupByUser(filtered, viewedIds, currentUser?.id), [filtered, viewedIds, currentUser?.id]);
   const mine = groups.find((g) => g.updates[0].user_id === currentUser?.id);
   const others = groups.filter((g) => g !== mine);
-  const categoryLabel = getUpdateCategoryLabel(selectedUpdateCategory);
+  // Only topics that have a story now, so no filter leads to an empty tray.
+  const topics = TOPICS.filter((t) => t.id === selectedUpdateCategory || updates.some((u) => u.category_id === t.id));
   const me = currentUser as unknown as { name?: string; username?: string; avatar_url?: string | null; avatarUrl?: string | null } | null;
   const myAvatar = me?.avatar_url || me?.avatarUrl || null;
 
@@ -321,22 +135,23 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
   return (
     <section className="updates-panel" aria-labelledby="updates-title">
       <div className="updates-heading">
-        <div>
-          <span className="updates-kicker">Live for 24 hours</span>
-          <h2 id="updates-title">Updates</h2>
-        </div>
-        <span className="updates-count">
-          {others.length} {others.length === 1 ? 'person' : 'people'} sharing
-        </span>
+        <h2 id="updates-title">Stories</h2>
+        {isAuthenticated ? (
+          <button type="button" className="updates-add" onClick={() => setComposerOpen(true)}>
+            <Plus size={16} aria-hidden="true" /> Add story
+          </button>
+        ) : null}
       </div>
 
-      <div className="update-filter-pills" aria-label="Filter stories by topic">
-        {UPDATE_CATEGORIES.map((c) => (
-          <button key={c.id} type="button" className={`update-filter-pill ${c.id === selectedUpdateCategory ? 'selected' : ''}`} aria-pressed={c.id === selectedUpdateCategory} onClick={() => onSelectUpdateCategory(c.id)}>
-            {c.name}
-          </button>
-        ))}
-      </div>
+      {topics.length > 1 || selectedUpdateCategory !== 'all' ? (
+        <div className="update-filter-pills" role="group" aria-label="Filter stories by topic">
+          {[{ id: 'all', name: 'All' }, ...topics].map((c) => (
+            <button key={c.id} type="button" className={`update-filter-pill ${c.id === selectedUpdateCategory ? 'selected' : ''}`} aria-pressed={c.id === selectedUpdateCategory} onClick={() => onSelectUpdateCategory(c.id)}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {error ? (
         <div className="updates-empty-state updates-error" role="alert">
@@ -358,16 +173,11 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
                 <span className={`story-bubble-ring ${mine ? 'is-seen is-mine' : 'is-empty'}`}>
                   <span className="story-bubble-avatar">{myAvatar ? <img src={myAvatar} alt="" /> : initials({ name: me?.name || 'You' } as UpdateProfile)}</span>
                 </span>
-                <span
-                  className="story-bubble-add"
-                  aria-hidden="true"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setComposerOpen(true);
-                  }}
-                >
-                  <Plus size={12} strokeWidth={3} />
-                </span>
+                {mine ? null : (
+                  <span className="story-bubble-add" aria-hidden="true">
+                    <Plus size={12} strokeWidth={3} />
+                  </span>
+                )}
                 <span className="story-bubble-name">Your story</span>
               </button>
             </li>
@@ -383,12 +193,12 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
               ))
             : others.map(bubble)}
           {!loading && others.length === 0 ? (
-            <li className="story-tray-empty">No {selectedUpdateCategory === 'all' ? '' : `${categoryLabel} `}stories right now. Share what you are working on.</li>
+            <li className="story-tray-empty">{selectedUpdateCategory === 'all' ? 'No stories yet. Share what you are working on.' : `No ${categoryLabel(selectedUpdateCategory)} stories right now.`}</li>
           ) : null}
         </ul>
       )}
 
-      <StoryComposer open={composerOpen} onClose={() => setComposerOpen(false)} onPosted={loadUpdates} />
+      {composerOpen ? <StoryCreator onClose={() => setComposerOpen(false)} onPosted={loadUpdates} /> : null}
     </section>
   );
 }

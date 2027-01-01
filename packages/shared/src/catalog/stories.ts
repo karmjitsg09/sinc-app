@@ -21,26 +21,6 @@ export const STORY_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'] 
 
 export type StoryMediaType = 'none' | 'image' | 'video';
 
-/** Story topics (updates.category_id). Same list as the website's Updates filter. */
-export const STORY_CATEGORIES = [
-  { id: 'tech', name: 'Tech' },
-  { id: 'marketing', name: 'Marketing' },
-  { id: 'social_media', name: 'Social Media' },
-  { id: 'design', name: 'Design' },
-  { id: 'food', name: 'Food' },
-  { id: 'ai', name: 'Artificial Intelligence' },
-  { id: 'ml', name: 'Machine Learning' },
-  { id: 'cybersecurity', name: 'Cybersecurity' },
-  { id: 'finance', name: 'Finance' },
-  { id: 'business', name: 'Business' },
-  { id: 'education', name: 'Education' },
-  { id: 'research', name: 'Research' },
-] as const;
-
-export function storyCategoryLabel(id?: string | null): string {
-  return STORY_CATEGORIES.find((c) => c.id === id)?.name ?? 'General';
-}
-
 /** Object path for a new story's media: updates/<author>/<story id>/<safe file name>. */
 export function storyMediaPath(authorId: string, storyId: string, fileName: string): string {
   const safe = fileName.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-80) || 'media';

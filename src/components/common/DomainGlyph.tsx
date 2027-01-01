@@ -1,11 +1,12 @@
 import React from 'react';
 import {
   Code2, Megaphone, Share2, PenTool, Coffee, Sparkles, BrainCircuit, ShieldCheck,
-  LineChart, Briefcase, GraduationCap, FlaskConical, LayoutGrid, type LucideIcon,
+  LineChart, Briefcase, GraduationCap, FlaskConical, LayoutGrid, SquareTerminal, Rocket, Lightbulb, Compass,
+  CalendarDays, FolderKanban, MessagesSquare, type LucideIcon,
 } from 'lucide-react';
 import type { DomainIcon } from '@sinc/shared';
 
-/** One icon per SINC domain, shared by the domain list, search and the command palette. */
+/** One icon per SINC domain and topic, shared by the domain list, the topic picker, search and the command palette. */
 const GLYPHS: Record<DomainIcon, LucideIcon> = {
   tech: Code2,
   marketing: Megaphone,
@@ -19,6 +20,13 @@ const GLYPHS: Record<DomainIcon, LucideIcon> = {
   business: Briefcase,
   education: GraduationCap,
   research: FlaskConical,
+  development: SquareTerminal,
+  startups: Rocket,
+  innovation: Lightbulb,
+  career: Compass,
+  events: CalendarDays,
+  projects: FolderKanban,
+  general: MessagesSquare,
   all: LayoutGrid,
 };
 

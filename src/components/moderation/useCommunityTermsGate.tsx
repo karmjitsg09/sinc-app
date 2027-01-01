@@ -86,9 +86,8 @@ export function useCommunityTermsGate() {
         <span>
           <strong>
             I agree to the{' '}
-            <a href="/terms" target="_blank" rel="noreferrer">
-              Terms and Community Guidelines
-            </a>
+            <a href="/terms-of-service" target="_blank" rel="noreferrer">Terms</a> and{' '}
+            <a href="/community-guidelines" target="_blank" rel="noreferrer">Community Guidelines</a>
           </strong>
           You only need to do this once.
         </span>

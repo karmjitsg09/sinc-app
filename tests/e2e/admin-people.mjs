@@ -41,15 +41,25 @@ export async function teamLogin(person, role) {
 export const signedIn = (person) => signedInClient(stack, person.email, person.password);
 export const sessionOf = async (client) => ok(await client.auth.getSession()).session;
 
-/** Opens a browser context that is already logged in. */
-export async function openAs(browser, client, options = {}) {
+/** Opens a browser context that is already logged in and has answered the storage question, unless `storage` is null. */
+export async function openAs(browser, client, { storage = 'all', ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...options });
   if (client) {
     const session = JSON.stringify(await sessionOf(client));
     await context.addInitScript(([value]) => localStorage.getItem('sb-127-auth-token') ?? localStorage.setItem('sb-127-auth-token', value), [session]);
   }
+  if (storage) await context.addInitScript((choice) => localStorage.getItem('sinc_storage_consent') ?? localStorage.setItem('sinc_storage_consent', choice), storage);
   if (options.colorScheme) await context.addInitScript((theme) => localStorage.setItem('sinc_theme', theme), options.colorScheme);
   return context;
+}
+
+/** Chooses a topic in a form for a post or story. */
+export async function chooseTopic(form, name) {
+  const picker = form.getByRole('group', { name: 'Topic' });
+  const button = picker.getByRole('button', { name: /^Topic/ });
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  await picker.getByLabel('Search topics').fill(name);
+  await picker.getByRole('button', { name, exact: true }).click();
 }
 
 /** Parts of the page that stick out to the right, even where the page hides it. */

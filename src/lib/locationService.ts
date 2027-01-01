@@ -1,3 +1,5 @@
+import { saveOptional } from './storageConsent';
+
 /**
  * Location Service for SINC Platform
  * Provides device geolocation, search suggestions, reverse geocoding,
@@ -291,7 +293,7 @@ export function getLocalProfileLocation(userId: string): any | null {
 export function saveLocalProfileLocation(userId: string, locationData: any): void {
   if (!userId || !locationData || typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${LOCATION_STORAGE_PREFIX}${userId}`, JSON.stringify(locationData));
+    saveOptional(`${LOCATION_STORAGE_PREFIX}${userId}`, JSON.stringify(locationData));
   } catch (e) {
     console.warn('[LocationService] Local write error:', e);
   }

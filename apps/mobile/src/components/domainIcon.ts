@@ -16,6 +16,13 @@ export const domainIcon: Record<DomainIcon, keyof typeof Ionicons.glyphMap> = {
   business: 'briefcase-outline',
   education: 'school-outline',
   research: 'flask-outline',
+  development: 'terminal-outline',
+  startups: 'rocket-outline',
+  innovation: 'bulb-outline',
+  career: 'compass-outline',
+  events: 'calendar-outline',
+  projects: 'folder-open-outline',
+  general: 'chatbox-ellipses-outline',
 };
 
 /** A stable muted tone per domain, so each community is recognisable at a glance. */

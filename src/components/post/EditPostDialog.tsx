@@ -6,7 +6,8 @@ import { useToast } from '../../context/ToastContext';
 import { type FormattedPost, updatePost } from '../../lib/postService';
 import { parseProfileItemRef, replaceCaption } from '../../lib/profileItemPostService';
 import Dialog from '../moderation/Dialog';
-import { AudienceSelect, TopicSelect } from './PostSelects';
+import TopicPicker from '../topics/TopicPicker';
+import { AudienceSelect } from './PostSelects';
 
 /** Change the words, the topic or the audience of your own post. Pictures, links and code stay as they are. */
 export default function EditPostDialog({ post, onClose, onSaved }: { post: FormattedPost; onClose: () => void; onSaved: (post: FormattedPost) => void }) {
@@ -15,6 +16,7 @@ export default function EditPostDialog({ post, onClose, onSaved }: { post: Forma
   const [text, setText] = useState(caption);
   const oldTopic = categoryForDomainValue(post.domain)?.id ?? '';
   const [topic, setTopic] = useState(oldTopic);
+  const [topicOpen, setTopicOpen] = useState(false);
   const [isPrivate, setIsPrivate] = useState(!!post.is_private);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -51,10 +53,10 @@ export default function EditPostDialog({ post, onClose, onSaved }: { post: Forma
       }
     >
       <div className="composer-selects">
-        <TopicSelect value={topic} onChange={setTopic} disabled={saving} />
         <AudienceSelect isPrivate={isPrivate} onChange={setIsPrivate} disabled={saving} />
       </div>
       <textarea data-autofocus className="sinc-textarea post-edit-text" rows={6} value={text} onChange={(e) => setText(e.target.value)} disabled={saving} placeholder={needsText ? "What's on your mind?" : 'Add a caption'} aria-label="Post text" />
+      <TopicPicker value={topic} onChange={setTopic} open={topicOpen} onOpenChange={setTopicOpen} disabled={saving} />
       {tooLong > 0 && <p className="sinc-form-error" role="status">{tooLong} characters too long</p>}
       {error && <p className="sinc-form-error" role="alert">{error}</p>}
     </Dialog>

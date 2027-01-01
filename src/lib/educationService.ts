@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { cachedRead, forget } from './cachedRead';
 import type { EducationItem } from '@/types';
+import { saveOptional } from './storageConsent';
 
 
 // ---------------------------------------------------------------------------
@@ -62,7 +63,7 @@ function getLocalEducation(userId: string | null | undefined): any[] {
 function saveLocalEducation(userId: string | null | undefined, educationList: any[]): void {
   if (!userId || typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${EDUCATION_CACHE_PREFIX}${userId}`, JSON.stringify(sortEducation(educationList)));
+    saveOptional(`${EDUCATION_CACHE_PREFIX}${userId}`, JSON.stringify(sortEducation(educationList)));
   } catch (err) {
     console.warn('Error saving local education:', err);
   }

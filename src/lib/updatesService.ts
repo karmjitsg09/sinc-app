@@ -1,5 +1,6 @@
 import { batchLoader, STORY_BUCKET, storyMediaPath, storyMediaPathFromUrl } from '@sinc/shared';
-import { supabase, isSupabaseConfigured, supabaseProjectUrl, supabasePublishableKey } from './supabase';
+import { uploadWithProgress } from './storageUpload';
+import { supabase, isSupabaseConfigured } from './supabase';
 
 /** Stories are called Updates in the product. Media lives in a private bucket (migration 20261211000008). */
 export const UPDATE_MEDIA_BUCKET = STORY_BUCKET;
@@ -155,44 +156,21 @@ export async function createUpdate({
 }
 
 /**
- * Uploads story media to the private bucket with real progress (XHR upload events), and returns
- * the storage path. The path, not a public URL, is what gets stored in updates.media_url.
+ * Uploads story media to the private bucket and returns the storage path. The path, not a public
+ * URL, is what gets stored in updates.media_url. `signal` stops it.
  */
 export async function uploadUpdateMedia(
   file: File,
   userId: string,
   updateId: string,
-  onProgress?: (fraction: number) => void
-): Promise<{ data: { path: string } | null; error: any }> {
-  if (!isSupabaseConfigured || !file || !userId || !updateId) {
-    return { data: null, error: new Error('Media uploads require an authenticated Supabase user.') };
-  }
+  onProgress?: (fraction: number) => void,
+  signal?: AbortSignal
+): Promise<string> {
   const authenticated = await getAuthenticatedUserId('upload update media', userId);
-  if (authenticated.error) return { data: null, error: authenticated.error };
-  const { data: sessionData } = await supabase.auth.getSession();
-  const token = sessionData.session?.access_token;
-  if (!token) return { data: null, error: Object.assign(new Error('Sign in again to upload.'), { status: 401 }) };
-
+  if (authenticated.error) throw authenticated.error;
   const path = storyMediaPath(authenticated.userId!, updateId, file.name);
-  const url = `${supabaseProjectUrl}/storage/v1/object/${UPDATE_MEDIA_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
-  const error = await new Promise<any>((resolve) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', url);
-    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    xhr.setRequestHeader('apikey', supabasePublishableKey);
-    xhr.setRequestHeader('x-upsert', 'false');
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve(null) : resolve(Object.assign(new Error(xhr.responseText || 'Upload failed'), { status: xhr.status })));
-    xhr.onerror = () => resolve(Object.assign(new Error('Network error while uploading'), { status: 0 }));
-    xhr.send(file);
-  });
-  if (error) {
-    logSupabaseError('upload update media', error);
-    return { data: null, error };
-  }
-  onProgress?.(1);
-  return { data: { path }, error: null };
+  await uploadWithProgress(UPDATE_MEDIA_BUCKET, path, file, onProgress, signal);
+  return path;
 }
 
 export interface UpdateViewer {
@@ -226,7 +204,7 @@ export async function removeUpdateMedia(path: string, userId: string): Promise<{
 export function classifyUpdateError(error: any): string {
   const message = String(error?.message || error || '').toLowerCase();
   if (message.includes('bucket not found')) return 'storage-bucket-missing';
-  if (message.includes('jwt') || message.includes('auth') || (error as any)?.status === 401) return 'authentication';
+  if (message.includes('jwt') || message.includes('auth') || message.includes('sign in') || (error as any)?.status === 401) return 'authentication';
   if ((error as any)?.status >= 500 || message.includes('network') || message.includes('fetch')) return 'network';
   return 'database';
 }

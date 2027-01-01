@@ -1,21 +1,7 @@
 import React from 'react';
-import { ChevronDown, Globe, Hash, Users } from 'lucide-react';
-import { FEED_CATEGORIES } from '../../data/mockData';
+import { ChevronDown, Globe, Users } from 'lucide-react';
 
-/** The topic of a post, as a pill. The browser's own list opens, which works with a keyboard and on phones. */
-export function TopicSelect({ value, onChange, disabled }: { value: string; onChange: (id: string) => void; disabled?: boolean }) {
-  return (
-    <label className="pill-select">
-      <Hash size={15} aria-hidden="true" />
-      <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label="Topic">
-        {!value && <option value="">Choose a topic</option>}
-        {FEED_CATEGORIES.filter((c) => c.id !== 'all').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-      <ChevronDown size={15} aria-hidden="true" />
-    </label>
-  );
-}
-
+/** Who can see a post, as a pill. The browser's own list opens, which works with a keyboard and on phones. */
 export function AudienceSelect({ isPrivate, onChange, disabled }: { isPrivate: boolean; onChange: (isPrivate: boolean) => void; disabled?: boolean }) {
   const Icon = isPrivate ? Users : Globe;
   return (

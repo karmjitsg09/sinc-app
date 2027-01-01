@@ -32,6 +32,7 @@ async function check(name, work) {
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 async function newPage(key, options) {
   const context = await browser.newContext(options);
+  await context.addInitScript(() => localStorage.setItem('sinc.welcomeFilmSeen', '1')); // the opening film would cover the first screen
   await context.route(/supabase\.co/, (r) => {
     problems.push(`${key}: not using the local stack`);
     return r.abort();

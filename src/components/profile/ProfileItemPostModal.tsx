@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { extractItemDetails, ITEM_TYPE_LABELS, ITEM_TYPE_ICONS, createProfileItemPost } from '../../lib/profileItemPostService';
 import { useCommunityTermsGate } from '../moderation/useCommunityTermsGate';
-import { FEED_CATEGORIES } from '../../data/mockData';
+import TopicPicker, { TOPIC_NEEDED } from '../topics/TopicPicker';
 
 export interface ProfileItemPostModalProps {
   isOpen: boolean;
@@ -9,7 +9,6 @@ export interface ProfileItemPostModalProps {
   itemType: string;
   item: any;
   userId?: string;
-  initialDomain?: string;
   onPostSuccess?: (newPost: any) => void;
 }
 
@@ -19,12 +18,13 @@ function ProfileItemPostModalBody({
   itemType,
   item,
   userId,
-  initialDomain = 'tech',
   onPostSuccess
 }: ProfileItemPostModalProps) {
 
   const [caption, setCaption] = useState('');
-  const [domain, setDomain] = useState(initialDomain || 'tech');
+  const [domain, setDomain] = useState('');
+  const [topicOpen, setTopicOpen] = useState(false);
+  const [topicError, setTopicError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [postSuccess, setPostSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -36,6 +36,10 @@ function ProfileItemPostModalBody({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || postSuccess) return;
+    if (!domain) {
+      setTopicError(TOPIC_NEEDED);
+      return setTopicOpen(true);
+    }
 
     setSubmitting(true);
     setErrorMessage('');
@@ -269,32 +273,17 @@ function ProfileItemPostModalBody({
             />
           </div>
 
-          {/* Domain Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-            <label style={{ fontSize: '12.5px', fontWeight: '600', color: 'var(--text-muted)' }}>
-              Publish to Channel:
-            </label>
-            <select
-              value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-              disabled={submitting || postSuccess}
-              style={{
-                padding: '6px 12px',
-                borderRadius: '8px',
-                border: '1px solid var(--sinc-border-strong)',
-                fontSize: '12.5px',
-                backgroundColor: 'var(--bg-input)',
-                color: 'var(--text-primary)',
-                fontWeight: '600'
-              }}
-            >
-              {FEED_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <TopicPicker
+            value={domain}
+            onChange={(id) => {
+              setDomain(id);
+              setTopicError('');
+            }}
+            open={topicOpen}
+            onOpenChange={setTopicOpen}
+            disabled={submitting || postSuccess}
+            error={topicError}
+          />
 
           {/* Footer Buttons */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>

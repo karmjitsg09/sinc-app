@@ -81,10 +81,14 @@ import { isPrivateVisibility } from './lib/privacySettings';
 import { useMessagingSession } from './messaging/hooks/useChat';
 import { getOrCreateDirectConversation } from './messaging/services/conversationService';
 import { domains, FEED_CATEGORIES } from './data/mockData';
+import { getDomain } from '@sinc/shared';
 import { parseRoute, pushRoute, replaceRoute } from './lib/routeUtils';
 import { useMediaQuery, DESKTOP_QUERY } from './lib/useMediaQuery';
 import CommandPalette from './components/CommandPalette';
 import { useToast } from './context/ToastContext';
+
+/** The rail switches between hubs too, so it leaves out the topics that have none. */
+const RAIL_CATEGORIES = FEED_CATEGORIES.filter((c) => c.id === 'all' || getDomain(c.id));
 
 function isUuid(str: string): boolean {
   if (typeof str !== 'string') return false;
@@ -186,6 +190,8 @@ function AppContent() {
   const [postViewReturnState, setPostViewReturnState] = useState<any>(null);
 
   // Independent Navigation Visibility Preferences
+  /** Edit profile was chosen in Settings: the profile opens with its form. */
+  const [editProfileRequested, setEditProfileRequested] = useState(false);
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(() => {
     try {
       // Below the desktop breakpoint the sidebar is a drawer over the page: always start closed.
@@ -779,6 +785,13 @@ function AppContent() {
     await handleSelectConversation(conversation);
   };
 
+  /** The feed of one topic, from a post shown anywhere else. */
+  const handleOpenTopic = (topicId: string) => {
+    setSelectedFeedCategory(topicId);
+    setActiveTab('home');
+    pushRoute({ tab: 'home' });
+  };
+
   const handleOpenStoryViewer = (group: any, groups: any[]) => {
     setStoryViewerGroup(group);
     setStoryViewerGroups(groups);
@@ -830,7 +843,6 @@ function AppContent() {
               pushRoute({ tab: 'create-post' });
             }}
             onNavigateToPostView={handleNavigateToPostView}
-            defaultTopic={activeDomainId || 'tech'}
           />
         );
 
@@ -894,6 +906,7 @@ function AppContent() {
             postId={activePostId}
             initialPost={activePostInitialData}
             onBack={handleBackFromPostView}
+            onSelectTopic={handleOpenTopic}
             onNavigateToProfile={handleSelectProfileFromSearch}
           />
         );
@@ -924,7 +937,6 @@ function AppContent() {
                 setProfileSubView('view');
                 pushRoute({ tab: 'profile', profileSubView: 'view', targetUserId: selectedProfileUser?.id });
               }}
-              initialDomain={selectedFeedCategory !== 'all' ? selectedFeedCategory : activeDomainId || 'tech'}
             />
           );
         }
@@ -1024,6 +1036,7 @@ function AppContent() {
               }}
               onNavigateToPostView={handleNavigateToPostView}
               onNavigateToProfile={handleSelectProfileFromSearch}
+              onSelectTopic={handleOpenTopic}
             />
           );
         }
@@ -1057,9 +1070,12 @@ function AppContent() {
             }}
             onNavigateToPostView={(post) => handleNavigateToPostView(post.id, { activeTab: 'profile', profileSubView: 'view', initialPost: post })}
             onNavigateToProfile={(u) => handleSelectProfileFromSearch(u, profileOriginTab || 'search')}
+            onSelectTopic={handleOpenTopic}
             onOpenMenu={handleOpenProfileMenu}
             onOpenProfileDetails={handleOpenProfileDetails}
             onViewAllUpdates={handleViewAllUpdates}
+            openEditor={editProfileRequested}
+            onEditorOpened={() => setEditProfileRequested(false)}
           />
         );
 
@@ -1075,13 +1091,13 @@ function AppContent() {
         return (
           <Settings
             currentUser={user}
-            currentProfile={user}
             onOpenEditProfile={() => {
+              setEditProfileRequested(true);
+              setSelectedProfileUser(null);
               setActiveTab('profile');
               setProfileSubView('view');
               pushRoute({ tab: 'profile', profileSubView: 'view' });
             }}
-            onNavigateTab={handleTabChange}
             showBottomNav={showBottomNav}
             onToggleBottomNav={() => {
               setShowBottomNav((prev) => {
@@ -1122,6 +1138,7 @@ function AppContent() {
             }}
             onNavigateToPostView={handleNavigateToPostView}
             onNavigateToProfile={handleSelectProfileFromSearch}
+            onSelectTopic={handleOpenTopic}
           />
         );
 
@@ -1136,7 +1153,6 @@ function AppContent() {
               setActiveTab('home');
               pushRoute({ tab: 'home' });
             }}
-            initialDomain={selectedFeedCategory !== 'all' ? selectedFeedCategory : activeDomainId || 'tech'}
             initialMediaType={createPostInitialMediaType || 'none'}
           />
         );
@@ -1158,7 +1174,6 @@ function AppContent() {
               pushRoute({ tab: 'create-post' });
             }}
             onNavigateToPostView={handleNavigateToPostView}
-            defaultTopic={activeDomainId || 'tech'}
           />
         );
     }
@@ -1237,7 +1252,7 @@ function AppContent() {
             onSelectFeedCategory={setSelectedFeedCategory}
             activeDomainId={activeDomainId}
             onSelectDomain={handleSelectDomainShortcut}
-            feedCategories={FEED_CATEGORIES}
+            feedCategories={RAIL_CATEGORIES}
             domains={userDomains}
           />
         )}

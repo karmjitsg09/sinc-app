@@ -10,12 +10,14 @@ import '../styles/messaging.css';
 import '../styles/posts.css';
 import '../styles/shared-content.css';
 import '../styles/login.css';
+import '../styles/settings.css';
 import QueryProvider from '@/providers/QueryProvider';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { BRAND, designTokens } from '@sinc/shared';
 import { ToastProvider } from '@/context/ToastContext';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
+import StorageNotice from '@/components/legal/StorageNotice';
 import { siteUrl } from '@/lib/site';
 import { THEME_SCRIPT } from '@/lib/theme';
 
@@ -91,6 +93,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <ThemeProvider>
                 <ToastProvider>
                   {children}
+                  <StorageNotice />
                 </ToastProvider>
               </ThemeProvider>
             </AuthProvider>

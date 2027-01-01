@@ -658,7 +658,7 @@ p {
   font-weight: 600;
 }
 
-/* ---------- Errors, empty states, expandable sections, back links ---------- */
+/* ---------- Errors, empty states, back links ---------- */
 .sinc-field-error {
   margin: 6px 0 0;
   font: var(--sinc-text-caption);
@@ -666,28 +666,6 @@ p {
   color: var(--sinc-danger);
 }
 .sinc-empty-action { margin-top: 12px; }
-
-.sinc-expandable { margin-top: 24px; }
-.sinc-expandable > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 56px;
-  padding: 12px 16px;
-  border: 1px solid var(--sinc-border);
-  border-radius: var(--sinc-radius-md);
-  background: var(--sinc-bg-card);
-  color: var(--sinc-text-primary);
-  cursor: pointer;
-  list-style: none;
-}
-.sinc-expandable > summary::-webkit-details-marker { display: none; }
-.sinc-expandable > summary:hover { background: var(--sinc-bg-card-hover); }
-.sinc-expandable-title { display: block; font: var(--sinc-text-body-strong); }
-.sinc-expandable-hint { display: block; margin-top: 2px; font: var(--sinc-text-caption); color: var(--sinc-text-muted); }
-.sinc-expandable-chevron { flex-shrink: 0; transition: transform 150ms ease; }
-.sinc-expandable[open] .sinc-expandable-chevron { transform: rotate(90deg); }
 
 .sinc-back-link {
   align-self: flex-start;
@@ -759,3 +737,34 @@ p {
 .sinc-suspended-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .sinc-suspended-actions .sinc-btn { min-height: 48px; }
 .sinc-suspended a, .sinc-dialog-text a { color: var(--sinc-brand); }
+
+/* ---------- Cookie choice ---------- */
+.sinc-legal-packages.sinc-legal-packages { padding: 0; gap: 0; list-style: none; font: var(--sinc-text-footnote); }
+.sinc-legal-packages li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 130px; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--sinc-border-subtle); overflow-wrap: anywhere; }
+.storage-choices { display: grid; gap: 4px; }
+.storage-choice { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--sinc-border-subtle); }
+.storage-choice strong { color: var(--sinc-text-primary); font: var(--sinc-text-body-strong); }
+.storage-choice p, .storage-none { margin: 4px 0 0; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); line-height: 1.55; }
+.storage-none { margin-top: 12px; }
+.storage-choice .toggle-switch { flex: none; }
+.storage-always { flex: none; color: var(--sinc-text-muted); font: var(--sinc-text-footnote); font-weight: 600; }
+/* Under every pop-up, and clear of the bottom menu on phones. */
+.storage-notice { position: fixed; left: 20px; bottom: 20px; z-index: 900; display: grid; gap: 14px; width: min(380px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--sinc-border); border-radius: var(--sinc-radius-lg); background: var(--sinc-bg-elevated); box-shadow: var(--sinc-shadow-lg); animation: sinc-dialog-in 200ms var(--sinc-ease-spring); }
+.storage-notice p { margin: 0; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); line-height: 1.5; }
+.storage-notice strong { display: block; margin-bottom: 4px; color: var(--sinc-text-primary); font: var(--sinc-text-body-strong); }
+.storage-notice a { color: var(--text-link); font-weight: 600; white-space: nowrap; }
+.storage-notice > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.storage-notice .sinc-btn { justify-content: center; }
+@media (max-width: 1023px) {
+  .storage-notice { left: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); }
+  body:has(.sidebar-expanded) .storage-notice { display: none; }
+}
+/* Beside the side menu, so Sign out stays free. */
+@media (min-width: 1024px) {
+  body:has(.sinc-main-viewport) .storage-notice { left: 96px; }
+  body:has(.sidebar-expanded) .storage-notice { left: 276px; }
+  body:has(.has-bottom-nav) .storage-notice { bottom: 100px; }
+}
+/* It can wait while someone sets up their profile or writes a message. */
+body:has(.profile-setup-wizard-container, .direct-chat-open) .storage-notice { display: none; }
+@media (prefers-reduced-motion: reduce) { .storage-notice { animation: none; } }

@@ -37,7 +37,9 @@ Tests: `tests/db/rls_stories.sql` covers the following, and passes:
 | Piece | File |
 |---|---|
 | Data, upload with progress, signed URLs, viewers | `src/lib/updatesService.ts` |
-| Tray + composer | `src/components/UpdatesStories.tsx` |
+| Tray | `src/components/UpdatesStories.tsx` |
+| Creator (photo, video, text, crop, stickers, topic, review) | `src/components/stories/`, drawing in `src/lib/storyRender.ts` |
+| Topic list and picker, shared with posts | `packages/shared/src/catalog/domains.ts` (`TOPICS`), `src/components/topics/` |
 | Full-screen viewer | `src/views/UpdateStoryViewer.tsx` |
 | Styles | `src/styles/stories.css` |
 
