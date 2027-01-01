@@ -233,7 +233,7 @@
 .chat-older-retry { align-self: center; margin-bottom: 12px; }
 
 .chat-day { display: flex; justify-content: center; padding: 18px 0 8px; font: var(--sinc-text-caption); color: var(--sinc-text-muted); }
-.chat-unread-line { display: flex; align-items: center; gap: 12px; padding: 14px 0 6px; font: var(--sinc-text-caption); font-weight: 600; color: var(--sinc-brand-hover); }
+.chat-unread-line { display: flex; align-items: center; gap: 12px; padding: 14px 0 6px; font: var(--sinc-text-caption); font-weight: 600; color: var(--text-link); }
 [data-theme='dark'] .chat-unread-line { color: var(--sinc-brand-bright); }
 .chat-unread-line::before, .chat-unread-line::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.35; }
 .chat-app .chat-system { align-self: center; max-width: 85%; padding: 10px 0; text-align: center; font: var(--sinc-text-caption); color: var(--sinc-text-muted); overflow-wrap: anywhere; }

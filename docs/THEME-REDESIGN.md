@@ -22,9 +22,9 @@ Since January 2027 SINC has two choices under Settings → Appearance → Theme:
 - Borders separate surfaces. Shadows do not show on black.
 - Blue belongs to actions, links, outlines and icons. A dark blue fill reads as navy, so `brandSurface` and `brandSurfaceStrong` are charcoal in this theme.
 - Muted text is `#8C8C96`: `#71717A` does not reach 4.5 : 1 on cards.
-- Pictures, video and code keep a black or near-black ground in both themes.
+- Pictures, video and code keep a black or near-black ground in both themes. Profile covers without a picture and text-only stories keep their SINC blue art.
 - Use tokens in components; do not write a colour or a fallback colour next to `var(--…)`.
 
 ## Check
 
-`node tests/e2e/theme.mjs` (local stack) covers both choices, live device changes, reload, a new session, logging out, and looks for navy, wrongly light or dark areas and weak contrast on every page in both themes at three sizes.
+`node tests/e2e/theme.mjs` (local stack) covers both choices, live device changes, reload, a new session, logging out, and looks for navy, wrongly light or dark areas and weak contrast in both themes: the member pages at phone and desktop width, five of them (feed, chat, profile, settings, domains) at tablet width too, and the main dialogs at one width per theme. Hover states are covered by the token check, not by this scan.

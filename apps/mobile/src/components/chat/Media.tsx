@@ -30,7 +30,8 @@ export function MediaThumb({ attachment: a, localUri, width, height, radius = 14
       accessibilityRole="imagebutton"
       accessibilityLabel={`${video ? 'Video' : 'Photo'}, ${a.name}`}
       scaleTo={0.98}
-      style={{ width, height, borderRadius: radius, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: video ? '#101010' : t.c.bgSurfaceSecondary }}
+      bg={video ? '#101010' : t.c.bgSurfaceSecondary}
+      style={{ width, height, borderRadius: radius, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
     >
       {video ? (
         <Ionicons name="play-circle" size={44} color="#FFFFFF" />

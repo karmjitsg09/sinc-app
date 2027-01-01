@@ -92,8 +92,10 @@ for (const theme of ['dark', 'light']) {
       if (r < 4.5) failures.push(`${theme}: ${text} on ${s} = ${r.toFixed(2)}:1`);
     }
   }
-  const btn = contrastRatio(c.textOnBrand, c.brand);
-  if (btn < 4.5) failures.push(`${theme}: textOnBrand on brand = ${btn.toFixed(2)}:1`);
+  for (const fill of ['brand', 'brandHover']) {
+    const btn = contrastRatio(c.textOnBrand, c[fill]);
+    if (btn < 4.5) failures.push(`${theme}: textOnBrand on ${fill} = ${btn.toFixed(2)}:1`);
+  }
   for (const s of ['bgCard', 'bgSurface']) {
     const link = contrastRatio(c.brandBright, c[s]);
     if (theme === 'dark' && link < 4.5) failures.push(`${theme}: brandBright (links) on ${s} = ${link.toFixed(2)}:1`);

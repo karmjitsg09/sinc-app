@@ -27,7 +27,7 @@
   --elev-2: 0 6px 16px -6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.16);
   --elev-3: 0 24px 48px -12px rgba(0, 0, 0, 0.55), 0 8px 16px -8px rgba(0, 0, 0, 0.3);
 
-  --brand-gradient: linear-gradient(135deg, #2f80ff 0%, #2470f0 45%, #4b49e6 100%);
+  --brand-gradient: linear-gradient(135deg, #1f6bf0 0%, #2563eb 45%, #4b49e6 100%);
   --brand-tint: rgba(255, 255, 255, 0.08);
   --brand-tint-strong: rgba(255, 255, 255, 0.13);
   --header-surface: color-mix(in srgb, var(--sinc-bg-surface) 86%, transparent);

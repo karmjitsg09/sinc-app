@@ -74,7 +74,7 @@ export const colors: Record<ThemeName, ColorTokens> = {
     focusRing: '#6EA8FF',
 
     brand: '#2E6AE6',
-    brandHover: '#3B78F0',
+    brandHover: '#2459CC',
     brandBright: '#7DB0FF',
     // Charcoal, not a dark blue: on black a blue this dark reads as navy. The blue is in the icon, text or outline on top.
     brandSurface: '#1D1D1D',
