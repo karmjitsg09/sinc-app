@@ -13,11 +13,7 @@ const both = `('${me.id}', '${friend.id}')`;
 const cleanUp = () => sql(`update public.profiles set community_terms_accepted_at = now(), is_private = false, appearance = 'system' where id in ${both}; delete from public.posts where user_id in ${both}; delete from public.updates where user_id in ${both};`);
 const saved = () => sql(`select appearance from public.profiles where id = '${me.id}'`);
 cleanUp();
-// Made for this run only, and its appearance is never set here: shows what a new account gets.
-const fresh = await member(`qa_th_${randomUUID().slice(0, 8)}`, 'Noor Adel');
-
 const [mine, theirs] = await Promise.all([signedIn(me), signedIn(friend)]);
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const errors = [];
 const open = async (path, { person = mine, viewport = { width: 1280, height: 900 }, device = 'light', stored, context } = {}) => {
   const ctx = context ?? (await openAs(browser, person, { viewport }));
@@ -109,19 +105,24 @@ const wrongColours = (page) => page.evaluate(() => {
   return [...found];
 });
 
-// ── Something on every page ───────────────────────────────────────────────────
-const post = randomUUID();
-const story = randomUUID();
-ok(await mine.from('posts').insert([
-  { id: post, user_id: me.id, content: 'The workshop opens on Monday. See https://example.com/workshop', code_snippet: null, code_language: null, domain: 'Tech', post_type: 'text' },
-  { id: randomUUID(), user_id: me.id, domain: 'Tech', content: 'One line that fixed it', code_snippet: 'const ready = await load();', code_language: 'ts', post_type: 'code' },
-]));
-ok(await theirs.from('updates').insert({ id: story, user_id: friend.id, category_id: 'tech', content: 'We ship on Friday', media_type: 'none' }));
-ok(await theirs.from('post_comments').insert({ post_id: post, user_id: friend.id, content: 'I will be there' }));
-const chat = ok(await mine.rpc('get_or_create_direct_conversation', { p_other_user_id: friend.id }));
-for (const [client, id, content] of [[mine, me.id, 'Are you coming?'], [theirs, friend.id, `Yes: ${WEB}/post/${post}`]]) ok(await client.from('messages').insert({ conversation_id: chat, sender_id: id, content, client_id: randomUUID() }));
-
+let browser;
+// Made for this run only, and its appearance is never set here: shows what a new account gets.
+const fresh = await member(`qa_th_${randomUUID().slice(0, 8)}`, 'Noor Adel');
 try {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+
+  // ── Something on every page ───────────────────────────────────────────────────
+  const post = randomUUID();
+  const story = randomUUID();
+  ok(await mine.from('posts').insert([
+    { id: post, user_id: me.id, content: 'The workshop opens on Monday. See https://example.com/workshop', code_snippet: null, code_language: null, domain: 'Tech', post_type: 'text' },
+    { id: randomUUID(), user_id: me.id, domain: 'Tech', content: 'One line that fixed it', code_snippet: 'const ready = await load();', code_language: 'ts', post_type: 'code' },
+  ]));
+  ok(await theirs.from('updates').insert({ id: story, user_id: friend.id, category_id: 'tech', content: 'We ship on Friday', media_type: 'none' }));
+  ok(await theirs.from('post_comments').insert({ post_id: post, user_id: friend.id, content: 'I will be there' }));
+  const chat = ok(await mine.rpc('get_or_create_direct_conversation', { p_other_user_id: friend.id }));
+  for (const [client, id, content] of [[mine, me.id, 'Are you coming?'], [theirs, friend.id, `Yes: ${WEB}/post/${post}`]]) ok(await client.from('messages').insert({ conversation_id: chat, sender_id: id, content, client_id: randomUUID() }));
+
   const settings = '/settings';
   const choice = (page, name) => page.getByRole('radio', { name });
 
@@ -249,7 +250,7 @@ try {
   const dialog = (p) => p.getByRole('dialog');
   const title = (name) => (p) => p.getByRole('heading', { name });
   const steps = {
-    composer: ['/', (p) => p.getByRole('button', { name: "What's on your mind?" }).click(), (p) => p.locator('.composer-tools')],
+    composer: ['/', (p) => p.getByRole('button', { name: "What's on your mind?" }).click(), (p) => p.getByRole('group', { name: 'Add to your post' })],
     menu: ['/', (p) => p.locator('.feed-post-card').first().getByRole('button', { name: /more|options/i }).first().click(), (p) => p.getByText('Copy link')],
     share: [`/post/${post}`, (p) => p.locator('.feed-post-card').getByRole('button', { name: /^Share(,|$)/ }).click(), dialog],
     palette: ['/', (p) => p.keyboard.press('Control+k'), dialog],
@@ -294,7 +295,7 @@ try {
   }
   await check('no page reported an error, hydration included', async () => assert.deepEqual([...new Set(errors)], []));
 } finally {
-  await browser.close();
+  await browser?.close();
   cleanUp();
   ok(await service.auth.admin.deleteUser(fresh.id));
 }
