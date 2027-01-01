@@ -768,3 +768,7 @@ p {
 /* It can wait while someone sets up their profile or writes a message. */
 body:has(.profile-setup-wizard-container, .direct-chat-open) .storage-notice { display: none; }
 @media (prefers-reduced-motion: reduce) { .storage-notice { animation: none; } }
+
+/* ---------- Profile activity status ---------- */
+.profile-activity-chip.is-online { color: var(--sinc-success); font-weight: 600; }
+.profile-online-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--sinc-success); }

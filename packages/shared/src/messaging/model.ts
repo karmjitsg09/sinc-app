@@ -121,16 +121,35 @@ export function unreadConversationCount(list: ChatConversation[], now = Date.now
   return list.filter((c) => isUnread(c) && !c.archived_at && !isMuted(c, now)).length;
 }
 
+/** Human-readable activity text respecting server-enforced online and last-seen privacy. */
 export function lastSeenLabel(m: Pick<ChatMember, 'online' | 'last_seen_at'> | undefined, now = Date.now()): string {
   if (!m) return '';
-  if (m.online) return 'Online';
-  if (!m.last_seen_at) return 'Offline';
-  const mins = Math.max(1, Math.round((now - Date.parse(m.last_seen_at)) / 60_000));
-  if (mins < 60) return `Last seen ${mins} min ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `Last seen ${hours} h ago`;
-  const days = Math.round(hours / 24);
-  return days === 1 ? 'Last seen yesterday' : days < 7 ? `Last seen ${days} days ago` : 'Offline';
+  if (m.online) return 'Active now';
+  if (!m.last_seen_at) return '';
+  const parsed = Date.parse(m.last_seen_at);
+  if (!Number.isFinite(parsed)) return '';
+  const mins = Math.floor(Math.max(0, now - parsed) / 60_000);
+  if (mins < 2) return 'Active 1 minute ago';
+  if (mins < 60) return `Active ${mins} minutes ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours === 1) return 'Active 1 hour ago';
+  if (hours < 24) return `Active ${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Active yesterday';
+  if (days < 7) return 'Active a few days ago';
+  return '';
+}
+
+/** Exact formatted timestamp for tooltips when a visible last-seen time exists. */
+export function formatExactActivityTime(lastSeenAt: string | null | undefined): string | undefined {
+  if (!lastSeenAt) return undefined;
+  const parsed = Date.parse(lastSeenAt);
+  if (!Number.isFinite(parsed)) return undefined;
+  try {
+    return `Last active ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(parsed))}`;
+  } catch {
+    return new Date(parsed).toLocaleString();
+  }
 }
 
 /** Read only when every other member has read it. Undefined for messages you did not send. */

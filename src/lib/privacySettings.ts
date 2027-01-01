@@ -5,6 +5,24 @@ export interface PrivacySettings {
   location_visibility: string;
 }
 
+export interface ActivityPrivacySettings {
+  show_online_status: boolean;
+  show_last_seen: boolean;
+}
+
+export const DEFAULT_ACTIVITY_PRIVACY: ActivityPrivacySettings = {
+  show_online_status: true,
+  show_last_seen: true
+};
+
+/** Defaults both toggles to ON unless explicitly stored as false on the user's account. */
+export const normalizeActivityPrivacy = (
+  stored?: { show_online_status?: boolean | null; show_last_seen?: boolean | null } | null
+): ActivityPrivacySettings => ({
+  show_online_status: stored?.show_online_status !== false,
+  show_last_seen: stored?.show_last_seen !== false
+});
+
 /** Anything narrower than "everyone" makes the account private (profiles.is_private). */
 export const isPrivateVisibility = (visibility?: string | null): boolean =>
   Boolean(visibility) && visibility !== 'everyone' && visibility !== 'public';
