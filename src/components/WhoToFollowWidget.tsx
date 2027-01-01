@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { WHO_TO_FOLLOW } from '../lib/cachedRead';
-import { getBatchFollowStatuses, sendFollowRequest, searchProfiles, type FollowInfo } from '../lib/socialService';
+import { getBatchFollowStatuses, removeFollow, sendFollowRequest, searchProfiles, type FollowInfo } from '../lib/socialService';
 import { Users, UserPlus, Check, Clock } from 'lucide-react';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
@@ -50,7 +50,7 @@ export default function WhoToFollowWidget({ onNavigateToProfile }: WhoToFollowWi
   const followStatuses = data?.statuses || {};
   const sending = useRef(new Set<string>());
 
-  // Shown at once. If the request could not be sent, the button goes back with a message.
+  // Shown at once and reconciled with the server's actual accepted/pending status.
   const handleFollowClick = async (e: React.MouseEvent, targetUser: WhoToFollowUser) => {
     e.stopPropagation();
     if (!currentUserId || sending.current.has(targetUser.id)) return;
@@ -59,13 +59,22 @@ export default function WhoToFollowWidget({ onNavigateToProfile }: WhoToFollowWi
 
     const previous = followStatuses[targetUser.id]?.status || 'none';
     sending.current.add(targetUser.id);
-    show('pending_sent');
-    const res = await sendFollowRequest(currentUserId, targetUser.id);
-    if (!res?.success) {
-      show(previous);
-      toast.error(res?.error || 'Could not send the follow request. Please try again.');
-    } else if (res.status === 'accepted') {
-      show('accepted');
+    if (previous === 'accepted' || previous === 'pending_sent') {
+      show('none');
+      const res = await removeFollow(currentUserId, targetUser.id);
+      if (!res?.success) {
+        show(previous);
+        toast.error(res?.error || 'Could not update follow status. Please try again.');
+      }
+    } else {
+      show(targetUser.is_private ? 'pending_sent' : 'accepted');
+      const res = await sendFollowRequest(currentUserId, targetUser.id);
+      if (!res?.success) {
+        show(previous);
+        toast.error(res?.error || 'Could not update follow status. Please try again.');
+      } else {
+        show(res.status === 'accepted' ? 'accepted' : 'pending_sent');
+      }
     }
     sending.current.delete(targetUser.id);
   };
@@ -127,8 +136,7 @@ export default function WhoToFollowWidget({ onNavigateToProfile }: WhoToFollowWi
                 type="button"
                 className={`rec-follow-btn ${isFollowing ? 'following' : ''} ${isPending ? 'pending' : ''}`}
                 onClick={(e) => handleFollowClick(e, recUser)}
-                disabled={isPending || isFollowing}
-                title={isFollowing ? 'Following' : isPending ? 'Request Pending' : 'Follow'}
+                title={isFollowing ? 'Unfollow' : isPending ? 'Cancel follow request' : 'Follow'}
               >
                 {isFollowing ? (
                   <>

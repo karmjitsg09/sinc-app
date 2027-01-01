@@ -23,16 +23,21 @@ export async function fetchFollowState(me: string, other: string): Promise<Follo
   return { mine: status(me), theirs: status(other) };
 }
 
-export async function requestFollow(me: { id: string; username: string }, other: string): Promise<void> {
+export async function requestFollow(me: { id: string; username: string }, other: string): Promise<'pending' | 'accepted'> {
   // A declined request keeps its row, so asking again starts by clearing the old one.
   await stopFollowing(me.id, other);
   const { data, error } = await supabase
     .from('follow_requests')
     .insert({ follower_user_id: me.id, following_user_id: other, status: 'pending' })
-    .select('id')
+    .select('id, status')
     .single();
   if (error) throw error;
+  if (data.status === 'accepted') {
+    await notify(me.id, other, { type: 'new_follower', title: 'New Follower', message: `@${me.username} started following you.`, entity_type: 'user', entity_id: me.id });
+    return 'accepted';
+  }
   await notify(me.id, other, { type: 'follow_request', title: 'Follow Request', message: `@${me.username} sent you a follow request.`, entity_type: 'follow_request', entity_id: data.id });
+  return 'pending';
 }
 
 /** Unfollows, or takes back a request. Their following of me is left alone. */

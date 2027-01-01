@@ -96,6 +96,10 @@ set local role authenticated;
 select pg_temp.as_member('b2');
 insert into public.post_likes (post_id, user_id) values ('11111111-1111-1111-1111-1111111111a1', pg_temp.id('b2'));
 insert into public.post_comments (post_id, user_id, content) values ('11111111-1111-1111-1111-1111111111a1', pg_temp.id('b2'), 'A thoughtful comment that is rather long');
+reset role;
+update public.profiles set is_private = true where id = pg_temp.id('a1');
+set local role authenticated;
+select pg_temp.as_member('b2');
 insert into public.follow_requests (id, follower_user_id, following_user_id, status) values ('66666666-6666-6666-6666-666666666666', pg_temp.id('b2'), pg_temp.id('a1'), 'pending');
 create function pg_temp.notify(kind text, entity text, id text) returns text language sql as $$
   select pg_temp.try(format($q$insert into public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)

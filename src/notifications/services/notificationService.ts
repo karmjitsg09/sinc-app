@@ -205,9 +205,9 @@ export const getNotifications = async (recipientId: string | null): Promise<Noti
     })
   );
 
-  // 4. A request without its notification is still shown. Only its sender may write the notification, so none is added here.
+  // 4. Only genuinely pending requests synthesize a fallback request notification.
   followRequests.forEach((fr) => {
-    if (fr.status === 'rejected') return;
+    if (fr.status !== 'pending') return;
     const actor = actorOf(fr.follower_user_id);
     add({
       id: `fr-notif-${fr.id}`,
@@ -218,7 +218,7 @@ export const getNotifications = async (recipientId: string | null): Promise<Noti
       message: `@${actor.username} sent you a follow request.`,
       entity_type: 'follow_request',
       entity_id: fr.id,
-      is_read: fr.status !== 'pending',
+      is_read: false,
       created_at: fr.created_at || new Date().toISOString(),
       actor,
       followRequestStatus: fr.status
@@ -319,6 +319,8 @@ export const createNotification = async ({
       finalMessage = `${actorName} sent you a follow request.`;
     } else if (type === 'follow_accepted') {
       finalMessage = `${actorName} accepted your follow request.`;
+    } else if (type === 'new_follower') {
+      finalMessage = `${actorName} started following you.`;
     } else {
       finalMessage = `${actorName} sent you a notification.`;
     }

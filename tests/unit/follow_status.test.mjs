@@ -16,15 +16,41 @@ test('no row, or a declined one, can be requested again', () => {
   assert.equal(resolveFollowStatus([row('me', 'them', 'rejected')], 'me').status, 'none');
 });
 
-test('requests in both directions give the same answer in any order', () => {
-  const both = [row('them', 'me', 'pending'), row('me', 'them', 'pending')];
-  for (const rows of [both, [...both].reverse()]) {
+test('relationships are independent in each direction (no automatic mutual follow)', () => {
+  const bothPending = [row('them', 'me', 'pending'), row('me', 'them', 'pending')];
+  for (const rows of [bothPending, [...bothPending].reverse()]) {
     const res = resolveFollowStatus(rows, 'me');
     assert.equal(res.status, 'pending_sent');
     assert.equal(res.request.id, 'me-them');
+    assert.equal(res.incomingRequest.id, 'them-me');
+    assert.equal(res.followsMe, false);
   }
-  const accepted = [row('me', 'them', 'pending'), row('them', 'me', 'accepted')];
-  for (const rows of [accepted, [...accepted].reverse()]) assert.equal(resolveFollowStatus(rows, 'me').status, 'accepted');
+
+  // Them following me does NOT mark me as following them.
+  const onlyIncomingAccepted = [row('them', 'me', 'accepted')];
+  const incomingRes = resolveFollowStatus(onlyIncomingAccepted, 'me');
+  assert.equal(incomingRes.status, 'none');
+  assert.equal(incomingRes.followsMe, true);
+  assert.equal(incomingRes.incomingRequest, null);
+
+  // My pending request stays pending_sent even when they already follow me.
+  const pendingOutAcceptedIn = [row('me', 'them', 'pending'), row('them', 'me', 'accepted')];
+  for (const rows of [pendingOutAcceptedIn, [...pendingOutAcceptedIn].reverse()]) {
+    const res = resolveFollowStatus(rows, 'me');
+    assert.equal(res.status, 'pending_sent');
+    assert.equal(res.request.id, 'me-them');
+    assert.equal(res.followsMe, true);
+  }
+
+  // When I follow them and they have a pending request to me, both stay represented separately.
+  const acceptedOutPendingIn = [row('me', 'them', 'accepted'), row('them', 'me', 'pending')];
+  for (const rows of [acceptedOutPendingIn, [...acceptedOutPendingIn].reverse()]) {
+    const res = resolveFollowStatus(rows, 'me');
+    assert.equal(res.status, 'accepted');
+    assert.equal(res.request.id, 'me-them');
+    assert.equal(res.incomingRequest.id, 'them-me');
+    assert.equal(res.followsMe, false);
+  }
 });
 
 test('the profile button reads the statuses the follow service returns', () => {
