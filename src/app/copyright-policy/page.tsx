@@ -24,7 +24,7 @@ export default function CopyrightPolicyPage() {
       <h2>2. Report a use of your work</h2>
       <p>If someone on SINC uses your work, trademark or design without permission, you can:</p>
       <ul>
-        <li>use <strong>Report</strong> in the menu of the post, story, comment or profile, and choose <strong>Intellectual property</strong>; or</li>
+        <li>use <strong>Report</strong> in the menu of the post, story, comment or profile, and choose <strong>Copyright or trademark</strong>; or</li>
         <li>write to {mail}, also if you have no SINC account.</li>
       </ul>
       <p>So that we can find and judge it, please include:</p>

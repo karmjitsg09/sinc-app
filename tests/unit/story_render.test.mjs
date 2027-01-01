@@ -39,6 +39,8 @@ test('the finished picture fits in 1080 by 1920', () => {
   assert.deepEqual(outputSize(1), { width: 1080, height: 1080 });
   assert.deepEqual(outputSize(4 / 5), { width: 1080, height: 1350 });
   assert.deepEqual(outputSize(0.25), { width: 480, height: 1920 });
+  assert.deepEqual(outputSize(4096), { width: 1080, height: 1 });
+  assert.deepEqual(outputSize(1 / 4096), { width: 1, height: 1920 });
   assert.equal(frameRatio({ ...NO_EDIT, shape: 'original', turns: 1 }, 300, 600), 2);
 });
 

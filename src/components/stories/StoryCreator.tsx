@@ -57,7 +57,8 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   const [topicError, setTopicError] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null); // null until there is an upload to stop
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [family] = useState(() => getComputedStyle(document.body).fontFamily);
   const panel = useRef<HTMLDivElement>(null);
@@ -68,7 +69,6 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   const publishing = useRef(false);
   const upload = useRef<AbortController | null>(null);
 
-  const busy = progress !== null;
   const hasDraft = media?.kind === 'photo' || media?.kind === 'video' || !!caption.trim();
   const close = () => {
     if (busy) return;
@@ -152,7 +152,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   };
 
   const publish = async () => {
-    if (!media || publishing.current) return;
+    if (!media || opening || publishing.current) return;
     setError('');
     if (!user?.id) return setError('Sign in again before posting.');
     if (media.kind === 'text' && !caption.trim()) return setError('Write something for your story first.');
@@ -162,6 +162,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     }
     // Set at once: a second press could come before the screen shows that the first one worked.
     publishing.current = true;
+    setBusy(true);
     const stop = new AbortController();
     upload.current = stop;
     let path: string | null = null;
@@ -189,7 +190,6 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
       onClose();
     } catch (err: any) {
       if (path) await removeUpdateMedia(path, user.id);
-      setProgress(null);
       if (err?.name === 'AbortError') return;
       console.error('[StoryCreator] Publish error:', err);
       const type = classifyUpdateError(err);
@@ -197,6 +197,8 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
       else setError(type === 'authentication' ? 'Sign in again before posting.' : type === 'network' ? 'The connection was lost. Your story is still here: try again.' : 'Your story could not be published. Try again.');
     } finally {
       publishing.current = false;
+      setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -348,14 +350,14 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
               <footer className="story-side-foot">
                 {busy ? (
                   <div className="composer-progress">
-                    <span role="status">{media.kind === 'text' || progress === 1 ? 'Publishing…' : `Uploading ${percent}%`}</span>
+                    <span role="status">{media.kind === 'text' || progress === null || progress === 1 ? 'Publishing…' : `Uploading ${percent}%`}</span>
                     <progress value={progress ?? 0} max={1} aria-label="Upload progress" />
-                    {media.kind !== 'text' && progress !== 1 && <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => upload.current?.abort()}>Cancel upload</button>}
+                    {media.kind !== 'text' && progress !== null && progress !== 1 && <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => upload.current?.abort()}>Cancel upload</button>}
                   </div>
                 ) : step === 'edit' ? (
                   <button type="button" className="sinc-btn sinc-btn-primary" onClick={toDetails}>Next</button>
                 ) : (
-                  <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => void publish()}>Publish Story</button>
+                  <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => void publish()} disabled={opening}>{opening ? 'Opening…' : 'Publish Story'}</button>
                 )}
               </footer>
             </div>

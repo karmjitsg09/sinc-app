@@ -329,29 +329,21 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
     }
 
     if (searchMode === 'post') {
-      const filter = <TopicFilter value={topic} onChange={setTopic} />;
-      if (loadingPosts) {
-        return <>{filter}<div className="search-loading-text" role="status">Searching posts...</div></>;
-      }
-      if (filteredPosts.length === 0) {
-        return (
-          <>
-            {filter}
-            {topic !== 'all' && !searchQuery.trim() ? (
-              <div className="search-empty-state">
-                <p className="empty-title">No posts in {categoryLabel(topic)} yet</p>
-                <p className="empty-subtitle">Choose another topic, or write the first one.</p>
-              </div>
-            ) : (
-              <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />
-            )}
-          </>
-        );
-      }
+      const nothing = topic !== 'all' && !searchQuery.trim() ? (
+        <div className="search-empty-state">
+          <p className="empty-title">No posts in {categoryLabel(topic)} yet</p>
+          <p className="empty-subtitle">Choose another topic, or write the first one.</p>
+        </div>
+      ) : (
+        <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />
+      );
+      // The filter stays in one place, so the keyboard stays on the chosen topic while posts load.
       return (
         <div className="search-posts-stream">
-          {filter}
-          {filteredPosts.map((post) => (
+          <TopicFilter value={topic} onChange={setTopic} />
+          {loadingPosts && <div className="search-loading-text" role="status">Searching posts...</div>}
+          {!loadingPosts && filteredPosts.length === 0 && nothing}
+          {!loadingPosts && filteredPosts.map((post) => (
             <div
               key={post.id}
               className="search-post-result-card"

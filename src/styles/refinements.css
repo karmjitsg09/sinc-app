@@ -753,8 +753,8 @@ p {
 .storage-notice p { margin: 0; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); line-height: 1.5; }
 .storage-notice strong { display: block; margin-bottom: 4px; color: var(--sinc-text-primary); font: var(--sinc-text-body-strong); }
 .storage-notice a { color: var(--text-link); font-weight: 600; white-space: nowrap; }
-.storage-notice > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.storage-notice .sinc-btn { justify-content: center; }
+.storage-answer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 380px; }
+.storage-answer .sinc-btn { justify-content: center; }
 @media (max-width: 1023px) {
   .storage-notice { left: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); }
   body:has(.sidebar-expanded) .storage-notice { display: none; }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { getUserPrivateDetails, upsertUserPrivateDetails } from '../../lib/profileService';
 import { getPushSubscriptionState, sendPush, subscribeToPush, subscribeToPushState, unsubscribeFromPush } from '../../lib/pushNotificationService';
+import { savesDone, trackSave } from './pendingSave';
 import { SettingsGroup, SettingsRow, SwitchRow } from './SettingsParts';
 
 const KINDS = [
@@ -40,7 +41,7 @@ export default function NotificationsSection({ userId }: { userId?: string }) {
   useEffect(() => {
     if (!userId) return;
     let here = true;
-    getUserPrivateDetails(userId).then(({ data, error: failed }) => {
+    savesDone().then(() => getUserPrivateDetails(userId)).then(({ data, error: failed }) => {
       if (!here) return;
       if (failed) {
         showError('Could not load your notification choices. Check your connection and reload the page.');
@@ -75,7 +76,7 @@ export default function NotificationsSection({ userId }: { userId?: string }) {
     const next = { ...kinds, [key]: !kinds[key] };
     setKinds(next);
     setSavingKind(true);
-    const result = await upsertUserPrivateDetails(userId, { notification_preferences: next });
+    const result = await trackSave(upsertUserPrivateDetails(userId, { notification_preferences: next }));
     setSavingKind(false);
     if (result.success) return;
     console.warn('[Settings] Notification choice not saved:', result.error);

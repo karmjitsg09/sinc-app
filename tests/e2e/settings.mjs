@@ -55,6 +55,14 @@ try {
       await small.context().close();
     }
   });
+  await check('choosing Settings in the menu leaves an open section', async () => {
+    const page = await open('/settings?section=privacy');
+    await heading(page, 'Blocked accounts').waitFor();
+    await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+    await heading(page, 'Signing in').waitFor();
+    assert.equal(new URL(page.url()).search, '');
+    await page.context().close();
+  });
   await check('on a phone the list comes first, and both Back buttons return to it', async () => {
     const page = await open('/settings', { viewport: phone });
     const list = page.getByRole('navigation', { name: 'Settings' });
@@ -98,6 +106,41 @@ try {
     await page.getByRole('button', { name: 'Unblock Ivo Brandt' }).click();
     await until(() => sql(`select count(*) from public.blocked_users where blocker_user_id = '${me.id}'`), 0);
     await page.getByText('You have not blocked anyone.').waitFor();
+    await page.context().close();
+  });
+  await check('privacy: an account that became public is shown as public, even when the details could not be saved', async () => {
+    const page = await open('/settings?section=privacy');
+    const radio = (name) => page.getByRole('radio', { name });
+    await until(() => radio(/^Private/).isChecked(), true);
+    await until(() => radio(/^Public/).isEnabled(), true);
+    await page.route('**/rest/v1/user_private_details*', (r) => (r.request().method() === 'GET' ? r.continue() : r.fulfill({ status: 500, json: { message: 'broken' } })));
+    await radio(/^Public/).click();
+    await until(() => sql(`select is_private from public.profiles where id = '${me.id}'`), 'f');
+    await until(() => radio(/^Public/).isEnabled(), true);
+    assert.equal(await radio(/^Public/).isChecked(), true);
+    await page.context().close();
+  });
+  await check('notifications: leaving and returning during a save does not bring back an old choice', async () => {
+    const page = await open('/settings?section=notifications');
+    const menu = page.getByRole('navigation', { name: 'Settings' });
+    const choice = (name) => page.getByRole('switch', { name });
+    await until(() => choice('Direct messages').isEnabled(), true);
+    let save;
+    const held = new Promise((go) => { save = go; });
+    await page.route('**/rest/v1/user_private_details*', async (r) => { if (r.request().method() !== 'GET') await held; await r.continue(); });
+    await choice('Direct messages').click();
+    await menu.getByRole('button', { name: /^Account/ }).click();
+    await heading(page, 'Signing in').waitFor();
+    await menu.getByRole('button', { name: /^Notifications/ }).click();
+    await heading(page, 'What to notify you about').waitFor();
+    await page.waitForTimeout(700);
+    const early = await choice('Followers').isEnabled();
+    save();
+    await until(() => choice('Followers').isEnabled(), true);
+    assert.equal(early, false, 'the switches worked before the save was done');
+    assert.equal(await choice('Direct messages').getAttribute('aria-checked'), 'false');
+    await choice('Followers').click();
+    await until(() => sql(`select (notification_preferences->>'direct_messages') || ' ' || (notification_preferences->>'follow_requests') from public.user_private_details where user_id = '${me.id}'`), 'false false');
     await page.context().close();
   });
   await check('notifications: a choice is saved to the account, and comes back when it could not be saved', async () => {
@@ -154,6 +197,8 @@ try {
     const terms = await (await fetch(`${WEB}/terms-of-service`)).text();
     for (const words of ['Stories and user-generated content', 'Users are responsible for the content they publish', 'Acceptable use', 'Governing law']) assert.ok(terms.includes(words), words);
     const rules = await (await fetch(`${WEB}/community-guidelines`)).text();
+    const copyright = await (await fetch(`${WEB}/copyright-policy`)).text();
+    assert.ok(copyright.includes('<strong>Copyright or trademark</strong>'), 'the reason has another name in the report form');
     for (const words of ['Respectful conduct', 'Harassment and bullying', 'Hate and discriminatory', 'Spam and misleading', 'illegal content', 'Copyright and intellectual property', 'Privacy and personal information', 'Reporting and moderation', 'Enforcement and account restrictions']) assert.ok(rules.includes(words), words);
   });
 
@@ -182,6 +227,37 @@ try {
     await page.waitForLoadState('networkidle').catch(() => {});
     assert.deepEqual(await kept(page), []);
     assert.ok(await page.evaluate(() => localStorage.getItem('sb-127-auth-token')), 'still logged in');
+    await page.context().close();
+  });
+  await check('the first answer can be given on the preferences page, and a browser that cannot save it says so', async () => {
+    const page = await open('/cookie-preferences', { storage: null });
+    const answer = () => page.evaluate(() => localStorage.getItem('sinc_storage_consent'));
+    await page.evaluate(() => {
+      window.setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) { if (key === 'sinc_storage_consent') throw new DOMException('full', 'QuotaExceededError'); return window.setItem.call(this, key, value); };
+    });
+    await page.getByRole('button', { name: 'Allow', exact: true }).click();
+    await page.getByText('Your choice could not be saved').waitFor();
+    assert.equal(await answer(), null);
+    await page.evaluate(() => { Storage.prototype.setItem = window.setItem; });
+    await page.getByRole('button', { name: 'Only necessary', exact: true }).click();
+    await until(answer, 'necessary');
+    await until(() => page.getByRole('button', { name: 'Only necessary', exact: true }).count(), 0);
+    await page.goto(WEB);
+    await page.locator('.story-tray').waitFor();
+    assert.equal(await notice(page).count(), 0);
+    await page.context().close();
+  });
+  await check('optional copies make room for the answer in a browser that is full', async () => {
+    const page = await open('/cookie-preferences');
+    await page.evaluate(() => {
+      localStorage.setItem('sinc_media_ratios', '{}');
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) { if (localStorage.getItem('sinc_media_ratios')) throw new DOMException('full', 'QuotaExceededError'); return setItem.call(this, key, value); };
+    });
+    await page.getByRole('switch', { name: 'Faster pages' }).click();
+    await until(() => page.evaluate(() => localStorage.getItem('sinc_storage_consent')), 'necessary');
+    assert.deepEqual(await kept(page), []);
     await page.context().close();
   });
   await check('on a phone the question does not cover the bottom menu, and visitors are not asked', async () => {

@@ -4,7 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { setStorageChoice, useStorageChoice } from '@/lib/storageConsent';
+import { useStorageChoice } from '@/lib/storageConsent';
+import StorageAnswer from './StorageAnswer';
 
 /** Asks once whether optional storage is fine. Only members are asked: nothing optional is kept before logging in. */
 export default function StorageNotice() {
@@ -18,10 +19,7 @@ export default function StorageNotice() {
         <strong>May SINC keep copies in this browser?</strong>
         They make pages open faster. SINC has no advertising or analytics cookies. <Link href="/cookie-preferences">Cookie preferences</Link>
       </p>
-      <div>
-        <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => setStorageChoice('necessary')}>Only necessary</button>
-        <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => setStorageChoice('all')}>Allow</button>
-      </div>
+      <StorageAnswer />
     </section>
   );
 }

@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { useToast } from '@/context/ToastContext';
-import { setStorageChoice, useStorageChoice } from '@/lib/storageConsent';
+import { useStorageChoice } from '@/lib/storageConsent';
+import StorageAnswer, { useSaveStorageChoice } from './StorageAnswer';
 
 /** The cookie and storage choice. Shown on its own page and in Settings. */
 export default function StoragePreferences() {
   const choice = useStorageChoice();
-  const toast = useToast();
+  const save = useSaveStorageChoice();
   const allowed = choice === 'all';
   return (
     <div className="storage-choices">
@@ -29,18 +29,17 @@ export default function StoragePreferences() {
           aria-checked={allowed}
           aria-label="Faster pages"
           className={`toggle-switch ${allowed ? 'active' : ''}`}
-          onClick={() => {
-            try {
-              setStorageChoice(allowed ? 'necessary' : 'all');
-              toast.success('Your choice is saved in this browser');
-            } catch {
-              toast.error('This browser does not let websites store anything, so there is nothing to change.');
-            }
-          }}
+          onClick={() => save(allowed ? 'necessary' : 'all')}
         >
           <span className="toggle-slider" />
         </button>
       </div>
+      {choice === null && (
+        <>
+          <p className="storage-none">You have not chosen yet, so only what is necessary is kept.</p>
+          <StorageAnswer />
+        </>
+      )}
       <p className="storage-none">SINC uses no advertising or analytics cookies, so there is nothing to switch off for those.</p>
     </div>
   );

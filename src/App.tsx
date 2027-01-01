@@ -190,6 +190,8 @@ function AppContent() {
   const [postViewReturnState, setPostViewReturnState] = useState<any>(null);
 
   // Independent Navigation Visibility Preferences
+  /** Counts up when Settings is chosen in a menu, so an open section makes way for the start of Settings. */
+  const [settingsVisit, setSettingsVisit] = useState(0);
   /** Edit profile was chosen in Settings: the profile opens with its form. */
   const [editProfileRequested, setEditProfileRequested] = useState(false);
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(() => {
@@ -679,6 +681,7 @@ function AppContent() {
       pushRoute({ tab: 'search' });
     } else if (tabId === 'settings') {
       pushRoute({ tab: 'settings' });
+      setSettingsVisit((n) => n + 1);
     } else if (tabId === 'saved') {
       setProfileSubView('saved-posts');
       pushRoute({ tab: 'saved' });
@@ -1090,6 +1093,7 @@ function AppContent() {
       case 'settings':
         return (
           <Settings
+            key={settingsVisit}
             currentUser={user}
             onOpenEditProfile={() => {
               setEditProfileRequested(true);

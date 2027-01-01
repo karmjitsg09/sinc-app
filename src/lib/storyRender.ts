@@ -64,7 +64,7 @@ export function frameRatio(edit: PhotoEdit, width: number, height: number): numb
 /** The pixels of the finished picture: as large as fits in 1080 by 1920. */
 export function outputSize(ratio: number): { width: number; height: number } {
   const width = Math.min(OUTPUT_WIDTH, OUTPUT_HEIGHT * ratio);
-  return { width: Math.round(width), height: Math.round(width / ratio) };
+  return { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(width / ratio)) };
 }
 
 /** Where the (already turned) photo lands in the frame. */

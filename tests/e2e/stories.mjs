@@ -230,6 +230,39 @@ try {
     await discard();
     assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Add story');
   });
+  await check('a photo that is being replaced cannot be published, and a story that is being published cannot be changed', async () => {
+    await start();
+    await file.setInputFiles(photo);
+    await creator.getByRole('button', { name: 'Next', exact: true }).click();
+    await creator.getByLabel(/Caption/).fill(`Replaced ${mark}`);
+    await chooseTopic(creator, 'Design');
+    await page.evaluate(() => {
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        return new Promise((go) => { window.finishOpening = () => { HTMLImageElement.prototype.decode = decode; go(decode.call(this)); }; });
+      };
+    });
+    await file.setInputFiles(photo);
+    await page.waitForFunction(() => window.finishOpening);
+    const blocked = await creator.locator('.story-side-foot button').isDisabled();
+    await page.evaluate(() => window.finishOpening());
+    await creator.getByRole('heading', { name: 'Edit photo' }).waitFor();
+    assert.ok(blocked, 'the old photo could be published');
+
+    await creator.getByRole('button', { name: 'Next', exact: true }).click();
+    let answer;
+    const held = new Promise((go) => { answer = go; });
+    await page.route('**/rest/v1/profiles?select=community_terms_accepted_at*', async (r) => { await held; await r.continue(); });
+    const asked = page.waitForRequest(/select=community_terms_accepted_at/);
+    await publish.click();
+    await asked;
+    const open = await Promise.all(['Remove', 'Replace', 'Back', 'Close'].map((name) => creator.getByRole('button', { name, exact: true }).isEnabled()));
+    answer();
+    await creator.waitFor({ state: 'detached' });
+    await page.unroute('**/rest/v1/profiles?select=community_terms_accepted_at*');
+    assert.deepEqual(open, [false, false, false, false]);
+    assert.match(story('Replaced'), /\|design\|image\|updates\//);
+  });
   await check('the tray filters by the topics that have a story', async () => {
     const filter = page.getByRole('group', { name: 'Filter stories by topic' });
     for (const topic of ['Design', 'General Discussion']) await filter.getByRole('button', { name: topic, exact: true }).waitFor();
@@ -256,6 +289,9 @@ try {
     await box.getByLabel('Your text').fill(`Rules ${mark}`);
     await chooseTopic(box, 'Education');
     await box.getByRole('button', { name: 'Publish Story' }).click();
+    await own.getByRole('dialog', { name: 'Before you post' }).getByRole('button', { name: 'Cancel' }).click();
+    assert.equal(story('Rules'), '');
+    await box.getByRole('button', { name: 'Publish Story' }).click(); // saying no leaves the story as it was
     await own.getByRole('dialog', { name: 'Before you post' }).getByRole('checkbox').check();
     await own.getByRole('button', { name: 'Agree and continue' }).click();
     await box.waitFor({ state: 'detached' });

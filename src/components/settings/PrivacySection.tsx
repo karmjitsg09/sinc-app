@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { forget } from '../../lib/cachedRead';
 import { isPrivateVisibility, normalizePrivacySettings, type PrivacySettings } from '../../lib/privacySettings';
 import { getProfileRow, getUserPrivateDetails, upsertUserPrivateDetails } from '../../lib/profileService';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import BlockedAccounts from './BlockedAccounts';
+import { savesDone, trackSave } from './pendingSave';
 import { LinkRow, SettingsGroup, SettingsRow } from './SettingsParts';
 
 const ACCOUNT_CHOICES = [
@@ -18,14 +17,18 @@ export default function PrivacySection({ user }: { user: any }) {
   const toast = useToast();
   const { error: showError } = toast; // stays the same function, unlike the object around it
   const [settings, setSettings] = useState<PrivacySettings>(() => normalizePrivacySettings(user?.privacy_settings, user?.is_private));
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(true); // until the saved choices are here
 
   useEffect(() => {
     if (!user?.id) return;
     let here = true;
-    Promise.all([getUserPrivateDetails(user.id), getProfileRow(user.id)])
+    savesDone()
+      .then(() => Promise.all([getUserPrivateDetails(user.id), getProfileRow(user.id)]))
       .then(([details, account]) => {
-        if (here && details.data?.privacy_settings) setSettings(normalizePrivacySettings(details.data.privacy_settings, account?.is_private));
+        if (details.error) throw new Error(details.error);
+        if (!here) return;
+        setSettings(normalizePrivacySettings(details.data?.privacy_settings, account?.is_private));
+        setSaving(false);
       })
       .catch((e) => {
         console.warn('[Settings] Privacy choices not loaded:', e);
@@ -34,30 +37,35 @@ export default function PrivacySection({ user }: { user: any }) {
     return () => { here = false; };
   }, [user?.id, showError]);
 
+  // The account can also become private or public elsewhere, such as in Edit profile.
+  useEffect(() => setSettings((now) => normalizePrivacySettings(now, user?.is_private)), [user?.is_private]);
+
   const save = async (change: Partial<PrivacySettings>) => {
     if (!user?.id || saving) return;
-    const before = settings;
+    let saved = settings; // what to go back to
     const next = { ...settings, ...change };
     setSettings(next);
     setSaving(true);
     try {
-      const changesAccount = change.profile_visibility !== undefined;
-      if (changesAccount && isSupabaseConfigured) {
-        // The private-account flag is what the database enforces
-        const isPrivate = isPrivateVisibility(next.profile_visibility);
-        const { error } = await supabase.from('profiles').update({ is_private: isPrivate }).eq('id', user.id);
-        if (error) throw new Error(error.message);
-        forget('profile');
-        updateAuthProfile({ is_private: isPrivate, isPrivate } as any);
-      }
-      // The detailed choices. The flag above is enough for the account setting on its own.
-      const details = await upsertUserPrivateDetails(user.id, { privacy_settings: next });
-      if (!details.success && !(changesAccount && details.pendingMigration)) throw new Error(details.error);
-      if (details.success) updateAuthProfile({ privacy_settings: next } as any);
+      await trackSave(
+        (async () => {
+          const changesAccount = change.profile_visibility !== undefined;
+          if (changesAccount) {
+            // The private-account flag is what the database enforces, so from here on the choice counts
+            const isPrivate = isPrivateVisibility(next.profile_visibility);
+            await updateAuthProfile({ is_private: isPrivate, isPrivate } as any);
+            saved = next;
+          }
+          const details = await upsertUserPrivateDetails(user.id, { privacy_settings: next });
+          if (details.success) await updateAuthProfile({ privacy_settings: next } as any);
+          else if (changesAccount) console.warn('[Settings] Only the private-account flag was saved:', details.error);
+          else throw new Error(details.error);
+        })(),
+      );
       toast.success('Privacy choice saved');
     } catch (e) {
       console.error('[Settings] Privacy choice not saved:', e);
-      setSettings(before);
+      setSettings(saved);
       toast.error('Could not save your privacy choice. Check your connection and try again.');
     } finally {
       setSaving(false);

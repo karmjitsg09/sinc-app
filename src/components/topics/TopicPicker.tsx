@@ -83,7 +83,7 @@ export default function TopicPicker({ value, onChange, open, onOpenChange, disab
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key !== 'Enter') return;
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; // Enter can also finish a word in Japanese or Chinese
                 e.preventDefault(); // it would send the form around it
                 if (query.trim() && found.length) choose(found[0].id);
               }}

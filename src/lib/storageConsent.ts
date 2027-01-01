@@ -27,12 +27,13 @@ export function saveOptional(key: string, value: string): void {
 }
 
 export function setStorageChoice(choice: StorageChoice): void {
-  localStorage.setItem(KEY, choice);
+  // Deleted first: in a full browser that makes the room to save the choice.
   if (choice === 'necessary') {
     for (const key of Object.keys(localStorage)) {
       if (key === 'sinc_media_ratios' || (key.startsWith('sync_') && !key.startsWith(NOT_A_COPY))) localStorage.removeItem(key);
     }
   }
+  localStorage.setItem(KEY, choice);
   window.dispatchEvent(new Event(CHANGED));
 }
 

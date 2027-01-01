@@ -13,6 +13,12 @@ import TopicFilter from '../components/topics/TopicFilter';
 
 const PAGE = 15;
 
+const belongsIn = (post: FormattedPost, category: string) => {
+  const values = getCategoryMatchValues(category);
+  const domain = (post.domain || '').toLowerCase();
+  return category === 'all' || (values.length > 0 ? values.includes(domain) : domain === category.toLowerCase());
+};
+
 export interface FeedProps {
   selectedFeedCategory?: string;
   onSelectFeedCategory?: (categoryId: string) => void;
@@ -104,9 +110,7 @@ export default function Feed({
       (newPost: FormattedPost) => {
         // Your own post is put in the list when it is published.
         if (!isMounted || newPost.user_id === currentUser?.id) return;
-        const matchValues = getCategoryMatchValues(activeCategory);
-        const domain = (newPost.domain || '').toLowerCase();
-        if (activeCategory !== 'all' && !(matchValues.length > 0 ? matchValues.includes(domain) : domain === activeCategory.toLowerCase())) return;
+        if (!belongsIn(newPost, activeCategory)) return;
         setWaiting((prev) => (prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev]));
       },
       (deletedPostId: string) => {
@@ -177,7 +181,13 @@ export default function Feed({
     streamRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // The topic on screen when publishing finishes, which can be another one than when it started.
+  const shownCategory = useRef(activeCategory);
+  useEffect(() => {
+    shownCategory.current = activeCategory;
+  }, [activeCategory]);
   const addOwnPost = (post: FormattedPost) => {
+    if (!belongsIn(post, shownCategory.current)) return;
     setPosts((prev) => append([post], prev));
     setStatus('ready');
   };

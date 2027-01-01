@@ -158,6 +158,48 @@ try {
     await shot(p, 'search-topic');
     await p.context().close();
   });
+  await check('opening a topic from an old post address leaves that address', async () => {
+    const p = await open(reader, desktop, `/#post-${id('First')}`);
+    await card(p, first).getByRole('button', { name: /Design/ }).first().click();
+    await until(() => p.evaluate(() => location.pathname + location.hash), '/');
+    await p.context().close();
+  });
+  await check('choosing a topic in search keeps the keyboard on it', async () => {
+    const p = await open(reader, desktop, '/search');
+    await p.getByRole('button', { name: 'Posts', exact: true }).or(p.getByRole('tab', { name: 'Posts', exact: true })).first().click();
+    const filter = p.getByRole('region', { name: 'Filter by topic' }).first();
+    for (const [topic, text] of [['Tech', `Pictures ${mark}`], ['Design', first]]) {
+      await filter.getByRole('button', { name: topic, exact: true }).focus();
+      await p.keyboard.press('Enter');
+      await p.getByText(text).first().waitFor();
+      assert.equal(await p.evaluate(() => document.activeElement.textContent.trim().slice(0, 40)), topic);
+    }
+    await p.context().close();
+  });
+  await check('a post written under another topic stays out of the topic on screen', async () => {
+    const filter = page.getByRole('region', { name: 'Filter by topic' }).first();
+    const show = (name) => filter.getByRole('button', { name, exact: true }).click();
+    await start();
+    await composer.getByLabel('Post text').fill(`Elsewhere ${mark}`);
+    await composer.getByRole('group', { name: 'Topic' }).getByRole('button', { name: /^Topic/ }).click();
+    const search = composer.getByLabel('Search topics');
+    await search.fill('tech');
+    await search.evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })));
+    const stillOpen = await search.count();
+    await chooseTopic(composer, 'Tech');
+    await show('Finance');
+    await page.locator('.feed-posts-stream:not([role=status]) .feed-post-card, .feed-state').first().waitFor();
+    await composer.getByRole('button', { name: 'Post', exact: true }).click();
+    await composer.waitFor({ state: 'detached' });
+    assert.notEqual(id('Elsewhere'), '');
+    const wrong = await card(page, `Elsewhere ${mark}`).count();
+    await show('Tech');
+    await card(page, `Elsewhere ${mark}`).waitFor();
+    await show('All');
+    await card(page, first).waitFor();
+    assert.equal(wrong, 0, 'a Tech post is shown under Finance');
+    assert.equal(stillOpen, 1, 'finishing a word in Japanese or Chinese chose a topic');
+  });
   await check('a picture that did not load can be tried again', async () => {
     const p = await open(writer, desktop, `/post/${id('First')}`);
     await p.route('**/object/sign/post-media/**', (r) => (r.request().method() === 'GET' ? r.abort() : r.continue()));
