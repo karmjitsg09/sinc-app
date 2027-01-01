@@ -21,7 +21,7 @@ export default function DeviceStorageContent() {
           <code>sessionStorage</code> so you stay signed in and complete signup flows.
         </li>
         <li>
-          <strong>Appearance preference:</strong> your light, dark, or system theme choice (<code>sinc_theme</code>) in{' '}
+          <strong>Appearance preference:</strong> your theme choice, Dark Black or System Default, (<code>sinc_theme</code>) in{' '}
           <code>localStorage</code>.
         </li>
         <li>

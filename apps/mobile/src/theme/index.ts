@@ -48,19 +48,19 @@ function nativeExtras(name: ThemeName) {
     /** Accent for text, icons and selected states: the readable brand blue on each theme. */
     accent: dark ? c.brandBright : c.brand,
     /** Hairline used for card edges and separators. */
-    hairline: dark ? 'rgba(170, 190, 220, 0.09)' : 'rgba(15, 40, 90, 0.08)',
+    hairline: dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(15, 40, 90, 0.08)',
     /** Brand gradient for hero areas (profile cover, auth backdrop). Same hues as the emblem. */
-    heroGradient: dark ? (['#1B3566', '#162A4F', '#10161F'] as const) : (['#1F6BF0', '#3B82F6', '#9CC2FF'] as const),
+    heroGradient: dark ? (['#1C449C', '#10254F', '#0A0A0A'] as const) : (['#1F6BF0', '#3B82F6', '#9CC2FF'] as const),
     /** Soft glow behind the emblem on auth screens. */
     glow: dark ? 'rgba(77, 140, 245, 0.18)' : 'rgba(31, 107, 240, 0.14)',
     /** Frosted tab bar / header background. */
-    chrome: dark ? 'rgba(16, 22, 31, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+    chrome: dark ? 'rgba(9, 9, 9, 0.96)' : 'rgba(255, 255, 255, 0.96)',
     /** Floating bottom bar: the same colours as the website's (--fill-bottom-nav and friends in src/index.css). */
     floatBar: dark
-      ? { fill: c.bgSurface, border: 'rgba(40, 120, 255, 0.32)', item: c.textMuted, active: c.brandBright, tile: c.brandSurface, indicator: c.brandBright, shadow: '0px 8px 32px rgba(0, 0, 0, 0.65), 0px 0px 16px rgba(40, 120, 255, 0.1)' }
+      ? { fill: c.bgElevated, border: c.borderStrong, item: c.textSecondary, active: c.brandBright, tile: c.brandSurface, indicator: c.brandBright, shadow: '0px 8px 32px rgba(0, 0, 0, 0.65)' }
       : { fill: '#DBEAFF', border: '#96BEED', item: c.brandHover, active: '#1D4ED8', tile: '#FFFFFF', indicator: '#2563EB', shadow: '0px 6px 24px rgba(37, 99, 235, 0.18), 0px 2px 8px rgba(0, 0, 0, 0.06)' },
     /** Skeleton placeholder fill. */
-    skeleton: dark ? '#1A2230' : '#E6ECF5',
+    skeleton: dark ? '#1C1C1C' : '#E6ECF5',
     /** Muted tones for initials avatars, so different people are told apart at a glance. */
     avatarTones: dark
       ? [
@@ -137,8 +137,7 @@ const themes = { dark: buildTheme('dark'), light: buildTheme('light') };
 export function useTheme(): Theme {
   const scheme = useColorScheme();
   const { preference } = useAppearance();
-  const resolved = preference === 'system' ? scheme : preference;
-  return resolved === 'light' ? themes.light : themes.dark;
+  return preference === 'system' && scheme === 'light' ? themes.light : themes.dark;
 }
 
 /**

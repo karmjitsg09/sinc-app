@@ -85,7 +85,7 @@ function staticBlock() {
 const failures = [];
 for (const theme of ['dark', 'light']) {
   const c = colors[theme];
-  const surfaces = ['bgApp', 'bgSurface', 'bgCard', 'bgCardHover', 'bgInput', 'bgElevated'];
+  const surfaces = ['bgApp', 'bgSurface', 'bgSurfaceSecondary', 'bgCard', 'bgCardHover', 'bgInput', 'bgElevated'];
   for (const text of ['textPrimary', 'textSecondary', 'textMuted']) {
     for (const s of surfaces) {
       const r = contrastRatio(c[text], c[s]);

@@ -272,7 +272,7 @@ export default function StoryViewerScreen() {
           ) : story.media_type === 'video' && src ? (
             <StoryVideo key={story.id} uri={src} paused={isPaused} muted={muted} progress={progress} onReady={() => setReady(true)} onEnd={next} onError={() => setFailed(true)} />
           ) : !story.media_url ? (
-            <LinearGradient colors={['#1A3F86', '#0E2147', '#0A1226']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[StyleSheet.absoluteFill, styles.center, { padding: 32 }]}>
+            <LinearGradient colors={['#1A3F86', '#0E2147', '#050505']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[StyleSheet.absoluteFill, styles.center, { padding: 32 }]}>
               <Text style={styles.textStory} maxFontSizeMultiplier={1.4}>
                 {story.content}
               </Text>
@@ -359,7 +359,7 @@ export default function StoryViewerScreen() {
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Viewers</Text>
             <Pressable onPress={() => setViewersOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close viewers">
-              <Ionicons name="close" size={24} color="#ECF1F8" />
+              <Ionicons name="close" size={24} color="#F5F5F5" />
             </Pressable>
           </View>
           <Text style={styles.sheetNote}>Only you can see who viewed your story.</Text>
@@ -388,7 +388,7 @@ export default function StoryViewerScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
-  stage: { flex: 1, overflow: 'hidden', backgroundColor: '#05080D' },
+  stage: { flex: 1, overflow: 'hidden', backgroundColor: '#000000' },
   center: { alignItems: 'center', justifyContent: 'center', gap: 12 },
   track: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: '#fff' },
@@ -406,9 +406,9 @@ const styles = StyleSheet.create({
   pillText: { color: '#fff', fontFamily: fonts.semibold, fontSize: 13 },
   pausedBadge: { position: 'absolute', alignSelf: 'center', top: '48%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)' },
   message: { color: 'rgba(255,255,255,0.86)', fontFamily: fonts.medium, fontSize: 15, textAlign: 'center' },
-  sheet: { flex: 1, backgroundColor: '#10161F', padding: 20, gap: 6 },
+  sheet: { flex: 1, backgroundColor: '#161616', padding: 20, gap: 6 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sheetTitle: { color: '#ECF1F8', fontFamily: fonts.bold, fontSize: 20 },
-  sheetNote: { color: '#8A96A8', fontFamily: fonts.regular, fontSize: 13 },
-  viewerName: { color: '#ECF1F8', fontFamily: fonts.semibold, fontSize: 15 },
+  sheetTitle: { color: '#F5F5F5', fontFamily: fonts.bold, fontSize: 20 },
+  sheetNote: { color: '#A1A1AA', fontFamily: fonts.regular, fontSize: 13 },
+  viewerName: { color: '#F5F5F5', fontFamily: fonts.semibold, fontSize: 15 },
 });

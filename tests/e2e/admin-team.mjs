@@ -195,7 +195,7 @@ try {
         await shot(page, `${path}-${name}`);
       }
     }
-    await page.getByRole('button', { name: /Use the (light|dark) theme/ }).click();
+    await page.getByRole('button', { name: 'Dark Black theme' }).click();
     await shot(page, 'activity-tablet-other-theme');
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(`${WEB}/admin/team`);

@@ -78,7 +78,7 @@ function ProfileItemPostModalBody({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+        backgroundColor: 'var(--sinc-bg-overlay)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
@@ -120,7 +120,7 @@ function ProfileItemPostModalBody({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '20px' }}>📢</span>
-            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--text-main, #1e3860)' }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--text-main)' }}>
               Create Post
             </h3>
           </div>

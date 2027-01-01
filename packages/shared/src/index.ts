@@ -7,6 +7,7 @@ export * from './catalog/reports';
 export * from './catalog/notices';
 export * from './catalog/stories';
 export * from './catalog/verification';
+export * from './appearance';
 export * from './brand';
 export * from './format';
 export * as designTokens from './tokens/tokens';

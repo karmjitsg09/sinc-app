@@ -1,18 +1,18 @@
 import React from 'react';
 import { Alert, Linking, ScrollView, View } from 'react-native';
+import type { AppearancePreference } from '@sinc/shared';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { AppText, Avatar, Expandable, ListGroup, ListRow } from '@/components/ui';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppearance, type AppearancePreference } from '@/providers/AppearanceProvider';
+import { useAppearance } from '@/providers/AppearanceProvider';
 import { env } from '@/lib/env';
 import { contentFrame, useTheme } from '@/theme';
 
-const APPEARANCE: { value: AppearancePreference; label: string; icon: 'phone-portrait-outline' | 'sunny-outline' | 'moon-outline'; hint: string }[] = [
-  { value: 'system', label: 'Match device', icon: 'phone-portrait-outline', hint: 'Follows your phone’s light or dark setting' },
-  { value: 'light', label: 'Light', icon: 'sunny-outline', hint: 'Always light' },
-  { value: 'dark', label: 'Dark', icon: 'moon-outline', hint: 'Always dark' },
+const APPEARANCE: { value: AppearancePreference; label: string; icon: 'phone-portrait-outline' | 'moon-outline'; hint: string }[] = [
+  { value: 'dark', label: 'Dark Black', icon: 'moon-outline', hint: 'Deep black appearance for a modern experience' },
+  { value: 'system', label: 'System Default', icon: 'phone-portrait-outline', hint: 'Automatically follows your device appearance' },
 ];
 
 export default function Settings() {

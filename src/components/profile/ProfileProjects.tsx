@@ -42,7 +42,7 @@ export default function ProfileProjects({
         backgroundColor: 'var(--bg-card)',
         borderRadius: '16px',
         padding: '20px',
-        border: '1.5px solid var(--border-app, #b5d2fd)',
+        border: '1.5px solid var(--border-app)',
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)'
       }}
     >
@@ -157,7 +157,7 @@ export default function ProfileProjects({
                 {/* Top Row: Title, Status Badge, and Owner Controls */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: 'var(--text-main, #1e3860)' }}>
+                    <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '800', color: 'var(--text-main)' }}>
                       {project.title}
                     </h4>
                     {(project.is_current || project.isCurrent) && (
@@ -371,7 +371,7 @@ export default function ProfileProjects({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backgroundColor: 'var(--sinc-bg-overlay)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
@@ -389,7 +389,7 @@ export default function ProfileProjects({
               maxWidth: '420px',
               width: '100%',
               boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-              border: '1.5px solid var(--border-app, #b5d2fd)'
+              border: '1.5px solid var(--border-app)'
             }}
             onClick={(e) => e.stopPropagation()}
           >

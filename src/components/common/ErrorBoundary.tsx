@@ -87,8 +87,8 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
             minHeight: isSection ? '240px' : '100vh',
             width: '100%',
             padding: isSection ? '24px 16px' : '32px 24px',
-            backgroundColor: 'var(--bg-app, #0B1017)',
-            color: 'var(--text-primary, #F8FAFC)',
+            backgroundColor: 'var(--bg-app)',
+            color: 'var(--text-primary)',
             fontFamily: '"Plus Jakarta Sans", "Inter", sans-serif',
             textAlign: 'center',
             boxSizing: 'border-box'
@@ -99,11 +99,11 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
             style={{
               maxWidth: isSection ? '480px' : '520px',
               width: '100%',
-              backgroundColor: 'var(--bg-card, #0F172A)',
-              border: '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
               borderRadius: '16px',
               padding: isSection ? '24px' : '32px 28px',
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4)',
+              boxShadow: 'var(--sinc-shadow-lg)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -115,11 +115,11 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                 width: '52px',
                 height: '52px',
                 borderRadius: '50%',
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                backgroundColor: 'var(--sinc-danger-surface)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#EF4444'
+                color: 'var(--sinc-danger)'
               }}
             >
               <AlertCircle size={28} />
@@ -131,7 +131,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                   fontSize: isSection ? '1.15rem' : '1.35rem',
                   fontWeight: 600,
                   margin: '0 0 6px 0',
-                  color: 'var(--text-primary, #F8FAFC)'
+                  color: 'var(--text-primary)'
                 }}
               >
                 {isSection ? `Unable to display ${this.props.sectionName}` : 'Something went wrong'}
@@ -139,7 +139,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
               <p
                 style={{
                   fontSize: '0.9rem',
-                  color: 'var(--text-secondary, #94A3B8)',
+                  color: 'var(--text-secondary)',
                   margin: 0,
                   lineHeight: 1.5
                 }}
@@ -169,7 +169,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 20px',
-                    backgroundColor: 'var(--brand-primary, #3B82F6)',
+                    backgroundColor: 'var(--sinc-brand)',
                     color: '#FFFFFF',
                     border: 'none',
                     borderRadius: '8px',
@@ -190,7 +190,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 22px',
-                    backgroundColor: 'var(--brand-primary, #3B82F6)',
+                    backgroundColor: 'var(--sinc-brand)',
                     color: '#FFFFFF',
                     border: 'none',
                     borderRadius: '8px',
@@ -213,9 +213,9 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 18px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                    color: 'var(--text-secondary, #94A3B8)',
-                    border: '1px solid var(--border-color, rgba(255, 255, 255, 0.1))',
+                    backgroundColor: 'var(--sinc-bg-surface-secondary)',
+                    color: 'var(--text-secondary)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '8px',
                     fontWeight: 500,
                     fontSize: '0.9rem',
@@ -235,7 +235,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                   marginTop: '12px',
                   textAlign: 'left',
                   fontSize: '0.8rem',
-                  color: 'var(--text-muted, #64748B)'
+                  color: 'var(--text-muted)'
                 }}
               >
                 <summary style={{ cursor: 'pointer', padding: '4px 0', userSelect: 'none' }}>
@@ -245,12 +245,12 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
                   style={{
                     marginTop: '8px',
                     padding: '12px',
-                    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+                    backgroundColor: 'var(--sinc-bg-input)',
                     borderRadius: '6px',
                     overflowX: 'auto',
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-all',
-                    color: '#F87171',
+                    color: 'var(--sinc-danger)',
                     fontSize: '0.75rem',
                     maxHeight: '160px'
                   }}

@@ -5,7 +5,7 @@
  * properties, so existing `var(--bg-app)` style usage across the web app picks them up.
  * Mobile: imported directly as JS values by `apps/mobile/src/theme`.
  *
- * Brand: the SINC emblem is a glossy electric blue triad on midnight navy. Blue is the
+ * Brand: the SINC emblem is a glossy electric blue triad on black. Blue is the
  * only brand hue. Violet is a quiet secondary accent for highlights, never for actions.
  *
  * This file must stay dependency-free with no extensionless imports: the generator runs
@@ -50,42 +50,43 @@ export interface ColorTokens {
 }
 
 export const colors: Record<ThemeName, ColorTokens> = {
-  // Dark theme, redesigned (THEME-REDESIGN.md): graphite-navy surfaces with low saturation, one
-  // clear lightness step per elevation level (app < surface < card < elevated), hairline borders
-  // instead of glowing ones, and a softer brand blue for text so links don't buzz.
+  // "Dark Black" (docs/THEME-REDESIGN.md): neutral black surfaces with no blue in them, one clear
+  // lightness step per level (app < surface < input < card < elevated < hover) and hairline borders,
+  // because shadows do not show on black. Blue is left to the brand: actions, links, selected states.
   dark: {
-    bgApp: '#0B1017',
-    bgSurface: '#10161F',
-    bgSurfaceSecondary: '#151C27',
-    bgCard: '#131A24',
-    bgCardHover: '#19212D',
-    bgElevated: '#1D2634',
-    bgInput: '#0F151E',
-    bgOverlay: 'rgba(4, 7, 12, 0.74)',
+    bgApp: '#050505',
+    bgSurface: '#090909',
+    bgSurfaceSecondary: '#171717',
+    bgCard: '#101010',
+    bgCardHover: '#1A1A1A',
+    bgElevated: '#161616',
+    bgInput: '#0D0D0D',
+    bgOverlay: 'rgba(0, 0, 0, 0.76)',
 
-    textPrimary: '#ECF1F8',
-    textSecondary: '#AFBACB',
-    textMuted: '#8A96A8',
+    textPrimary: '#F5F5F5',
+    textSecondary: '#A1A1AA',
+    textMuted: '#8C8C96',
     textOnBrand: '#FFFFFF',
 
-    border: '#263142',
-    borderSubtle: '#1C2533',
-    borderStrong: '#344257',
+    border: '#282828',
+    borderSubtle: '#1E1E1E',
+    borderStrong: '#404040',
     focusRing: '#6EA8FF',
 
     brand: '#2E6AE6',
     brandHover: '#3B78F0',
     brandBright: '#7DB0FF',
-    brandSurface: '#14223A',
-    brandSurfaceStrong: '#1B2E4E',
+    // Charcoal, not a dark blue: on black a blue this dark reads as navy. The blue is in the icon, text or outline on top.
+    brandSurface: '#1D1D1D',
+    brandSurfaceStrong: '#292929',
 
     accent: '#A99BFF',
     success: '#45D3A0',
-    successSurface: '#0F261F',
+    successSurface: '#0B2119',
     warning: '#F2C14E',
-    warningSurface: '#28210F',
+    warningSurface: '#241C0A',
     danger: '#FF8A8A',
-    dangerSurface: '#2B1619',
+    dangerSurface: '#2A1214',
   },
   light: {
     bgApp: '#F4F7FB',

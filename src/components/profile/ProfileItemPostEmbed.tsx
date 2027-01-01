@@ -69,7 +69,7 @@ export default function ProfileItemPostEmbed({ itemRef }: ProfileItemPostEmbedPr
 
       {/* Main Body */}
       <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--text-main, #1e3860)', lineHeight: '1.3' }}>
+        <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--text-main)', lineHeight: '1.3' }}>
           {itemRef.title}
         </div>
 

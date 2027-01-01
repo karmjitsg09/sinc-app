@@ -252,7 +252,7 @@ export default function ProfileEditModal({
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+        backgroundColor: 'var(--sinc-bg-overlay)',
         backdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
@@ -272,7 +272,7 @@ export default function ProfileEditModal({
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 20px 40px rgba(0, 0, 0, 0.15)',
-          border: '1.5px solid var(--border-app, #b5d2fd)',
+          border: '1.5px solid var(--border-app)',
           overflow: 'hidden'
         }}
         onClick={(e) => e.stopPropagation()}

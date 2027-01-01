@@ -5,9 +5,6 @@ import {
   Shield,
   Bell,
   UserX,
-  Sun,
-  Moon,
-  Monitor,
   Check,
   ExternalLink,
   Lock,
@@ -28,7 +25,7 @@ import {
   KeyRound,
   Clock
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { ThemePicker } from '../components/ThemePicker';
 import { getProfileRow, getUserPrivateDetails, upsertUserPrivateDetails } from '../lib/profileService';
 import { forget } from '../lib/cachedRead';
 import { isPrivateVisibility, normalizePrivacySettings } from '../lib/privacySettings';
@@ -84,7 +81,6 @@ export default function Settings({
   isLeftSidebarOpen = true,
   onToggleLeftSidebar
 }: SettingsProps) {
-  const { theme, setTheme, resolvedTheme } = useTheme();
   const { updateProfile: updateAuthProfile } = useAuth();
   const toast = useToast();
   const [activeSection, setActiveSection] = useState('appearance');
@@ -321,7 +317,7 @@ export default function Settings({
   };
 
   const navItems = [
-    { id: 'appearance', label: 'Appearance & Theme', icon: Palette, description: 'Dark, Light, System themes & styling' },
+    { id: 'appearance', label: 'Appearance & Theme', icon: Palette, description: 'Dark Black or your device setting' },
     { id: 'account', label: 'Account & Security', icon: User, description: 'User info, email & credentials' },
     { id: 'privacy', label: 'Privacy & Visibility', icon: Shield, description: 'Profile audience and data visibility' },
     { id: 'notifications', label: 'Notifications & Web Push', icon: Bell, description: 'Browser push alerts & preferences' },
@@ -375,173 +371,14 @@ export default function Settings({
             <div className="settings-section">
               <div className="settings-section-header">
                 <div>
-                  <h2 className="section-title">Appearance & Color Scheme</h2>
+                  <h2 className="section-title">Appearance & Theme</h2>
                   <p className="section-desc">
-                    Choose Dark, Light, or System to follow your device. Your choice is saved to your account,
-                    so the SINC mobile app uses it too.
+                    Your choice is saved to your account, so the SINC mobile app uses it too.
                   </p>
                 </div>
               </div>
 
-              {/* Theme Choices Cards */}
-              <div className="theme-options-grid">
-                {/* DARK THEME */}
-                <div
-                  className={`theme-card ${theme === 'dark' ? 'selected' : ''}`}
-                  onClick={() => setTheme('dark')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setTheme('dark')}
-                >
-                  {/* Theme Mockup Preview */}
-                  <div className="theme-mockup theme-mockup-dark">
-                    <div className="mockup-header">
-                      <div className="mockup-brand">
-                        <div className="mockup-logo-dot" />
-                        <div className="mockup-text-bar w-16" />
-                      </div>
-                      <div className="mockup-avatar" />
-                    </div>
-                    <div className="mockup-body">
-                      <div className="mockup-sidebar">
-                        <div className="mockup-pill active" />
-                        <div className="mockup-pill" />
-                        <div className="mockup-pill" />
-                      </div>
-                      <div className="mockup-feed">
-                        <div className="mockup-card">
-                          <div className="mockup-card-header">
-                            <div className="mockup-avatar-sm" />
-                            <div className="mockup-text-bar w-20" />
-                          </div>
-                          <div className="mockup-text-bar w-full" />
-                          <div className="mockup-text-bar w-3/4" />
-                          <div className="mockup-btn" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="theme-info">
-                    <div className="theme-title-row">
-                      <div className="theme-label-with-icon">
-                        <Moon size={16} className="text-primary-blue" />
-                        <span className="theme-name">Dark (Midnight Navy)</span>
-                      </div>
-                      {theme === 'dark' && (
-                        <div className="theme-check-badge">
-                          <Check size={14} />
-                        </div>
-                      )}
-                    </div>
-                    <p className="theme-desc">
-                      Graphite-navy surfaces with a soft blue accent, built for low light. Text meets WCAG AA contrast.
-                    </p>
-                  </div>
-                </div>
-
-                {/* LIGHT THEME */}
-                <div
-                  className={`theme-card ${theme === 'light' ? 'selected' : ''}`}
-                  onClick={() => setTheme('light')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setTheme('light')}
-                >
-                  {/* Theme Mockup Preview */}
-                  <div className="theme-mockup theme-mockup-light">
-                    <div className="mockup-header">
-                      <div className="mockup-brand">
-                        <div className="mockup-logo-dot" />
-                        <div className="mockup-text-bar w-16" />
-                      </div>
-                      <div className="mockup-avatar" />
-                    </div>
-                    <div className="mockup-body">
-                      <div className="mockup-sidebar">
-                        <div className="mockup-pill active" />
-                        <div className="mockup-pill" />
-                        <div className="mockup-pill" />
-                      </div>
-                      <div className="mockup-feed">
-                        <div className="mockup-card">
-                          <div className="mockup-card-header">
-                            <div className="mockup-avatar-sm" />
-                            <div className="mockup-text-bar w-20" />
-                          </div>
-                          <div className="mockup-text-bar w-full" />
-                          <div className="mockup-text-bar w-3/4" />
-                          <div className="mockup-btn" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="theme-info">
-                    <div className="theme-title-row">
-                      <div className="theme-label-with-icon">
-                        <Sun size={16} className="text-amber-500" />
-                        <span className="theme-name">Light</span>
-                      </div>
-                      {theme === 'light' && (
-                        <div className="theme-check-badge">
-                          <Check size={14} />
-                        </div>
-                      )}
-                    </div>
-                    <p className="theme-desc">
-                      Clean daylight surfaces with crisp typography and subtle grey borders. High-contrast readability for bright spaces.
-                    </p>
-                  </div>
-                </div>
-
-                {/* SYSTEM THEME */}
-                <div
-                  className={`theme-card ${theme === 'system' ? 'selected' : ''}`}
-                  onClick={() => setTheme('system')}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setTheme('system')}
-                >
-                  {/* Theme Mockup Preview */}
-                  <div className="theme-mockup theme-mockup-system">
-                    <div className="mockup-split-left">
-                      <div className="mockup-header">
-                        <div className="mockup-logo-dot" />
-                      </div>
-                      <div className="mockup-body">
-                        <div className="mockup-card" />
-                      </div>
-                    </div>
-                    <div className="mockup-split-right">
-                      <div className="mockup-header">
-                        <div className="mockup-avatar" />
-                      </div>
-                      <div className="mockup-body">
-                        <div className="mockup-card" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="theme-info">
-                    <div className="theme-title-row">
-                      <div className="theme-label-with-icon">
-                        <Monitor size={16} className="text-purple-400" />
-                        <span className="theme-name">System Default</span>
-                      </div>
-                      {theme === 'system' && (
-                        <div className="theme-check-badge">
-                          <Check size={14} />
-                        </div>
-                      )}
-                    </div>
-                    <p className="theme-desc">
-                      Automatically follows your operating system's dark or light mode setting. Currently resolved to:{' '}
-                      <strong style={{ color: 'var(--text-link)' }}>{resolvedTheme} mode</strong>.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <ThemePicker />
 
               {/* Rarely changed, so closed until asked for */}
               <details className="sinc-expandable">
@@ -1016,7 +853,7 @@ export default function Settings({
                       width: '44px',
                       height: '44px',
                       borderRadius: '12px',
-                      backgroundColor: pushState === 'granted_subscribed' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(40, 120, 255, 0.12)',
+                      backgroundColor: pushState === 'granted_subscribed' ? 'var(--sinc-success-surface)' : 'var(--sinc-brand-surface)',
                       color: pushState === 'granted_subscribed' ? 'var(--sinc-success)' : 'var(--color-primary-blue)',
                       display: 'flex',
                       alignItems: 'center',
@@ -1040,20 +877,20 @@ export default function Settings({
                           fontWeight: '600',
                           backgroundColor:
                             pushState === 'granted_subscribed'
-                              ? 'rgba(16, 185, 129, 0.15)'
+                              ? 'var(--sinc-success-surface)'
                               : pushState === 'denied'
-                              ? 'rgba(239, 68, 68, 0.15)'
+                              ? 'var(--sinc-danger-surface)'
                               : pushState === 'unsupported'
-                              ? 'rgba(100, 116, 139, 0.15)'
-                              : 'rgba(245, 158, 11, 0.15)',
+                              ? 'var(--sinc-bg-surface-secondary)'
+                              : 'var(--sinc-warning-surface)',
                           color:
                             pushState === 'granted_subscribed'
                               ? 'var(--sinc-success)'
                               : pushState === 'denied'
                               ? 'var(--sinc-danger)'
                               : pushState === 'unsupported'
-                              ? '#94A3B8'
-                              : '#F59E0B'
+                              ? 'var(--sinc-text-muted)'
+                              : 'var(--sinc-warning)'
                         }}>
                           {pushState === 'granted_subscribed' && <CheckCircle2 size={13} />}
                           {pushState === 'denied' && <AlertCircle size={13} />}
@@ -1097,8 +934,8 @@ export default function Settings({
                 {/* State Explanations */}
                 {pushState === 'denied' && (
                   <div style={{
-                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
+                    backgroundColor: 'var(--sinc-danger-surface)',
+                    border: '1px solid var(--danger-border)',
                     borderRadius: '8px',
                     padding: '12px 14px',
                     fontSize: '13px',
@@ -1120,8 +957,8 @@ export default function Settings({
 
                 {pushError && (
                   <div style={{
-                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
+                    backgroundColor: 'var(--sinc-danger-surface)',
+                    border: '1px solid var(--danger-border)',
                     borderRadius: '8px',
                     padding: '12px 14px',
                     fontSize: '13px',

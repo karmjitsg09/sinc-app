@@ -105,7 +105,7 @@ export default function BottomNav({
                       height: '7px',
                       borderRadius: '50%',
                       backgroundColor: 'var(--sinc-brand)',
-                      boxShadow: '0 0 0 2px var(--bg-surface, #ffffff)',
+                      boxShadow: '0 0 0 2px var(--bg-surface)',
                       display: 'inline-block'
                     }}
                   />

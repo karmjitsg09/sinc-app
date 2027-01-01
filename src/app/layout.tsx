@@ -13,10 +13,11 @@ import '../styles/login.css';
 import QueryProvider from '@/providers/QueryProvider';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
-import { BRAND } from '@sinc/shared';
+import { BRAND, designTokens } from '@sinc/shared';
 import { ToastProvider } from '@/context/ToastContext';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import { siteUrl } from '@/lib/site';
+import { THEME_SCRIPT } from '@/lib/theme';
 
 // Self-hosted at build time by next/font: no runtime request to Google, no layout shift.
 const jakarta = Plus_Jakarta_Sans({
@@ -69,8 +70,8 @@ export const viewport: Viewport = {
   // The on-screen keyboard shrinks the page instead of covering the message box.
   interactiveWidget: 'resizes-content',
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#0B1017' },
-    { media: '(prefers-color-scheme: light)', color: '#F4F7FB' },
+    { media: '(prefers-color-scheme: dark)', color: designTokens.colors.dark.bgApp },
+    { media: '(prefers-color-scheme: light)', color: designTokens.colors.light.bgApp },
   ],
 };
 
@@ -78,13 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="light" className={jakarta.variable} suppressHydrationWarning>
       <head>
-        {/* Applies the saved theme before first paint, defaulting to light mode. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "(function(){try{var t=localStorage.getItem('sinc_theme');var d=t==='light'||t==='dark'?t:(t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):'light');var r=document.documentElement;r.setAttribute('data-theme',d);r.classList.add('theme-'+d);r.style.colorScheme=d;}catch(e){}})();",
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body suppressHydrationWarning>
         <a href="#sinc-main-content" className="sinc-skip-link">

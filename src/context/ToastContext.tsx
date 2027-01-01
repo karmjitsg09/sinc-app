@@ -114,21 +114,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           const isSuccess = t.type === 'success';
           const isWarning = t.type === 'warning';
 
-          const borderColor = isError
-            ? '#ef4444'
-            : isSuccess
-            ? '#10b981'
-            : isWarning
-            ? '#f59e0b'
-            : '#3b82f6';
-
-          const iconColor = isError
-            ? '#ef4444'
-            : isSuccess
-            ? '#10b981'
-            : isWarning
-            ? '#f59e0b'
-            : '#3b82f6';
+          const tone = isError ? 'var(--sinc-danger)' : isSuccess ? 'var(--sinc-success)' : isWarning ? 'var(--sinc-warning)' : 'var(--text-link)';
 
           const icon = isError ? '✕' : isSuccess ? '✓' : isWarning ? '⚠' : 'ℹ';
 
@@ -139,18 +125,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               style={{
                 pointerEvents: 'auto',
                 width: '100%',
-                backgroundColor: 'rgba(10, 15, 29, 0.96)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                border: `1.5px solid ${borderColor}`,
+                backgroundColor: 'var(--sinc-bg-elevated)',
+                border: `1.5px solid ${tone}`,
                 borderRadius: '12px',
                 padding: '10px 14px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '12px',
-                boxShadow: '0 10px 30px rgba(0, 0, 0, 0.45)',
-                color: '#ffffff',
+                boxShadow: 'var(--sinc-shadow-lg)',
+                color: 'var(--sinc-text-primary)',
                 fontSize: '13px',
                 fontWeight: 600,
                 animation: 'sincToastSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -163,9 +147,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     width: '22px',
                     height: '22px',
                     borderRadius: '50%',
-                    backgroundColor: `${iconColor}22`,
-                    border: `1px solid ${iconColor}66`,
-                    color: iconColor,
+                    border: `1px solid color-mix(in srgb, ${tone} 40%, transparent)`,
+                    color: tone,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -178,7 +161,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 </div>
                 <span
                   style={{
-                    color: '#f8fafc',
                     overflowWrap: 'break-word',
                     wordBreak: 'break-word',
                     lineHeight: '1.4'
@@ -194,7 +176,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: 'var(--sinc-text-muted)',
                   cursor: 'pointer',
                   fontSize: '15px',
                   padding: '2px 6px',
