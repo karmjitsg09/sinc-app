@@ -51,7 +51,7 @@ export const WORK_NAME: Record<string, string> = {
 };
 export const actionName = (action: string) => ACTION_NAME[action] ?? action.replaceAll('_', ' ');
 
-export const TYPE_NAME: Record<ReportTargetType, string> = { post: 'Post', comment: 'Comment', profile: 'Profile', message: 'Private message', domain_message: 'Channel message', update: 'Story' };
+export const TYPE_NAME: Record<ReportTargetType, string> = { post: 'Post', comment: 'Comment', profile: 'Profile', message: 'Private message', domain_message: 'Channel message', update: 'Update' };
 export const REASON_NAME = Object.fromEntries(REPORT_REASONS.map((r) => [r.value, r.label])) as Record<ReportReason, string>;
 export const STATE_NAME: Record<ReportState, string> = { waiting: 'Waiting', owner: 'For the owner', completed: 'Completed' };
 export const CATEGORY_NAME: Record<WordCategory, string> = { spam: 'Spam', scam: 'Scam', sexual: 'Sexual', hate: 'Hate', violence: 'Violence', other: 'Other' };

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Users, Compass, Briefcase, FileText, Sparkles, LucideIcon } from 'lucide-react';
+import { Users, Compass, Briefcase, FileText, Sparkles, CircleDashed, LucideIcon } from 'lucide-react';
 
-export type SearchModeType = 'all' | 'profile' | 'post' | 'domain' | 'job' | string;
+export type SearchModeType = 'all' | 'profile' | 'post' | 'update' | 'domain' | 'job' | string;
 
 export interface SearchModeItem {
   id: SearchModeType;
@@ -19,6 +19,7 @@ export default function SearchModeSelector({ activeMode, onSelectMode }: SearchM
     { id: 'all', label: 'All Results', icon: Sparkles },
     { id: 'profile', label: 'People', icon: Users },
     { id: 'post', label: 'Posts', icon: FileText },
+    { id: 'update', label: 'Updates', icon: CircleDashed },
     { id: 'domain', label: 'Domains', icon: Compass },
     { id: 'job', label: 'Jobs & Roles', icon: Briefcase }
   ];

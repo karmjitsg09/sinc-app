@@ -163,13 +163,14 @@ export function parseSharedPost(content: string): { postId: string; text: string
 
 /** Something from SINC shown inside a chat. Only its id is sent: what it holds is read by, and only for, whoever opens the chat. */
 export interface SharedRef {
+  /** 'story' is an Update: chats and installed phone apps know it by its first name. */
   kind: 'post' | 'story' | 'profile';
   id: string;
   /** When a story ends, so a chat can still say that it did after the story is gone. */
   until?: string;
 }
 
-const APP_LINK = /^https?:\/\/([^/\s?#]+)\/(post|story|profile)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?(?:\?until=([\dT:.Z+-]+))?$/i;
+const APP_LINK = /^https?:\/\/([^/\s?#]+)\/(post|story|update|profile)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?(?:\?until=([\dT:.Z+-]+))?$/i;
 const SHARED_LINK = /^Shared a (story|profile)\n(\S+)$/;
 
 /** What a link to this website points to. `origin` keeps links to other websites out. */
@@ -177,15 +178,17 @@ export function parseAppLink(url: string, origin?: string): SharedRef | null {
   const m = APP_LINK.exec(url);
   if (!m || (origin !== undefined && m[1].toLowerCase() !== origin.replace(/^https?:\/\//, '').toLowerCase())) return null;
   const until = Date.parse(m[4] ?? '');
-  return { kind: m[2].toLowerCase() as SharedRef['kind'], id: m[3].toLowerCase(), ...(until > 0 && { until: new Date(until).toISOString() }) };
+  const kind = m[2].toLowerCase();
+  return { kind: (kind === 'update' ? 'story' : kind) as SharedRef['kind'], id: m[3].toLowerCase(), ...(until > 0 && { until: new Date(until).toISOString() }) };
 }
 
-export const sharedUrl = (ref: SharedRef, origin: string): string =>
-  `${origin}/${ref.kind}/${ref.id}${ref.until ? `?until=${new Date(ref.until).toISOString()}` : ''}`;
+export const sharedUrl = (ref: SharedRef, origin: string): string => linkTo(ref, origin, ref.kind === 'story' ? 'update' : ref.kind);
+const linkTo = (ref: SharedRef, origin: string, page: string): string =>
+  `${origin}/${page}/${ref.id}${ref.until ? `?until=${new Date(ref.until).toISOString()}` : ''}`;
 
 /** The stored message. Stories and profiles are a sentence with a link, so apps that do not know them still show something that works. */
 export const sharedMessage = (ref: SharedRef, origin: string): string =>
-  ref.kind === 'post' ? JSON.stringify({ type: 'shared_post', post_id: ref.id, text: 'Shared a post with you' }) : `Shared a ${ref.kind}\n${sharedUrl(ref, origin)}`;
+  ref.kind === 'post' ? JSON.stringify({ type: 'shared_post', post_id: ref.id, text: 'Shared a post with you' }) : `Shared a ${ref.kind}\n${linkTo(ref, origin, ref.kind)}`;
 
 /** What a message shares when that is all it says: sent with Share, or a pasted link to this website. */
 export function parseShared(content: string, origin: string): SharedRef | null {
@@ -218,7 +221,7 @@ export function messageText(m: Pick<ChatMessage, 'content' | 'attachments' | 'de
   if (m.deleted_at) return 'Message deleted';
   if (parseSharedPost(m.content)) return 'Shared a post';
   const sent = SHARED_LINK.exec(m.content);
-  if (sent) return `Shared a ${sent[1]}`;
+  if (sent) return sent[1] === 'story' ? 'Shared an update' : `Shared a ${sent[1]}`;
   return m.content.replace(/\s+/g, ' ').trim() || (m.attachments.length ? attachmentSummary(m.attachments) : '');
 }
 

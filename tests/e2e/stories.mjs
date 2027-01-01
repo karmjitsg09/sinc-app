@@ -1,4 +1,4 @@
-// Stories: the tray, the creator (photo, video, text), editing, choosing a topic, publishing and watching, against the LOCAL stack.
+// Updates: the tray, the creator (photo, video, text), editing, choosing a topic, publishing and watching, against the LOCAL stack.
 // Usage: node scripts/web-local.mjs build && node scripts/web-local.mjs start, then: node tests/e2e/stories.mjs
 // (CHROMIUM=<path> uses an installed browser, SHOTS=<folder> saves screenshots)
 import assert from 'node:assert/strict';
@@ -42,10 +42,10 @@ const count = () => sql(`select count(*) from public.updates where user_id = '${
 
 try {
   const page = await open(maker);
-  const creator = page.getByRole('dialog', { name: /New story|Edit photo|Review and publish/ });
-  const start = () => page.getByRole('button', { name: 'Add story' }).click();
+  const creator = page.getByRole('dialog', { name: /New update|Edit photos?|Review and publish/ });
+  const start = () => page.getByRole('button', { name: 'Create update' }).click();
   const file = page.getByTestId('story-file');
-  const publish = creator.getByRole('button', { name: 'Publish Story' });
+  const publish = creator.getByRole('button', { name: 'Publish Update' });
   const discard = async () => {
     await creator.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: 'Discard' }).click();
@@ -78,7 +78,7 @@ try {
     await start();
     await creator.waitFor();
     const words = await page.locator('body').innerText();
-    for (const gone of [/live for 24 hours/i, /sharing/i, /anyone can report a story/i]) assert.doesNotMatch(words, gone);
+    for (const gone of [/live for 24 hours/i, /sharing/i, /anyone can report/i]) assert.doesNotMatch(words, gone);
     await shot(page, 'story-pick');
   });
   await check('a wrong file is refused with a reason', async () => {
@@ -89,7 +89,7 @@ try {
   });
   await check('a photo can be reshaped, turned, zoomed and moved', async () => {
     await file.setInputFiles(photo);
-    await creator.getByRole('heading', { name: 'Edit photo' }).waitFor();
+    await creator.getByRole('heading', { name: /Edit photos?/ }).waitFor();
     await until(() => colors([[0.1, 0.5], [0.9, 0.5]]), 'red,blue');
     await creator.getByRole('button', { name: 'Square' }).click();
     await creator.getByRole('button', { name: 'Rotate' }).click();
@@ -145,9 +145,9 @@ try {
     assert.equal(await creator.getByText('Choose a topic, so the right people find this.').count(), 0);
     await shot(page, 'story-review');
   });
-  await check('two quick presses publish one story, drawn at full size as a JPEG', async () => {
+  await check('two quick presses publish one update, drawn at full size as a JPEG', async () => {
     await publish.evaluate((b) => { b.click(); b.click(); });
-    await page.getByText('Your story is published').waitFor();
+    await page.getByText('Your update is published').waitFor();
     await creator.waitFor({ state: 'detached' });
     assert.equal(count(), '1');
     const [, topic, type, path] = story('Photo').split('|');
@@ -161,13 +161,13 @@ try {
   });
   await check('another member sees it with its topic, and can report it', async () => {
     const other = await open(viewer);
-    await other.getByRole('button', { name: /Ines Moreau, 1 story/ }).click();
-    const watch = other.getByRole('dialog', { name: 'Story by Ines Moreau' });
+    await other.getByRole('button', { name: /Ines Moreau, 1 update/ }).click();
+    const watch = other.getByRole('dialog', { name: 'Update by Ines Moreau' });
     await watch.getByText('Startups').waitFor();
-    await until(() => watch.locator('.story-viewer-media img').evaluate((i) => i.naturalWidth), 1080);
+    await until(() => watch.locator('.story-viewer-frame img').evaluate((i) => i.naturalWidth), 1080);
     await shot(other, 'story-viewer');
-    await watch.getByRole('button', { name: 'Story options' }).click();
-    await watch.getByRole('menuitem', { name: 'Report story' }).click();
+    await watch.getByRole('button', { name: 'Update options' }).click();
+    await watch.getByRole('menuitem', { name: 'Report update' }).click();
     await other.getByRole('dialog', { name: /Report/ }).waitFor();
     await other.context().close();
   });
@@ -189,11 +189,11 @@ try {
     await creator.waitFor({ state: 'detached' });
     assert.match(story('Video'), /\|design\|video\|updates\//);
   });
-  await check('a lost connection is explained and leaves the story and no stray file', async () => {
+  await check('a lost connection is explained and leaves the update and no stray file', async () => {
     await start();
-    await creator.getByRole('button', { name: /Write a text story/ }).click();
+    await creator.getByRole('button', { name: /Write a text update/ }).click();
     await publish.click();
-    await creator.getByText('Write something for your story first.').waitFor();
+    await creator.getByText('Write something for your update first.').waitFor();
     await creator.getByLabel('Your text').fill(`Words ${mark}`);
     await chooseTopic(creator, 'General Discussion');
     await page.route('**/rest/v1/updates?*', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
@@ -205,6 +205,96 @@ try {
     await creator.waitFor({ state: 'detached' });
     assert.match(story('Words'), /\|general\|none\|$/);
   });
+  await check('several photos make one update, each edited by itself, and a video stays on its own', async () => {
+    await start();
+    await file.setInputFiles([photo, await clip(300)]);
+    await creator.getByRole('alert').getByText(/A video is published on its own/).waitFor();
+    await file.setInputFiles(Array.from({ length: 11 }, () => photo));
+    await creator.getByRole('alert').getByText(/up to 10 photos/).waitFor();
+    await file.setInputFiles([photo, photo]);
+    await creator.getByRole('heading', { name: 'Edit photos' }).waitFor();
+    const strip = creator.getByRole('list', { name: 'Photos in this update' });
+    await creator.getByRole('button', { name: 'Rotate' }).click();
+    await until(() => colors([[0.5, 0.1], [0.5, 0.9]]), 'red,blue');
+    await strip.getByRole('button', { name: 'Photo 2 of 2' }).click();
+    await until(() => colors([[0.1, 0.5], [0.9, 0.5]]), 'red,blue');
+    await creator.getByRole('button', { name: 'Original' }).click();
+    const more = page.waitForEvent('filechooser');
+    await strip.getByRole('button', { name: 'Add photos' }).click();
+    await (await more).setFiles([photo, photo]);
+    await strip.getByRole('button', { name: 'Photo 4 of 4' }).click();
+    await creator.getByRole('button', { name: 'Remove' }).click();
+    await strip.getByRole('button', { name: 'Photo 3 of 3' }).waitFor();
+    await creator.getByRole('button', { name: 'Square' }).click();
+    await shot(page, 'update-photos');
+    await creator.getByRole('button', { name: 'Next', exact: true }).click();
+    await creator.getByLabel(/Caption/).fill(`Album ${mark}`);
+    await chooseTopic(creator, 'Design');
+    await publish.click();
+    await creator.waitFor({ state: 'detached' });
+    const id = story('Album').split('|')[0];
+    const paths = sql(`select unnest(media_url || more_media) from public.updates where id = '${id}'`).split('\n');
+    assert.deepEqual(paths, [1, 2, 3].map((n) => `updates/${maker.id}/${id}/${n}-photo.jpg`));
+    const sizes = await Promise.all(paths.map(async (path) => {
+      const { data } = await service.storage.from('updates-media').download(path);
+      return page.evaluate(async (bytes) => { const i = await createImageBitmap(new Blob([Uint8Array.from(bytes)])); return `${i.width}x${i.height}`; }, [...new Uint8Array(await data.arrayBuffer())]);
+    }));
+    assert.deepEqual(sizes, ['1080x1920', '1080x720', '1080x1080']);
+  });
+  await check('updates and their photos are watched by scrolling up and down, with a sign that more follow', async () => {
+    const other = await open(viewer);
+    await other.getByRole('button', { name: /Ines Moreau, \d updates/ }).click();
+    const watch = other.getByRole('dialog', { name: 'Update by Ines Moreau' });
+    const pages = watch.getByRole('region', { name: /scroll up and down/ });
+    const shown = () => pages.evaluate((el) => `${el.scrollTop / el.clientHeight}`);
+    const status = watch.locator('p[role=status]');
+    const size = await pages.evaluate((el) => [el.scrollHeight / el.clientHeight, el.scrollWidth - el.clientWidth]);
+    const total = Number(sql(`select sum(1 + cardinality(more_media)) from public.updates where user_id = '${maker.id}'`));
+    assert.deepEqual(size, [total, 0], 'one screen each, and nothing to the side');
+    await watch.getByRole('button', { name: /\d more updates?$/ }).click();
+    await until(shown, 1);
+    await other.mouse.move(640, 500);
+    await other.mouse.wheel(0, 500);
+    await until(shown, 2);
+    await other.keyboard.press('End');
+    await until(shown, total - 1);
+    await until(() => status.innerText(), 'Update by Ines Moreau, photo 3 of 3');
+    assert.equal(await watch.locator('.story-viewer-more').count(), 0, 'nothing follows the last one');
+    await other.keyboard.press('ArrowUp');
+    await until(shown, total - 2);
+    await watch.getByRole('button', { name: 'Photo 3 of 3' }).waitFor();
+    const picture = watch.locator('.story-viewer-page:not([inert]) img');
+    await until(() => picture.evaluate((i) => `${i.naturalWidth}x${i.naturalHeight} ${getComputedStyle(i).objectFit}`), '1080x720 contain');
+    await shot(other, 'update-viewer-wide');
+    assert.ok(await watch.locator('.story-viewer-page img, .story-viewer-page video').count() <= 5, 'only what is near is loaded');
+    const seen = () => sql(`select count(*) from public.update_views v join public.updates u on u.id = v.update_id where v.viewer_id = '${viewer.id}' and u.user_id = '${maker.id}'`);
+    assert.ok(Number(seen()) >= 3, `${seen()} views`);
+    await other.keyboard.press('Escape');
+    await watch.waitFor({ state: 'detached' });
+    await other.context().close();
+  });
+  await check('a video plays only while it is on the screen, and can be paused', async () => {
+    const other = await open(viewer);
+    await other.goto(`${WEB}/story/${story('Video').split('|')[0]}`); // an old link
+    assert.match(other.url(), /\/update\//);
+    const video = other.locator('.story-viewer-page:not([inert]) video');
+    await until(() => video.evaluate((v) => !v.paused && v.muted && v.loop), true);
+    await other.getByRole('button', { name: 'Unmute' }).click();
+    await until(() => video.evaluate((v) => v.muted), false);
+    await other.getByRole('button', { name: 'Pause' }).click();
+    await until(() => video.evaluate((v) => v.paused), true);
+    await other.context().close();
+  });
+  await check('a photo that does not load says so and can be tried again', async () => {
+    const other = await open(viewer);
+    await other.route('**/storage/v1/object/sign/updates-media/**photo.jpg*', (r) => (r.request().method() === 'GET' ? r.abort() : r.continue()));
+    await other.goto(`${WEB}/update/${story('Album').split('|')[0]}`);
+    await other.getByText('This photo could not be loaded.').first().waitFor();
+    await other.unroute('**/storage/v1/object/sign/updates-media/**photo.jpg*');
+    await other.getByRole('button', { name: 'Try again' }).first().click();
+    await until(() => other.locator('.story-viewer-page:not([inert]) img').evaluate((i) => i.naturalWidth), 1080);
+    await other.context().close();
+  });
   await check('files can be dropped and pasted, and leaving asks first', async () => {
     await start();
     for (const how of ['drop', 'paste']) {
@@ -215,9 +305,9 @@ try {
       }, photo.buffer.toString('base64'));
       if (how === 'drop') for (const type of ['dragover', 'drop']) await creator.dispatchEvent(type, { dataTransfer: transfer });
       else await creator.evaluate((el, data) => el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })), transfer);
-      await creator.getByRole('heading', { name: 'Edit photo' }).waitFor();
+      await creator.getByRole('heading', { name: /Edit photos?/ }).waitFor();
       await creator.getByRole('button', { name: 'Remove' }).click();
-      await creator.getByRole('heading', { name: 'New story' }).waitFor();
+      await creator.getByRole('heading', { name: 'New update' }).waitFor();
     }
     await file.setInputFiles(photo);
     await creator.getByRole('button', { name: 'Next', exact: true }).click();
@@ -228,9 +318,9 @@ try {
     await page.getByRole('button', { name: 'Keep editing' }).click();
     await creator.waitFor();
     await discard();
-    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Add story');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Create update');
   });
-  await check('a photo that is being replaced cannot be published, and a story that is being published cannot be changed', async () => {
+  await check('a photo that is being replaced cannot be published, and an update that is being published cannot be changed', async () => {
     await start();
     await file.setInputFiles(photo);
     await creator.getByRole('button', { name: 'Next', exact: true }).click();
@@ -246,7 +336,7 @@ try {
     await page.waitForFunction(() => window.finishOpening);
     const blocked = await creator.locator('.story-side-foot button').isDisabled();
     await page.evaluate(() => window.finishOpening());
-    await creator.getByRole('heading', { name: 'Edit photo' }).waitFor();
+    await creator.getByRole('heading', { name: /Edit photos?/ }).waitFor();
     assert.ok(blocked, 'the old photo could be published');
 
     await creator.getByRole('button', { name: 'Next', exact: true }).click();
@@ -263,35 +353,35 @@ try {
     assert.deepEqual(open, [false, false, false, false]);
     assert.match(story('Replaced'), /\|design\|image\|updates\//);
   });
-  await check('the tray filters by the topics that have a story', async () => {
-    const filter = page.getByRole('group', { name: 'Filter stories by topic' });
+  await check('the tray filters by the topics that have an update', async () => {
+    const filter = page.getByRole('group', { name: 'Filter updates by topic' });
     for (const topic of ['Design', 'General Discussion']) await filter.getByRole('button', { name: topic, exact: true }).waitFor();
     assert.equal(await filter.getByRole('button', { name: 'Food', exact: true }).count(), 0);
     await shot(page, 'story-tray');
   });
-  await check('a private profile shows that only followers see the story, and the database agrees', async () => {
+  await check('a private profile shows that only followers see the update, and the database agrees', async () => {
     sql(`update public.profiles set is_private = true where id = '${maker.id}'`);
     const own = await open(maker);
-    await own.getByRole('button', { name: 'Add story' }).click();
-    await own.getByRole('button', { name: /Write a text story/ }).click();
+    await own.getByRole('button', { name: 'Create update' }).click();
+    await own.getByRole('button', { name: /Write a text update/ }).click();
     await own.getByText('Your followers').waitFor();
     await own.context().close();
     const seen = await (await signedIn(viewer)).from('updates').select('id').eq('user_id', maker.id);
     assert.deepEqual(seen.data, []);
     sql(`update public.profiles set is_private = false where id = '${maker.id}'`);
   });
-  await check('someone who has not agreed to the rules is asked once, before the first story', async () => {
+  await check('someone who has not agreed to the rules is asked once, before the first update', async () => {
     sql(`update public.profiles set community_terms_accepted_at = null where id = '${maker.id}'`);
     const own = await open(maker);
-    await own.getByRole('button', { name: 'Add story' }).click();
-    await own.getByRole('button', { name: /Write a text story/ }).click();
+    await own.getByRole('button', { name: 'Create update' }).click();
+    await own.getByRole('button', { name: /Write a text update/ }).click();
     const box = own.getByRole('dialog', { name: 'Review and publish' });
     await box.getByLabel('Your text').fill(`Rules ${mark}`);
     await chooseTopic(box, 'Education');
-    await box.getByRole('button', { name: 'Publish Story' }).click();
+    await box.getByRole('button', { name: 'Publish Update' }).click();
     await own.getByRole('dialog', { name: 'Before you post' }).getByRole('button', { name: 'Cancel' }).click();
     assert.equal(story('Rules'), '');
-    await box.getByRole('button', { name: 'Publish Story' }).click(); // saying no leaves the story as it was
+    await box.getByRole('button', { name: 'Publish Update' }).click(); // saying no leaves the story as it was
     await own.getByRole('dialog', { name: 'Before you post' }).getByRole('checkbox').check();
     await own.getByRole('button', { name: 'Agree and continue' }).click();
     await box.waitFor({ state: 'detached' });
@@ -300,17 +390,44 @@ try {
   });
   await check('a phone gets the camera buttons and every step fits', async () => {
     const phone = await open(maker, { viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
-    await phone.getByRole('button', { name: 'Add story' }).click();
+    await phone.getByRole('button', { name: 'Create update' }).click();
     for (const name of ['Choose from gallery', 'Take photo', 'Record video']) await phone.getByRole('button', { name }).waitFor();
     await shot(phone, 'story-phone-pick');
     await phone.getByTestId('story-file').setInputFiles(photo);
-    await phone.getByRole('heading', { name: 'Edit photo' }).waitFor();
+    await phone.getByRole('heading', { name: /Edit photos?/ }).waitFor();
     assert.deepEqual(await tooWide(phone), []);
     await shot(phone, 'story-phone-edit');
     await phone.getByRole('button', { name: 'Next', exact: true }).click();
     await phone.getByRole('button', { name: /^Topic/ }).click();
     assert.deepEqual(await tooWide(phone), []);
     await shot(phone, 'story-phone-review');
+    await phone.context().close();
+  });
+  await check('on a phone a swipe moves to the next one, and deleting stays in place', async () => {
+    const phone = await open(maker, { viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
+    await phone.getByRole('button', { name: 'View your updates' }).click();
+    const pages = phone.locator('.story-viewer-pages');
+    const shown = () => pages.evaluate((el) => Math.round((el.scrollTop / el.clientHeight) * 100) / 100);
+    await until(shown, 0);
+    const touch = await phone.context().newCDPSession(phone);
+    const swipe = async (dx, dy) => {
+      const from = { x: 190, y: 500 };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      for (let i = 1; i <= 8; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8 }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await swipe(0, -420);
+    await until(shown, 1);
+    await swipe(-150, 0);
+    await until(shown, 1);
+    assert.deepEqual(await tooWide(phone), []);
+    await shot(phone, 'update-phone-viewer');
+    const before = Number(count());
+    await phone.getByRole('button', { name: 'Update options' }).click();
+    await phone.getByRole('menuitem', { name: 'Delete update' }).click();
+    await phone.getByRole('button', { name: 'Delete', exact: true }).click();
+    await until(count, before - 1);
+    await until(shown, 1);
     await phone.context().close();
   });
   await check('no errors in the browser console', async () => assert.deepEqual(errors, []));

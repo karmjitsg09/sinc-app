@@ -6,6 +6,7 @@ export * from './catalog/domains';
 export * from './catalog/reports';
 export * from './catalog/notices';
 export * from './catalog/stories';
+export * from './catalog/codeLanguages';
 export * from './catalog/verification';
 export * from './appearance';
 export * from './brand';

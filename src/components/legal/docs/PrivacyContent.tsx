@@ -23,7 +23,7 @@ export default function PrivacyContent() {
           experience, education, projects, certifications, achievements, and external links.
         </li>
         <li>
-          <strong>User-generated content:</strong> posts, comments, likes, saved posts, post shares, stories (updates), and messages you send in
+          <strong>User-generated content:</strong> posts, comments, likes, saved posts, post shares, updates, and messages you send in
           direct conversations or domain channels, along with media or file attachments you upload.
         </li>
         <li>
@@ -78,9 +78,9 @@ export default function PrivacyContent() {
           your camera saved in the file, such as the place.
         </li>
         <li>
-          <strong>Stories (updates):</strong> visible for 24 hours to members who can view your profile, never to blocked members. Story media
-          is stored in a private bucket and served via short-lived signed URLs. Story authors can see who viewed their story.
-          Photos in stories made on the web are redrawn on your device first, which leaves out the details your camera saved.
+          <strong>Updates:</strong> visible for 24 hours to members who can view your profile, never to blocked members. Update media
+          is stored in a private bucket and served via short-lived signed URLs. Update authors can see who viewed their update.
+          Photos in updates made on the web are redrawn on your device first, which leaves out the details your camera saved.
         </li>
         <li>
           <strong>Direct messages &amp; attachments:</strong> visible only to participants of the conversation. Chat attachments are stored in a
@@ -110,7 +110,7 @@ export default function PrivacyContent() {
 
       <h2>5. Retention and account deletion</h2>
       <p>
-        We retain your information while your account is active. Expired stories are purged automatically on an hourly schedule unless an open
+        We retain your information while your account is active. Expired updates are purged automatically on an hourly schedule unless an open
         report about them is under review. You can delete your account at any time in Settings; see our{' '}
         <Link href="/legal/data-deletion">Data Deletion &amp; Retention Policy</Link> for full details on what is deleted immediately and what
         anonymized or system records remain.

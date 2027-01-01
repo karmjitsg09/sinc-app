@@ -11,7 +11,7 @@ export default function CopyrightPolicyPage() {
   return (
     <LegalPage title="Copyright & Intellectual Property Policy" activeSlug="copyright">
       <p>
-        This policy applies to everything members share on SINC, including posts, stories, images, videos and profile content. It adds to our{' '}
+        This policy applies to everything members share on SINC, including posts, updates, images, videos and profile content. It adds to our{' '}
         <Link href="/terms-of-service">Terms of Service</Link> and <Link href="/community-guidelines">Community Guidelines</Link>.
       </p>
 
@@ -24,7 +24,7 @@ export default function CopyrightPolicyPage() {
       <h2>2. Report a use of your work</h2>
       <p>If someone on SINC uses your work, trademark or design without permission, you can:</p>
       <ul>
-        <li>use <strong>Report</strong> in the menu of the post, story, comment or profile, and choose <strong>Copyright or trademark</strong>; or</li>
+        <li>use <strong>Report</strong> in the menu of the post, update, comment or profile, and choose <strong>Copyright or trademark</strong>; or</li>
         <li>write to {mail}, also if you have no SINC account.</li>
       </ul>
       <p>So that we can find and judge it, please include:</p>

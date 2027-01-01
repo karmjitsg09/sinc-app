@@ -1,11 +1,13 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { isPrivateVisibility } from './privacySettings';
+import { noteSearchChange } from './searchSync';
 import { saveProfileRow, toProfileColumns, unsavedNotice, loadProfileFields } from './profileFields';
 import { cachedRead, forget } from './cachedRead';
 import { saveOptional } from './storageConsent';
 
 const profileListeners = new Set<() => void>();
 export const notifyProfileListeners = (): void => {
+  noteSearchChange();
   forget('profile', 'private-details', 'domains');
   profileListeners.forEach((fn) => {
     try {

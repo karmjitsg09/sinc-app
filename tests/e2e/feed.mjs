@@ -164,6 +164,30 @@ try {
     await until(() => p.evaluate(() => location.pathname + location.hash), '/');
     await p.context().close();
   });
+  await check('the list of all topics scrolls up and down, on a computer and a phone', async () => {
+    for (const [name, viewport] of [['desktop', desktop], ['phone', { width: 360, height: 740 }]]) {
+      const p = await open(reader, viewport);
+      const filter = p.getByRole('region', { name: 'Filter by topic' }).first();
+      const more = filter.getByRole('button', { name: 'All topics', exact: true });
+      await more.click();
+      const list = filter.getByRole('group', { name: 'All topics' });
+      const size = await list.evaluate((el) => ({ down: el.scrollHeight - el.clientHeight, across: el.scrollWidth - el.clientWidth, columns: new Set([...el.children].map((c) => c.getBoundingClientRect().left)).size }));
+      assert.ok(size.down > 40, `only ${size.down}px to scroll`);
+      assert.deepEqual([size.across, size.columns], [0, 1]);
+      const page0 = await p.evaluate(() => scrollY);
+      await list.hover();
+      await p.mouse.wheel(0, 200);
+      await until(() => list.evaluate((el) => el.scrollTop > 0), true);
+      assert.equal(await p.evaluate(() => scrollY), page0, 'the page moved too');
+      await shot(p, `topics-${name}`);
+      assert.deepEqual(await tooWide(p), []);
+      await list.getByRole('button', { name: 'Design', exact: true }).click();
+      await list.waitFor({ state: 'detached' });
+      await card(p, first).waitFor();
+      assert.equal(await p.evaluate(() => document.activeElement.textContent.trim()), 'All topics');
+      await p.context().close();
+    }
+  });
   await check('choosing a topic in search keeps the keyboard on it', async () => {
     const p = await open(reader, desktop, '/search');
     await p.getByRole('button', { name: 'Posts', exact: true }).or(p.getByRole('tab', { name: 'Posts', exact: true })).first().click();

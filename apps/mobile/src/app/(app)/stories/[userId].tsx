@@ -12,7 +12,7 @@ import Animated, { type SharedValue, Easing, cancelAnimation, useAnimatedStyle, 
 import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { STORY_IMAGE_DURATION_MS, categoryLabel, relativeTime, signStoryMedia, storyTimeLeft } from '@sinc/shared';
+import { STORY_IMAGE_DURATION_MS, categoryLabel, relativeTime, signStoryMedia, storyMedia, storyTimeLeft } from '@sinc/shared';
 import { Avatar } from '@/components/ui';
 import { STORIES_KEY, useStoryGroups } from '@/components/StoriesTray';
 import { deleteStory, fetchStoryViewers, markStorySeen, type Story, type StoryViewer } from '@/features/stories';
@@ -61,8 +61,8 @@ function StoryVideo({ uri, paused, muted, progress, onReady, onEnd, onError }: {
 }
 
 /**
- * Full-screen story viewer. Tap right / left to move, hold to pause, swipe down to close,
- * swipe sideways to jump between people. Views are recorded once per story; authors see viewers.
+ * Full-screen story viewer, one page per photo. Swipe up or tap right for the next page, swipe down or tap left for the
+ * one before; swiping down on the very first page closes. Hold to pause, swipe sideways to jump between people. Views are recorded once per story; authors see viewers.
  */
 export default function StoryViewerScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -104,10 +104,12 @@ export default function StoryViewerScreen() {
 
   const group = gi >= 0 ? groups[gi] : undefined;
   const stories: Story[] = useMemo(() => (group?.stories ?? []).filter((s) => !removed.has(s.id)), [group, removed]);
-  const story = stories[si];
+  const pages = useMemo(() => stories.flatMap((s) => (s.media_url ? storyMedia(s) : [null]).map((media, part) => ({ key: `${s.id}:${part}`, story: s, media }))), [stories]);
+  const page = pages[si];
+  const story = page?.story;
   const isOwn = !!story && story.user_id === user?.id;
   const name = group?.author?.name ?? 'Member';
-  const src = story?.media_url ? urls?.[story.media_url] : undefined;
+  const src = page?.media ? urls?.[page.media] : undefined;
   const isPaused = held || paused || viewersOpen || !ready;
 
   const close = useCallback(() => {
@@ -117,13 +119,13 @@ export default function StoryViewerScreen() {
   }, [qc]);
 
   const next = useCallback(() => {
-    if (si < stories.length - 1) return setSi((i) => i + 1);
+    if (si < pages.length - 1) return setSi((i) => i + 1);
     if (gi < groups.length - 1) {
       setGi((g) => g + 1);
       return setSi(0);
     }
     close();
-  }, [si, stories.length, gi, groups.length, close]);
+  }, [si, pages.length, gi, groups.length, close]);
   const prev = useCallback(() => {
     if (si > 0) return setSi((i) => i - 1);
     if (gi > 0) {
@@ -142,7 +144,7 @@ export default function StoryViewerScreen() {
     [gi, groups.length, close],
   );
 
-  // New story: reset progress, mark seen, decide readiness for text stories.
+  // New page: reset progress, mark seen, decide readiness for text stories.
   useEffect(() => {
     if (!story) return;
     cancelAnimation(progress);
@@ -153,7 +155,7 @@ export default function StoryViewerScreen() {
     setViewers(null);
     if (!isOwn && user) markStorySeen(story.id, user.id).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [story?.id]);
+  }, [page?.key]);
 
   // Image / text timing. Videos are driven by playback instead.
   useEffect(() => {
@@ -167,7 +169,7 @@ export default function StoryViewerScreen() {
       cancelAnimation(progress);
       elapsed.current += Date.now() - startedAt.current;
     };
-  }, [story, isPaused, next, progress]);
+  }, [page, story, isPaused, next, progress]);
 
   // Gestures (run on the JS thread: they only change React state).
   const tap = useTapGesture({
@@ -191,19 +193,22 @@ export default function StoryViewerScreen() {
     activeOffsetX: [-24, 24],
     onUpdate: (e) => {
       const ty = (e as unknown as { translationY: number }).translationY;
-      dragY.value = Math.max(0, ty);
+      dragY.value = ty;
     },
     onDeactivate: (e) => {
       const { translationX, translationY } = e as unknown as { translationX: number; translationY: number };
-      if (translationY > 120) close();
-      else if (Math.abs(translationX) > 80 && Math.abs(translationX) > Math.abs(translationY)) jumpGroup(translationX < 0 ? 1 : -1);
+      if (Math.abs(translationY) > 80 && Math.abs(translationY) >= Math.abs(translationX)) {
+        if (translationY < 0) next();
+        else if (si > 0 || gi > 0) prev();
+        else close();
+      } else if (Math.abs(translationX) > 80) jumpGroup(translationX < 0 ? 1 : -1);
       dragY.value = withSpring(0);
     },
   });
   const gesture = useCompetingGestures(pan, hold, tap);
   const dragStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: dragY.value }, { scale: 1 - Math.min(0.12, dragY.value / (height * 3)) }],
-    borderRadius: dragY.value > 0 ? 24 : 0,
+    transform: [{ translateY: dragY.value }, { scale: 1 - Math.min(0.12, Math.abs(dragY.value) / (height * 3)) }],
+    borderRadius: dragY.value !== 0 ? 24 : 0,
   }));
 
   useEffect(() => {
@@ -213,7 +218,7 @@ export default function StoryViewerScreen() {
   const confirmDelete = () => {
     if (!story || !user) return;
     setPaused(true);
-    Alert.alert('Delete this story?', 'It disappears for everyone straight away.', [
+    Alert.alert('Delete this update?', 'It disappears for everyone straight away.', [
       { text: 'Cancel', style: 'cancel', onPress: () => setPaused(false) },
       {
         text: 'Delete',
@@ -225,7 +230,10 @@ export default function StoryViewerScreen() {
             setRemoved((r) => new Set(r).add(story.id));
             setPaused(false);
             if (stories.length <= 1) close();
-            else setSi((i) => Math.min(i, stories.length - 2));
+            else {
+              const others = pages.filter((p) => p.story.id !== story.id).length;
+              setSi(Math.min(pages.findIndex((p) => p.story.id === story.id), others - 1));
+            }
           } catch {
             setPaused(false);
             Alert.alert('Could not delete', 'Check your connection and try again.');
@@ -247,7 +255,7 @@ export default function StoryViewerScreen() {
     return (
       <View style={[styles.root, styles.center]}>
         <Stack.Screen options={{ headerShown: false, animation: 'fade' }} />
-        <Text style={styles.message}>This story is no longer available.</Text>
+        <Text style={styles.message}>This update is no longer available.</Text>
         <Pressable onPress={close} style={styles.pill} accessibilityRole="button">
           <Text style={styles.pillText}>Close</Text>
         </Pressable>
@@ -262,7 +270,7 @@ export default function StoryViewerScreen() {
       <Animated.View style={[styles.stage, dragStyle]}>
         {/* Gestures cover the media only, so the buttons layered above stay tappable. */}
         <GestureDetector gesture={gesture}>
-        <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={story ? `Story by ${name}. ${story.content ?? ''}` : 'Loading story'} accessibilityHint="Tap the right side for next, the left side for previous. Swipe down to close.">
+        <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={story ? `Update by ${name}. ${story.content ?? ''}` : 'Loading update'} accessibilityHint="Swipe up or tap the right side for next, swipe down or tap the left side for previous.">
           {!story ? (
             <ActivityIndicator color="#fff" style={StyleSheet.absoluteFill} />
           ) : story.media_type === 'image' && src ? (
@@ -304,8 +312,8 @@ export default function StoryViewerScreen() {
           {/* Top chrome */}
           <LinearGradient colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} style={[styles.topShade, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
             <View style={styles.bars}>
-              {stories.map((s, i) => (
-                <ProgressBar key={s.id} state={i < si ? 'done' : i === si ? 'active' : 'todo'} progress={progress} />
+              {pages.map((p, i) => (
+                <ProgressBar key={p.key} state={i < si ? 'done' : i === si ? 'active' : 'todo'} progress={progress} />
               ))}
             </View>
             <View style={styles.header}>
@@ -334,7 +342,7 @@ export default function StoryViewerScreen() {
                   <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
                 </Pressable>
               ) : null}
-              <Pressable onPress={close} style={styles.icon} accessibilityRole="button" accessibilityLabel="Close stories">
+              <Pressable onPress={close} style={styles.icon} accessibilityRole="button" accessibilityLabel="Close updates">
                 <Ionicons name="close" size={24} color="#fff" />
               </Pressable>
             </View>
@@ -342,11 +350,11 @@ export default function StoryViewerScreen() {
 
           {isOwn ? (
             <View style={[styles.ownerBar, { paddingBottom: insets.bottom + 14 }]}>
-              <Pressable onPress={() => setViewersOpen(true)} style={styles.pill} accessibilityRole="button" accessibilityLabel="See who viewed this story">
+              <Pressable onPress={() => setViewersOpen(true)} style={styles.pill} accessibilityRole="button" accessibilityLabel="See who viewed this update">
                 <Ionicons name="eye-outline" size={17} color="#fff" />
                 <Text style={styles.pillText}>Viewers</Text>
               </Pressable>
-              <Pressable onPress={confirmDelete} style={styles.pill} accessibilityRole="button" accessibilityLabel="Delete this story">
+              <Pressable onPress={confirmDelete} style={styles.pill} accessibilityRole="button" accessibilityLabel="Delete this update">
                 <Ionicons name="trash-outline" size={17} color="#fff" />
                 <Text style={styles.pillText}>Delete</Text>
               </Pressable>
@@ -362,7 +370,7 @@ export default function StoryViewerScreen() {
               <Ionicons name="close" size={24} color="#F5F5F5" />
             </Pressable>
           </View>
-          <Text style={styles.sheetNote}>Only you can see who viewed your story.</Text>
+          <Text style={styles.sheetNote}>Only you can see who viewed your update.</Text>
           {viewers == null ? (
             <ActivityIndicator color="#7DB0FF" style={{ marginTop: 24 }} />
           ) : viewers.length === 0 ? (

@@ -2,9 +2,11 @@ import { batchLoader, POST_MEDIA_BUCKET } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { uploadWithProgress } from './storageUpload';
 import { getCategoryMatchValues } from '../data/mockData';
+import { noteSearchChange } from './searchSync';
 
 const listeners = new Set<() => void>();
 const notifyListeners = () => {
+  noteSearchChange();
   listeners.forEach((fn) => fn());
 };
 

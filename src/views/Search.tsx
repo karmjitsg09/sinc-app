@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import SearchModeSelector from '../components/SearchModeSelector';
 import SearchInput from '../components/SearchInput';
 import ProfileSearchResults, { SearchProfileUser } from '../components/ProfileSearchResults';
@@ -8,24 +8,30 @@ import EmptySearchState from '../components/EmptySearchState';
 import TopicFilter from '../components/topics/TopicFilter';
 
 import { domains as allDomains } from '../data/mockData';
-import { categoryLabel } from '@sinc/shared';
+import { categoryLabel, storyTimeLeft } from '@sinc/shared';
 import type { OpportunityItem } from '../components/JobSearchResults';
 
 // Job listings have no backend table yet. Until one exists, the Jobs tab shows an honest
 // "coming soon" state instead of the fabricated listings it used to render.
 const allOpportunities: OpportunityItem[] = [];
-import { searchProfiles } from '../lib/socialService';
-import { getPostsByDomain, FormattedPost } from '../lib/postService';
+import type { FormattedPost } from '../lib/postService';
+import type { UpdateRecord } from '../lib/updatesService';
+import { useSearch, useSettled } from '../lib/searchService';
+import LinkedStory from '../components/LinkedStory';
+import { MoreResults, ResultCard, ResultsFailed, ResultsLoading } from '../components/search/Results';
 import { useAuth } from '../context/AuthContext';
 import {
   Users,
   Compass,
   FileText,
-  Briefcase
+  Briefcase,
+  CircleDashed,
+  type LucideIcon
 } from 'lucide-react';
-import VerifiedBadge from '@/components/common/VerifiedBadge';
 
 export interface SearchProps {
+  /** What to look for at once, for example from the quick search. */
+  initialQuery?: string;
   onSelectDomain?: (domain: any) => void;
   onSelectProfile?: (user: SearchProfileUser) => void;
   onNavigateToPostView?: (postId: string, options?: { activeTab?: string; initialPost?: any }) => void;
@@ -43,81 +49,39 @@ function formatTimeAgo(isoString?: string | null): string {
   return `${days}d`;
 }
 
-export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPostView }: SearchProps) {
+/** How many of each kind the overview shows. */
+const OVERVIEW = 4;
+
+function Section({ icon: Icon, title, more, onMore, children }: { icon: LucideIcon; title: string; more: string | false; onMore: () => void; children: React.ReactNode }) {
+  return (
+    <section className="search-overview-section">
+      <div className="overview-section-header">
+        <div className="header-left">
+          <Icon size={16} className="text-blue" aria-hidden="true" />
+          <h3>{title}</h3>
+        </div>
+        {more && <button type="button" className="see-all-link" onClick={onMore}>{more}</button>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function Search({ initialQuery = '', onSelectDomain, onSelectProfile, onNavigateToPostView }: SearchProps) {
   const { user: currentUser } = useAuth();
   const currentUserId = currentUser?.id;
 
-  const [searchMode, setSearchMode] = useState<'all' | 'profile' | 'post' | 'domain' | 'job'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [searchMode, setSearchMode] = useState<'all' | 'profile' | 'post' | 'update' | 'domain' | 'job'>('all');
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [selectedJob, setSelectedJob] = useState<any>(null);
-
-  const [asyncProfiles, setAsyncProfiles] = useState<SearchProfileUser[]>([]);
-  const [loadingProfiles, setLoadingProfiles] = useState(false);
-
   const [topic, setTopic] = useState('all');
-  const [allPosts, setAllPosts] = useState<FormattedPost[]>([]);
-  const [loadingPosts, setLoadingPosts] = useState(false);
+  const [openUpdate, setOpenUpdate] = useState<string | null>(null);
 
-  const latestProfileReqId = useRef(0);
-
-  // 250ms Debounce on search query to prevent N+1 keystroke requests (Phase 6: PERF-006)
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-    }, 250);
-
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [searchQuery]);
-
-  // Search profiles with debounced query and stale-response cancellation
-  useEffect(() => {
-    let isMounted = true;
-    const reqId = ++latestProfileReqId.current;
-
-    async function fetchProfiles() {
-      if (searchMode === 'profile' || searchMode === 'all') {
-        setLoadingProfiles(true);
-        try {
-          const results = await searchProfiles(debouncedQuery, currentUserId);
-          if (isMounted && reqId === latestProfileReqId.current) {
-            setAsyncProfiles(results || []);
-          }
-        } catch (e) {
-          console.warn('[Search] Profile search error:', e);
-        } finally {
-          if (isMounted && reqId === latestProfileReqId.current) {
-            setLoadingProfiles(false);
-          }
-        }
-      }
-    }
-    fetchProfiles();
-    return () => { isMounted = false; };
-  }, [debouncedQuery, searchMode, currentUserId]);
-
-  // Load and search posts. The topic counts only where its filter is shown.
-  const postTopic = searchMode === 'post' ? topic : 'all';
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchPosts() {
-      if (searchMode === 'post' || searchMode === 'all') {
-        setLoadingPosts(true);
-        const posts = await getPostsByDomain(postTopic).catch((err) => {
-          console.error('[Search] Could not load posts:', err);
-          return [];
-        });
-        if (isMounted) {
-          setAllPosts(posts || []);
-          setLoadingPosts(false);
-        }
-      }
-    }
-    fetchPosts();
-    return () => { isMounted = false; };
-  }, [searchMode, postTopic]);
+  const settled = useSettled(searchQuery.trim());
+  const wants = (mode: string) => ({ enabled: searchMode === mode || searchMode === 'all', limit: searchMode === 'all' ? OVERVIEW : 20, userId: currentUserId });
+  const people = useSearch('profile', settled, wants('profile'));
+  const posts = useSearch('post', settled, { ...wants('post'), topic: searchMode === 'post' ? topic : 'all' });
+  const updates = useSearch('update', settled, wants('update'));
 
   const handleModeChange = (mode: string) => {
     setSearchMode(mode as any);
@@ -129,27 +93,45 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
       case 'profile':
         return 'Search people by name, @username, skill, or role...';
       case 'post':
-        return 'Search posts by word, author or topic...';
+        return 'Search posts by word, author, topic or code language...';
+      case 'update':
+        return 'Search updates by word, author or topic...';
       case 'domain':
         return 'Search domains & hubs...';
       case 'job':
         return 'Search jobs, internships, or roles...';
       default:
-        return 'Search people, posts, domains, and opportunities...';
+        return 'Search people, posts, updates and domains...';
     }
   };
 
   const qClean = searchQuery.replace(/^@/, '').toLowerCase().trim();
 
-  // Filter posts
-  const filteredPosts = allPosts.filter((p) => {
-    if (!qClean) return true;
-    const matchTitle = p.title?.toLowerCase().includes(qClean);
-    const matchContent = p.content?.toLowerCase().includes(qClean);
-    const matchDomain = `${p.domain} ${categoryLabel(p.domain) ?? ''}`.toLowerCase().includes(qClean);
-    const matchAuthor = p.author?.toLowerCase().includes(qClean);
-    return matchTitle || matchContent || matchDomain || matchAuthor;
-  });
+  const postCard = (post: FormattedPost) => (
+    <ResultCard
+      key={post.id}
+      tag={categoryLabel(post.domain) ?? undefined}
+      time={formatTimeAgo(post.created_at)}
+      title={post.title}
+      text={post.content || post.code_snippet || post.link_url || (post.media_type === 'video' ? 'Video' : 'Photo')}
+      author={post.author}
+      authorId={post.user_id}
+      action="Open post"
+      onOpen={() => onNavigateToPostView?.(post.id, { activeTab: 'search', initialPost: post })}
+    />
+  );
+  const updateCard = (update: UpdateRecord) => (
+    <ResultCard
+      key={update.id}
+      tag={categoryLabel(update.category_id) ?? undefined}
+      time={storyTimeLeft(update.expires_at)}
+      text={update.content || (update.media_type === 'video' ? 'Video' : 'Photo')}
+      author={update.profile?.name ?? 'Member'}
+      authorId={update.user_id}
+      action="Open update"
+      onOpen={() => setOpenUpdate(update.id)}
+    />
+  );
 
   // Filter domains
   const filteredDomains = allDomains.filter((d) => {
@@ -192,76 +174,34 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
 
     // ALL RESULTS OVERVIEW TAB
     if (searchMode === 'all') {
-      const hasPeople = asyncProfiles.length > 0;
-      const hasPosts = filteredPosts.length > 0;
+      const found = [people, posts, updates];
+      const loading = found.some((r) => r.isPending);
       const hasDomains = filteredDomains.length > 0;
       const hasJobs = filteredOpportunities.length > 0;
-      const hasAny = hasPeople || hasPosts || hasDomains || hasJobs;
 
-      if (!hasAny && searchQuery.trim()) {
+      if (found.every((r) => r.isError)) return <ResultsFailed onRetry={() => found.forEach((r) => void r.refetch())} />;
+      if (!loading && !hasDomains && !hasJobs && found.every((r) => !r.items.length) && searchQuery.trim()) {
         return <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />;
       }
 
       return (
-        <div className="search-overview-container">
-          {/* Top People Matches */}
-          {hasPeople && (
-            <section className="search-overview-section">
-              <div className="overview-section-header">
-                <div className="header-left">
-                  <Users size={16} className="text-blue" />
-                  <h3>People ({asyncProfiles.length})</h3>
-                </div>
-                {asyncProfiles.length > 3 && (
-                  <button type="button" className="see-all-link" onClick={() => setSearchMode('profile')}>
-                    See all people
-                  </button>
-                )}
-              </div>
-              <ProfileSearchResults
-                users={asyncProfiles.slice(0, 4)}
-                onSelectProfile={onSelectProfile}
-                currentUserId={currentUserId}
-              />
-            </section>
+        <div className="search-overview-container" aria-busy={found.some((r) => r.isPlaceholderData)}>
+          {people.items.length > 0 && (
+            <Section icon={Users} title="People" more={people.hasNextPage && 'See all people'} onMore={() => setSearchMode('profile')}>
+              <ProfileSearchResults users={people.items.slice(0, OVERVIEW)} onSelectProfile={onSelectProfile} currentUserId={currentUserId} />
+            </Section>
           )}
-
-          {/* Top Posts Matches */}
-          {hasPosts && (
-            <section className="search-overview-section">
-              <div className="overview-section-header">
-                <div className="header-left">
-                  <FileText size={16} className="text-blue" />
-                  <h3>Posts ({filteredPosts.length})</h3>
-                </div>
-                {filteredPosts.length > 3 && (
-                  <button type="button" className="see-all-link" onClick={() => setSearchMode('post')}>
-                    See all posts
-                  </button>
-                )}
-              </div>
-              <div className="search-posts-grid">
-                {filteredPosts.slice(0, 4).map((post) => (
-                  <div
-                    key={post.id}
-                    className="search-post-result-card"
-                    onClick={() => onNavigateToPostView && onNavigateToPostView(post.id, { activeTab: 'search', initialPost: post })}
-                  >
-                    <div className="card-top-row">
-                      {categoryLabel(post.domain) && <span className="search-domain-tag">{categoryLabel(post.domain)}</span>}
-                      <span className="post-time">{formatTimeAgo(post.created_at)}</span>
-                    </div>
-                    {post.title && <h4>{post.title}</h4>}
-                    <p className="post-snippet">{post.content?.length > 110 ? `${post.content.substring(0, 110).trimEnd()}…` : post.content}</p>
-                    <div className="card-footer-row">
-                      <span className="post-author-name">By {post.author} <VerifiedBadge userId={post.user_id || post.author_id} size={14} /></span>
-                      <span className="card-explore-btn">View Post →</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+          {posts.items.length > 0 && (
+            <Section icon={FileText} title="Posts" more={posts.hasNextPage && 'See all posts'} onMore={() => setSearchMode('post')}>
+              <div className="search-posts-grid">{posts.items.slice(0, OVERVIEW).map(postCard)}</div>
+            </Section>
           )}
+          {updates.items.length > 0 && (
+            <Section icon={CircleDashed} title="Updates" more={updates.hasNextPage && 'See all updates'} onMore={() => setSearchMode('update')}>
+              <div className="search-posts-grid">{updates.items.slice(0, OVERVIEW).map(updateCard)}</div>
+            </Section>
+          )}
+          {loading && <ResultsLoading label="Searching" rows={3} />}
 
           {/* Top Domains Matches */}
           {hasDomains && (
@@ -308,59 +248,32 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
       );
     }
 
-    if (searchMode === 'profile') {
-      if (loadingProfiles) {
-        return (
-          <div className="search-loading-text">
-            Searching profiles...
-          </div>
-        );
-      }
-      if (asyncProfiles.length === 0) {
-        return <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />;
-      }
-      return (
-        <ProfileSearchResults
-          users={asyncProfiles}
-          onSelectProfile={onSelectProfile}
-          currentUserId={currentUserId}
-        />
-      );
-    }
-
-    if (searchMode === 'post') {
-      const nothing = topic !== 'all' && !searchQuery.trim() ? (
-        <div className="search-empty-state">
-          <p className="empty-title">No posts in {categoryLabel(topic)} yet</p>
-          <p className="empty-subtitle">Choose another topic, or write the first one.</p>
-        </div>
-      ) : (
-        <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />
-      );
+    if (searchMode === 'profile' || searchMode === 'post' || searchMode === 'update') {
+      const list = { profile: people, post: posts, update: updates }[searchMode];
+      const inTopic = searchMode === 'post' && topic !== 'all' && !searchQuery.trim();
       // The filter stays in one place, so the keyboard stays on the chosen topic while posts load.
       return (
-        <div className="search-posts-stream">
-          <TopicFilter value={topic} onChange={setTopic} />
-          {loadingPosts && <div className="search-loading-text" role="status">Searching posts...</div>}
-          {!loadingPosts && filteredPosts.length === 0 && nothing}
-          {!loadingPosts && filteredPosts.map((post) => (
-            <div
-              key={post.id}
-              className="search-post-result-card"
-              onClick={() => onNavigateToPostView && onNavigateToPostView(post.id, { activeTab: 'search', initialPost: post })}
-            >
-              <div className="card-top-row">
-                {categoryLabel(post.domain) && <span className="search-domain-tag">{categoryLabel(post.domain)}</span>}
-                <span className="post-time">{formatTimeAgo(post.created_at)}</span>
-              </div>
-              {post.title && <h4>{post.title}</h4>}
-              <p className="post-snippet">{post.content?.length > 160 ? `${post.content.substring(0, 160).trimEnd()}…` : post.content}</p>
-              <div className="card-footer-row">
-                <span className="post-author-name">By {post.author} <VerifiedBadge userId={post.user_id || post.author_id} size={14} /></span>
-                <span className="card-explore-btn">Open Post →</span>
-              </div>
+        <div className="search-posts-stream" aria-busy={list.isPlaceholderData}>
+          {searchMode === 'post' && <TopicFilter value={topic} onChange={setTopic} />}
+          {list.isPending && <ResultsLoading label="Searching" />}
+          {list.isError && !list.items.length && <ResultsFailed onRetry={() => void list.refetch()} />}
+          {list.isSuccess && !list.items.length && (inTopic ? (
+            <div className="search-empty-state">
+              <p className="empty-title">No posts in {categoryLabel(topic)} yet</p>
+              <p className="empty-subtitle">Choose another topic, or write the first one.</p>
             </div>
+          ) : searchMode === 'update' && !searchQuery.trim() ? (
+            <div className="search-empty-state">
+              <p className="empty-title">No updates right now</p>
+              <p className="empty-subtitle">Updates can be seen for 24 hours.</p>
+            </div>
+          ) : (
+            <EmptySearchState isNoResults query={searchQuery} mode={searchMode} onClear={() => setSearchQuery('')} />
           ))}
+          {searchMode === 'profile' && people.items.length > 0 && <ProfileSearchResults users={people.items} onSelectProfile={onSelectProfile} currentUserId={currentUserId} />}
+          {searchMode === 'post' && posts.items.map(postCard)}
+          {searchMode === 'update' && updates.items.map(updateCard)}
+          {list.items.length > 0 && <MoreResults {...list} />}
         </div>
       );
     }
@@ -444,6 +357,7 @@ export default function Search({ onSelectDomain, onSelectProfile, onNavigateToPo
         {/* Search Results Area */}
         <div className="search-body-area">{renderContent()}</div>
       </div>
+      {openUpdate && <LinkedStory id={openUpdate} onClose={() => setOpenUpdate(null)} />}
     </div>
   );
 }

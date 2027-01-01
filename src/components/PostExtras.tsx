@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, Check, Copy, Link as LinkIcon } from 'lucide-react';
+import { codeLanguage } from '@sinc/shared';
+import CodeText from './code/CodeText';
 import { showToastError } from '../context/ToastContext';
 
 /** The link and the code a post carries besides its text and pictures. */
@@ -7,7 +9,7 @@ export default function PostExtras({ post }: { post: { link_url?: string | null;
   return (
     <>
       {post.link_url && <LinkCard url={post.link_url} />}
-      {post.code_snippet && <CodeBlock code={post.code_snippet} language={post.code_language || 'code'} />}
+      {post.code_snippet && <CodeBlock code={post.code_snippet} language={post.code_language || 'text'} />}
     </>
   );
 }
@@ -27,6 +29,7 @@ function LinkCard({ url }: { url: string }) {
 }
 
 function CodeBlock({ code, language }: { code: string; language: string }) {
+  const name = codeLanguage(language)?.name ?? language;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -40,10 +43,10 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
   return (
     <div className="post-code">
       <div className="post-code-bar">
-        <span>{language}</span>
+        <span>{name}</span>
         <button type="button" onClick={copy}>{copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}</button>
       </div>
-      <pre tabIndex={0} aria-label={`${language} sample`}><code>{code}</code></pre>
+      <pre tabIndex={0} aria-label={`${name} sample`}><CodeText code={code} language={language} /></pre>
     </div>
   );
 }

@@ -1,9 +1,9 @@
-// The mobile app (run in a browser at phone size) asks for a topic for every post and story, against the LOCAL stack.
+// The mobile app (run in a browser at phone size) asks for a topic for every post and update, against the LOCAL stack.
 // Usage: node scripts/mobile-web-local.mjs, then: node tests/e2e/topics-mobile.mjs
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { checker, member, sql } from './admin-people.mjs';
+import { checker, member, service, sql } from './admin-people.mjs';
 
 const APP = process.env.APP_URL ?? 'http://localhost:8090';
 const { check, done } = checker();
@@ -33,7 +33,7 @@ try {
   const visible = (found) => found.filter({ visible: true }).first();
   for (const [kind, path, field, send, table, column] of [
     ['post', '/compose', 'Post content', 'Post', 'posts', 'domain'],
-    ['story', '/story-compose', 'Caption', 'Share to your story', 'updates', 'category_id'],
+    ['update', '/story-compose', 'Caption', 'Share update', 'updates', 'category_id'],
   ]) {
     await check(`a ${kind} without a topic is refused, and is saved with the one chosen`, async () => {
       const saved = () => sql(`select ${column} from public.${table} where user_id = '${me.id}' and content = '${kind} ${mark}'`);
@@ -49,6 +49,45 @@ try {
       await until(saved, 'design');
     });
   }
+  await check('every photo of an update is shown, and swiping up and down moves between them', async () => {
+    sql(`delete from public.updates where user_id = '${me.id}'`);
+    const id = randomUUID();
+    const paths = ['a', 'b', 'c'].map((n) => `updates/${me.id}/${id}/${n}.png`);
+    const paint = await browser.newPage({ viewport: { width: 90, height: 160 } });
+    for (const [i, path] of paths.entries()) {
+      await paint.setContent(`<body style="background:${['teal', 'indigo', 'tomato'][i]}">`);
+      const { error } = await service.storage.from('updates-media').upload(path, await paint.screenshot(), { contentType: 'image/png' });
+      assert.equal(error, null);
+    }
+    const { error } = await service.from('updates').insert({ id, user_id: me.id, category_id: 'tech', media_url: paths[0], more_media: paths.slice(1), media_type: 'image' });
+    assert.equal(error, null);
+    await page.goto(`${APP}/stories/${me.id}`);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    const finger = await page.context().newCDPSession(page);
+    const shown = (name) => page.locator(`img[src*="${id}/${name}.png"]`).first().waitFor();
+    const swipe = async (dy) => {
+      const touch = (type, y) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] });
+      await touch('touchStart', 420);
+      for (let i = 1; i <= 8; i++) {
+        await touch('touchMove', 420 + (dy * i) / 8);
+        await page.waitForTimeout(16);
+      }
+      await touch('touchEnd');
+    };
+    await shown('a');
+    await swipe(-200);
+    await shown('b');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/app-update-photos.png` });
+    await swipe(-200);
+    await shown('c');
+    await swipe(200);
+    await shown('b');
+    await swipe(200);
+    await shown('a');
+    await swipe(200);
+    await page.waitForURL((url) => !url.pathname.startsWith('/stories'));
+    await service.storage.from('updates-media').remove(paths);
+  });
 } finally {
   await browser.close();
   cleanUp();

@@ -11,6 +11,7 @@ export const STORY_LIFETIME_HOURS = 24;
 export const STORY_CAPTION_MAX_LENGTH = 500;
 export const STORY_MAX_BYTES = 50 * 1024 * 1024;
 export const STORY_MAX_VIDEO_SECONDS = 60;
+export const STORY_MAX_PHOTOS = 10;
 /** How long an image (or text-only) story stays on screen before advancing. */
 export const STORY_IMAGE_DURATION_MS = 6000;
 /** A link to a story's media works for an hour at most, and never longer than the story itself. */
@@ -43,16 +44,21 @@ export function storyMediaPathFromUrl(mediaUrl: string | null | undefined): stri
   return path.startsWith('updates/') ? path : null;
 }
 
+/** Every photo or video of a story, in order. More than one means photos: the first is in media_url, the others in more_media. */
+export const storyMedia = (story: { media_url: string | null; more_media?: string[] | null }): string[] => (story.media_url ? [story.media_url, ...(story.more_media ?? [])] : []);
+
 /** Links to the media of the given stories, by media_url. The database only gives them for live stories the viewer may see. */
-export async function signStoryMedia(supabase: SupabaseClient<any, any, any>, stories: { media_url: string | null; expires_at: string }[]): Promise<Record<string, string>> {
+export async function signStoryMedia(supabase: SupabaseClient<any, any, any>, stories: { media_url: string | null; more_media?: string[] | null; expires_at: string }[]): Promise<Record<string, string>> {
   const now = Date.now();
   const bySeconds = new Map<number, Map<string, string>>();
-  for (const { media_url, expires_at } of stories) {
-    const path = storyMediaPathFromUrl(media_url);
-    const seconds = Math.min(STORY_SIGNED_URL_TTL_SECONDS, Math.floor((new Date(expires_at).getTime() - now) / 1000));
-    if (!path || seconds < 1) continue;
-    if (!bySeconds.has(seconds)) bySeconds.set(seconds, new Map());
-    bySeconds.get(seconds)!.set(path, media_url!);
+  for (const story of stories) {
+    const seconds = Math.min(STORY_SIGNED_URL_TTL_SECONDS, Math.floor((new Date(story.expires_at).getTime() - now) / 1000));
+    for (const url of storyMedia(story)) {
+      const path = storyMediaPathFromUrl(url);
+      if (!path || seconds < 1) continue;
+      if (!bySeconds.has(seconds)) bySeconds.set(seconds, new Map());
+      bySeconds.get(seconds)!.set(path, url);
+    }
   }
   const out: Record<string, string> = {};
   await Promise.all([...bySeconds].map(async ([seconds, paths]) => {

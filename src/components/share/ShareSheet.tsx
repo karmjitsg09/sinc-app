@@ -156,7 +156,7 @@ export default function ShareSheet({ item, onClose, onShared }: Props) {
     <Dialog
       open
       onClose={onClose}
-      title={`Share ${item.kind}`}
+      title={`Share ${item.kind === 'story' ? 'update' : item.kind}`}
       footer={chosen.length ? (
         <form className="share-compose" onSubmit={(e) => void send(e)}>
           {firstProblem && <p className="share-problem" role="alert">Not sent to {names(chosen)}. {firstProblem}</p>}

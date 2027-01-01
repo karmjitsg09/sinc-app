@@ -69,7 +69,13 @@ alternative to the Next.js route for dispatch. Set the secrets with
   `reportErrorMessage()` in `@sinc/shared` maps these to plain language.
 - Members can `select` their own reports. No update or delete.
 
-## 6. Admin area
+## 6. Search
+
+`POST /api/search` with a member's token and `{ type, q, topic?, limit?, cursor? }` answers `{ items, next, engine }`.
+`type`: profile | post | update. `next` is the `cursor` of the following page, or null. Only what the member may see is returned.
+400: not valid; 401: not signed in; 429: more than 150 a minute; 503: try again. See [SEARCH.md](SEARCH.md).
+
+## 7. Admin area
 
 `POST /api/admin/<call>` and `POST /api/admin/file`, for the SINC team only. The calls and their input are in
 `src/admin/calls.ts`; who may use them is in the database. See [ADMIN-CONSOLE.md](ADMIN-CONSOLE.md).

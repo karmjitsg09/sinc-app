@@ -6,7 +6,7 @@ export default function ChildSafetyContent() {
       <p>
         SINC, currently operated as a community/group by <strong>[Legal operator name]</strong>, has zero tolerance for child sexual abuse and exploitation (CSAE), including
         child sexual abuse material (CSAM), grooming, sextortion, and any content that sexualises minors. These standards apply to everything
-        on SINC: posts, comments, stories, profiles, direct messages, and domain channels.
+        on SINC: posts, comments, updates, profiles, direct messages, and domain channels.
       </p>
 
       <h2>1. Who can use SINC</h2>
@@ -25,7 +25,7 @@ export default function ChildSafetyContent() {
       <h2>3. How to report</h2>
       <ul>
         <li>
-          <strong>In the app:</strong> open the post, comment, story, message, domain message, or profile and choose <strong>Report</strong>,
+          <strong>In the app:</strong> open the post, comment, update, message, domain message, or profile and choose <strong>Report</strong>,
           then select &ldquo;Sexual content&rdquo; or &ldquo;Other&rdquo; and describe the issue. You can also block the member immediately.
         </li>
         <li>
@@ -44,7 +44,7 @@ export default function ChildSafetyContent() {
           <strong>[and any designated reporting mechanism confirmed by owner]</strong>.
         </li>
         <li>
-          Public text is screened against a blocked-phrases list, story and chat media are stored in private buckets, and members can block
+          Public text is screened against a blocked-phrases list, update and chat media are stored in private buckets, and members can block
           anyone at any time.
         </li>
       </ul>

@@ -111,7 +111,7 @@ export default function StoryStage({ photo, edit, layers, selected, editable, fa
       <canvas
         ref={canvas}
         role="img"
-        aria-label={editable ? 'Your photo. The arrow keys move it, plus and minus zoom.' : 'Your story as others will see it'}
+        aria-label={editable ? 'Your photo. The arrow keys move it, plus and minus zoom.' : 'Your update as others will see it'}
         tabIndex={editable ? 0 : undefined}
         onKeyDown={(e) => {
           if (!editable) return;

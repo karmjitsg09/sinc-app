@@ -3,7 +3,8 @@ import {
   Search, Home, Compass, MessageSquare, Bell, Bookmark, User, Settings, PlusCircle, CornerDownLeft, type LucideIcon,
 } from 'lucide-react';
 import { DOMAINS, searchTerm } from '@sinc/shared';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { search } from '../lib/searchService';
 import DomainGlyph from './common/DomainGlyph';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
@@ -38,8 +39,8 @@ const initialsOf = (name: string) =>
 
 /**
  * Global command palette (⌘K / Ctrl+K, or "/"). Jump to any section, find members and open
- * domain communities without leaving the keyboard. Member search is a live Supabase query,
- * so RLS decides who is visible.
+ * domain communities without leaving the keyboard. The server finds members; it only returns
+ * people this member may see.
  */
 export default function CommandPalette({ open, onClose, onNavigate, onOpenProfile, onOpenDomain, onFullSearch }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -73,31 +74,30 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenProfil
       setPeopleError(false);
       return;
     }
-    let cancelled = false;
+    const asked = new AbortController();
     setLoadingPeople(true);
     const t = setTimeout(async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, name, username, role, avatar_url')
-        .or(`name.ilike.%${term}%,username.ilike.%${term}%`)
-        .limit(6);
-      if (cancelled) return;
+      const found = await search('profile', query.trim(), { limit: 6, signal: asked.signal }).catch((err) => {
+        if (!asked.signal.aborted) console.warn('[CommandPalette] Members could not be searched:', err);
+        return null;
+      });
+      if (asked.signal.aborted) return;
       setLoadingPeople(false);
-      setPeopleError(Boolean(error));
+      setPeopleError(!found);
       setPeople(
-        (data || []).map((p: any) => ({
+        (found?.items ?? []).map((p) => ({
           kind: 'person' as const,
           id: p.id,
-          label: p.name || p.username || 'Member',
-          hint: p.username ? `@${p.username}` : p.role || 'Member',
-          avatar: p.avatar_url || null,
-          initials: initialsOf(p.name || p.username || ''),
+          label: p.name,
+          hint: `@${p.username}`,
+          avatar: p.avatar_url,
+          initials: initialsOf(p.name),
           raw: p,
         })),
       );
     }, 220);
     return () => {
-      cancelled = true;
+      asked.abort();
       clearTimeout(t);
     };
   }, [query, open]);
@@ -109,7 +109,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenProfil
       .slice(0, q ? 6 : 4)
       .map((d) => ({ kind: 'domain' as const, id: d.id, label: d.name, hint: 'Domain community', iconType: d.iconType }));
     const out: Item[] = [...nav, ...people, ...domains];
-    if (q) out.push({ kind: 'search', id: 'full-search', label: `Search everything for “${query.trim()}”`, hint: 'Posts, people, domains' });
+    if (q) out.push({ kind: 'search', id: 'full-search', label: `Search everything for “${query.trim()}”`, hint: 'Posts, people, updates' });
     return out;
   }, [query, people]);
 

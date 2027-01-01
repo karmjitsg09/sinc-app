@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { LinkRow, SettingsGroup, SettingsRow } from './SettingsParts';
 
 const QUESTIONS = [
-  { q: 'How do I share a story?', a: 'On Home, choose Add story. Pick a photo or video, edit it, choose a topic and publish. It disappears by itself after 24 hours.' },
+  { q: 'How do I share an update?', a: 'On Home, choose Create update. Pick a photo or video, edit it, choose a topic and publish. It disappears by itself after 24 hours.' },
   { q: 'Why do I have to choose a topic?', a: 'Topics bring your post to people who are interested in it. Members can filter Home and Search by topic.' },
   { q: 'Who can see my posts?', a: 'You choose Everyone or Followers for each post. If your account is private, only followers you approved see your posts.' },
   { q: 'How do I change my name, picture or username?', a: 'Open Settings, then Account, and choose Edit profile.' },
@@ -61,7 +61,7 @@ export default function HelpSection() {
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="Report content" text="Open the menu on a post, comment, story, message or profile and choose Report. Our team reviews it, and the member is not told who reported them.">
+      <SettingsGroup title="Report content" text="Open the menu on a post, comment, update, message or profile and choose Report. Our team reviews it, and the member is not told who reported them.">
         <LinkRow label="What happens after a report" href="/content-moderation-policy" />
         <LinkRow label="Formal complaints" href="/grievance-policy" />
       </SettingsGroup>

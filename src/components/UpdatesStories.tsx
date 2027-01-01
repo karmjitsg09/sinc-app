@@ -67,14 +67,14 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
     const result = await getActiveUpdates();
     if (result.error) {
       const type = classifyUpdateError(result.error);
-      setError(type === 'authentication' ? 'Sign in again to load stories.' : 'Stories could not be loaded.');
+      setError(type === 'authentication' ? 'Sign in again to load updates.' : 'Updates could not be loaded.');
     }
     const next = result.data || [];
     setUpdates(next);
     setViewedIds(await getViewedUpdateIds(next.map((u) => u.id), currentUser?.id));
     setLoading(false);
     // First story of each author doubles as the bubble thumbnail when they have no avatar.
-    const firstImages = next.filter((u) => u.media_type === 'image');
+    const firstImages = next.filter((u) => u.media_type === 'image').map(({ media_url, expires_at }) => ({ media_url, expires_at }));
     setAvatars(await signStoryMedia(supabase, firstImages));
   };
 
@@ -121,7 +121,7 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
           type="button"
           className="story-bubble"
           onClick={() => onOpenStoryViewer(group, groups)}
-          aria-label={`${name}, ${group.updates.length} ${group.updates.length === 1 ? 'story' : 'stories'}${unseen ? ', new' : ', seen'}`}
+          aria-label={`${name}, ${group.updates.length} ${group.updates.length === 1 ? 'update' : 'updates'}${unseen ? ', new' : ', seen'}`}
         >
           <span className={`story-bubble-ring ${unseen ? 'is-unseen' : 'is-seen'}`}>
             <span className="story-bubble-avatar">{thumb ? <img src={thumb} loading="lazy" decoding="async" alt="" /> : initials(group.user)}</span>
@@ -135,16 +135,16 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
   return (
     <section className="updates-panel" aria-labelledby="updates-title">
       <div className="updates-heading">
-        <h2 id="updates-title">Stories</h2>
+        <h2 id="updates-title">Updates</h2>
         {isAuthenticated ? (
           <button type="button" className="updates-add" onClick={() => setComposerOpen(true)}>
-            <Plus size={16} aria-hidden="true" /> Add story
+            <Plus size={16} aria-hidden="true" /> Create update
           </button>
         ) : null}
       </div>
 
       {topics.length > 1 || selectedUpdateCategory !== 'all' ? (
-        <div className="update-filter-pills" role="group" aria-label="Filter stories by topic">
+        <div className="update-filter-pills" role="group" aria-label="Filter updates by topic">
           {[{ id: 'all', name: 'All' }, ...topics].map((c) => (
             <button key={c.id} type="button" className={`update-filter-pill ${c.id === selectedUpdateCategory ? 'selected' : ''}`} aria-pressed={c.id === selectedUpdateCategory} onClick={() => onSelectUpdateCategory(c.id)}>
               {c.name}
@@ -161,14 +161,14 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
           </button>
         </div>
       ) : (
-        <ul className="story-tray" aria-label="Stories" aria-busy={loading}>
+        <ul className="story-tray" aria-label="Updates" aria-busy={loading}>
           {isAuthenticated ? (
             <li>
               <button
                 type="button"
                 className="story-bubble"
                 onClick={() => (mine ? onOpenStoryViewer(mine, groups) : setComposerOpen(true))}
-                aria-label={mine ? 'View your story' : 'Add to your story'}
+                aria-label={mine ? 'View your updates' : 'Create an update'}
               >
                 <span className={`story-bubble-ring ${mine ? 'is-seen is-mine' : 'is-empty'}`}>
                   <span className="story-bubble-avatar">{myAvatar ? <img src={myAvatar} alt="" /> : initials({ name: me?.name || 'You' } as UpdateProfile)}</span>
@@ -178,7 +178,7 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
                     <Plus size={12} strokeWidth={3} />
                   </span>
                 )}
-                <span className="story-bubble-name">Your story</span>
+                <span className="story-bubble-name">Your updates</span>
               </button>
             </li>
           ) : null}
@@ -193,7 +193,7 @@ export default function UpdatesStories({ selectedUpdateCategory = 'all', onSelec
               ))
             : others.map(bubble)}
           {!loading && others.length === 0 ? (
-            <li className="story-tray-empty">{selectedUpdateCategory === 'all' ? 'No stories yet. Share what you are working on.' : `No ${categoryLabel(selectedUpdateCategory)} stories right now.`}</li>
+            <li className="story-tray-empty">{selectedUpdateCategory === 'all' ? 'No updates yet. Share what you are working on.' : `No ${categoryLabel(selectedUpdateCategory)} updates right now.`}</li>
           ) : null}
         </ul>
       )}

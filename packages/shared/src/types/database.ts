@@ -751,14 +751,14 @@ isOneToOne: false
                   ]
                 },"updates": {
                   Row: {
-                    "category_id": string,"content": string | null,"created_at": string,"expires_at": string,"id": string,"media_type": string,"media_url": string | null,"user_id": string
+                    "category_id": string,"content": string | null,"created_at": string,"expires_at": string,"id": string,"media_type": string,"media_url": string | null,"more_media": (string)[],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id": string,"content"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"media_type"?: string,"media_url"?: string | null,"user_id": string
+                    "category_id": string,"content"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"media_type"?: string,"media_url"?: string | null,"more_media"?: (string)[],"user_id": string
                   }
                   Update: {
-                    "category_id"?: string,"content"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"media_type"?: string,"media_url"?: string | null,"user_id"?: string
+                    "category_id"?: string,"content"?: string | null,"created_at"?: string,"expires_at"?: string,"id"?: string,"media_type"?: string,"media_url"?: string | null,"more_media"?: (string)[],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1186,6 +1186,22 @@ isOneToOne: false
                            },
 "search_messages":
 { Args: { "p_conversation_id"?: string,"p_limit"?: number,"p_query": string }; Returns: Json
+                           },
+"search_queue_everything":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"search_queue_finish":
+{ Args: { "p_items": Json }; Returns: undefined
+                           },
+"search_queue_state":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "failing": number,"last_error": string,"oldest": string,"waiting": number
+            }[]
+                           },
+"search_queue_take":
+{ Args: { "p_limit"?: number }; Returns: {
+              "changed_at": string,"document": Json,"item_id": string,"item_type": string
+            }[]
                            },
 "send_typing":
 { Args: { "p_conversation_id": string,"p_typing": boolean }; Returns: undefined

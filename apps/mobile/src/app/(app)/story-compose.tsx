@@ -45,7 +45,7 @@ export default function StoryCompose() {
   const [posted, setPosted] = useState(false);
   const busy = progress != null;
   const toast = useToast();
-  const allowLeave = useDiscardGuard((!!caption.trim() || !!media) && !posted, { title: 'Discard this story?', body: 'Your photo or video and caption will not be posted.' });
+  const allowLeave = useDiscardGuard((!!caption.trim() || !!media) && !posted, { title: 'Discard this update?', body: 'Your photo or video and caption will not be posted.' });
   const terms = useCommunityTerms();
 
   const pick = async () => {
@@ -70,7 +70,7 @@ export default function StoryCompose() {
 
   const publish = async () => {
     if (!user || (!caption.trim() && !media)) return;
-    if (!category) return setError('Choose a topic for your story.');
+    if (!category) return setError('Choose a topic for your update.');
     setError(null);
     setProgress(0);
     try {
@@ -81,7 +81,7 @@ export default function StoryCompose() {
       setPosted(true);
       allowLeave();
       goBack();
-      toast('Story shared');
+      toast('Update shared');
     } catch (e) {
       setProgress(null);
       setError(friendlyError(e));
@@ -92,7 +92,7 @@ export default function StoryCompose() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.c.bgApp }} behavior="padding">
-      <Stack.Screen options={{ title: 'New story', headerRight: () => <Button title={busy ? 'Posting…' : 'Share'} size="sm" onPress={publish} disabled={!canPost} /> }} />
+      <Stack.Screen options={{ title: 'New update', headerRight: () => <Button title={busy ? 'Posting…' : 'Share'} size="sm" onPress={publish} disabled={!canPost} /> }} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...contentFrame, padding: t.space[4], gap: t.space[5], paddingBottom: t.space[10] }}>
         <FormError message={error} />
 
@@ -150,7 +150,7 @@ export default function StoryCompose() {
           <TextInput
             value={caption}
             onChangeText={setCaption}
-            placeholder={media ? 'Add a caption (optional)' : 'Write a text story'}
+            placeholder={media ? 'Add a caption (optional)' : 'Write a text update'}
             placeholderTextColor={t.c.textMuted}
             accessibilityLabel="Caption"
             multiline
@@ -167,7 +167,7 @@ export default function StoryCompose() {
           <View>
             <AppText variant="bodyStrong">Topic</AppText>
             <AppText variant="footnote" tone="muted">
-              Choose one, so the right people find your story.
+              Choose one, so the right people find your update.
             </AppText>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
@@ -184,7 +184,7 @@ export default function StoryCompose() {
         {terms.element}
 
         {media ? <Button title="Choose a different photo or video" variant="secondary" icon="images-outline" onPress={pick} disabled={busy} /> : null}
-        <Button title={busy ? 'Posting…' : 'Share to your story'} size="lg" onPress={publish} loading={busy} disabled={!canPost} />
+        <Button title={busy ? 'Posting…' : 'Share update'} size="lg" onPress={publish} loading={busy} disabled={!canPost} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

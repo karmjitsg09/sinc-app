@@ -34,7 +34,7 @@ export default function AppLayout() {
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
-      <Stack.Screen name="story-compose" options={{ presentation: 'modal', title: 'New story', headerLeft: () => <HeaderCancel /> }} />
+      <Stack.Screen name="story-compose" options={{ presentation: 'modal', title: 'New update', headerLeft: () => <HeaderCancel /> }} />
       <Stack.Screen name="stories/[userId]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
       <Stack.Screen name="edit-profile" options={{ presentation: 'modal', title: 'Edit profile', headerLeft: () => <HeaderCancel /> }} />
       <Stack.Screen name="people/[userId]" options={{ title: 'People' }} />

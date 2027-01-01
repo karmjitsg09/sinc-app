@@ -1,11 +1,12 @@
-import { batchLoader, STORY_BUCKET, storyMediaPath, storyMediaPathFromUrl } from '@sinc/shared';
+import { batchLoader, STORY_BUCKET, storyMedia, storyMediaPathFromUrl } from '@sinc/shared';
 import { uploadWithProgress } from './storageUpload';
+import { noteSearchChange } from './searchSync';
 import { supabase, isSupabaseConfigured } from './supabase';
 
 /** Stories are called Updates in the product. Media lives in a private bucket (migration 20261211000008). */
 export const UPDATE_MEDIA_BUCKET = STORY_BUCKET;
 
-const UPDATE_COLUMNS = 'id, user_id, category_id, content, media_url, media_type, created_at, expires_at';
+const UPDATE_COLUMNS = 'id, user_id, category_id, content, media_url, more_media, media_type, created_at, expires_at';
 
 export interface UpdateRecord {
   id: string;
@@ -13,6 +14,8 @@ export interface UpdateRecord {
   category_id: string;
   content: string | null;
   media_url: string | null;
+  /** The photos after the first. */
+  more_media: string[];
   media_type: string;
   created_at: string;
   expires_at: string;
@@ -114,7 +117,8 @@ export interface CreateUpdateParams {
   userId: string;
   categoryId: string;
   content?: string;
-  mediaUrl?: string | null;
+  /** Where the files are, in order. */
+  media?: string[];
   mediaType?: string;
 }
 
@@ -123,7 +127,7 @@ export async function createUpdate({
   userId,
   categoryId,
   content,
-  mediaUrl = null,
+  media = [],
   mediaType = 'none'
 }: CreateUpdateParams): Promise<{ data: UpdateRecord | null; error: any }> {
   if (!isSupabaseConfigured || !userId) return { data: null, error: new Error('Updates require an authenticated Supabase user.') };
@@ -139,7 +143,8 @@ export async function createUpdate({
       user_id: authenticated.userId,
       category_id: categoryId,
       content: content?.trim() || null,
-      media_url: mediaUrl || null,
+      media_url: media[0] ?? null,
+      more_media: media.slice(1),
       media_type: mediaType,
       expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     })
@@ -151,26 +156,22 @@ export async function createUpdate({
     return { data: null, error };
   }
 
+  noteSearchChange();
   const [withProfile] = await attachProfiles([data]);
   return { data: withProfile, error: null };
 }
 
-/**
- * Uploads story media to the private bucket and returns the storage path. The path, not a public
- * URL, is what gets stored in updates.media_url. `signal` stops it.
- */
+/** Uploads a file to its place in the private bucket (see storyMediaPath). `signal` stops it. */
 export async function uploadUpdateMedia(
   file: File,
+  path: string,
   userId: string,
-  updateId: string,
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal
-): Promise<string> {
+): Promise<void> {
   const authenticated = await getAuthenticatedUserId('upload update media', userId);
   if (authenticated.error) throw authenticated.error;
-  const path = storyMediaPath(authenticated.userId!, updateId, file.name);
   await uploadWithProgress(UPDATE_MEDIA_BUCKET, path, file, onProgress, signal);
-  return path;
 }
 
 export interface UpdateViewer {
@@ -191,12 +192,12 @@ export async function getUpdateViewers(updateId: string): Promise<{ data: Update
   return { data: (data as unknown as UpdateViewer[]) || [], error };
 }
 
-export async function removeUpdateMedia(path: string, userId: string): Promise<{ error: any }> {
-  if (!isSupabaseConfigured || !path || !userId) return { error: null };
+export async function removeUpdateMedia(paths: string[], userId: string): Promise<{ error: any }> {
+  if (!isSupabaseConfigured || !paths.length || !userId) return { error: null };
   const authenticated = await getAuthenticatedUserId('remove failed update media', userId);
   if (authenticated.error) return { error: authenticated.error };
 
-  const { error } = await supabase.storage.from(UPDATE_MEDIA_BUCKET).remove([path]);
+  const { error } = await supabase.storage.from(UPDATE_MEDIA_BUCKET).remove(paths);
   if (error) logSupabaseError('remove failed update media', error);
   return { error };
 }
@@ -213,15 +214,16 @@ export async function deleteUpdate(updateId: string, userId?: string): Promise<{
   if (!isSupabaseConfigured || !updateId) return { error: new Error('Unable to delete this update.') };
   const authenticated = await getAuthenticatedUserId('delete update', userId || '');
   if (authenticated.error) return { error: authenticated.error };
-  const { data: row } = await supabase.from('updates').select('media_url').eq('id', updateId).eq('user_id', authenticated.userId).maybeSingle();
+  const { data: row } = await supabase.from('updates').select('media_url, more_media').eq('id', updateId).eq('user_id', authenticated.userId).maybeSingle();
   const { error } = await supabase.from('updates').delete().eq('id', updateId).eq('user_id', authenticated.userId);
   if (error) {
     logSupabaseError('delete update', error);
     return { error };
   }
-  // Remove the media file too, so a deleted story leaves nothing behind in storage.
-  const path = storyMediaPathFromUrl((row as { media_url?: string | null } | null)?.media_url);
-  if (path) await supabase.storage.from(UPDATE_MEDIA_BUCKET).remove([path]);
+  noteSearchChange();
+  // Remove the files too, so a deleted update leaves nothing behind in storage.
+  const paths = row ? storyMedia(row).map(storyMediaPathFromUrl).filter((p) => p !== null) : [];
+  if (paths.length) await supabase.storage.from(UPDATE_MEDIA_BUCKET).remove(paths);
   return { error: null };
 }
 

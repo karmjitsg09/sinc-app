@@ -92,7 +92,7 @@ npx supabase db push --db-url "$DIRECT_URL"
 2. Node.js version: 24.x. Install: `npm ci`. Build: `npm run build`.
 3. Set environment variables (Production and Preview separately) using the names in `.env.example`:
    - Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`), `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
-   - Server only: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`. The VAPID private key belongs to the Edge Function's secrets only.
+   - Server only: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`; optional for search: `ELASTICSEARCH_URL`, `ELASTICSEARCH_API_KEY`, `CRON_SECRET` ([SEARCH.md](SEARCH.md)). The VAPID private key belongs to the Edge Function's secrets only.
 4. Deploy a preview, check `/`, `/login`, `/privacy`, `/terms`, `/robots.txt`, `/sitemap.xml`, then promote. **[owner approval]**
 5. Add the custom domain and update the Supabase Site URL to match.
 

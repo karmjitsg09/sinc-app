@@ -193,9 +193,9 @@ try {
     }));
     await page.context().close();
   });
-  await check('the Terms and Guidelines say what applies to stories and other content', async () => {
+  await check('the Terms and Guidelines say what applies to updates and other content', async () => {
     const terms = await (await fetch(`${WEB}/terms-of-service`)).text();
-    for (const words of ['Stories and user-generated content', 'Users are responsible for the content they publish', 'Acceptable use', 'Governing law']) assert.ok(terms.includes(words), words);
+    for (const words of ['Updates and user-generated content', 'Users are responsible for the content they publish', 'Acceptable use', 'Governing law']) assert.ok(terms.includes(words), words);
     const rules = await (await fetch(`${WEB}/community-guidelines`)).text();
     const copyright = await (await fetch(`${WEB}/copyright-policy`)).text();
     assert.ok(copyright.includes('<strong>Copyright or trademark</strong>'), 'the reason has another name in the report form');

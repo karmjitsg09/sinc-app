@@ -17,10 +17,10 @@ export default function LinkedStory({ id, onClose }: { id: string; onClose: () =
     <Dialog
       open
       onClose={onClose}
-      title={isError ? 'This story did not load' : 'This story is not available'}
+      title={isError ? 'This update did not load' : 'This update is not available'}
       footer={<button type="button" className="sinc-btn sinc-btn-primary" onClick={() => (isError ? void refetch() : onClose())}>{isError ? 'Try again' : 'Back to SINC'}</button>}
     >
-      <p className="sinc-dialog-text">{isError ? 'Check your connection and try again.' : 'Stories can be seen for 24 hours. It may have ended, been deleted, or not be shared with you.'}</p>
+      <p className="sinc-dialog-text">{isError ? 'Check your connection and try again.' : 'Updates can be seen for 24 hours. It may have ended, been deleted, or not be shared with you.'}</p>
     </Dialog>
   );
 }

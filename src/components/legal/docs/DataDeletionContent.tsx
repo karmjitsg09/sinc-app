@@ -20,9 +20,9 @@ export default function DataDeletionContent() {
       <ul>
         <li>Your authentication account and login credentials.</li>
         <li>Your profile, resume/portfolio sections, and private details (email, phone, date of birth, gender, address/coordinates).</li>
-        <li>Your posts, comments, likes, saved posts, shares, stories, story views, follows, blocks, notifications, and push subscriptions.</li>
+        <li>Your posts, comments, likes, saved posts, shares, updates, update views, follows, blocks, notifications, and push subscriptions.</li>
         <li>Messages you sent, your conversation memberships, reactions, and presence status.</li>
-        <li>All files you uploaded to SINC storage (profile photos, post media, story media, and chat attachments).</li>
+        <li>All files you uploaded to SINC storage (profile photos, post media, update media, and chat attachments).</li>
       </ul>
 
       <h2>3. What is retained and why</h2>
@@ -43,7 +43,7 @@ export default function DataDeletionContent() {
 
       <h2>4. Individual content deletion</h2>
       <p>
-        You can delete individual posts, comments, stories, and uploaded media at any time without deleting your account. Expired stories
+        You can delete individual posts, comments, updates, and uploaded media at any time without deleting your account. Expired updates
         are also purged automatically on an hourly schedule unless an open report about them is under review.
       </p>
 

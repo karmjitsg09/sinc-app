@@ -40,8 +40,8 @@ export function parseRoute(
     return { tab: 'post-view', activePostId: postId, url: path, search: searchStr };
   }
 
-  // A story is shown on top of the feed.
-  const storyId = path.match(/^\/story\/([0-9a-f-]{36})\/?$/i)?.[1];
+  // An update is shown on top of the feed. Older links say /story/.
+  const storyId = path.match(/^\/(?:update|story)\/([0-9a-f-]{36})\/?$/i)?.[1];
   if (storyId) return { tab: 'home', activeStoryId: storyId, url: path, search: '' };
 
   // 1.1 Hash-based tab shortcuts for legacy links
@@ -181,7 +181,7 @@ export function getRouteUrl(state: Partial<ParsedRoute>): string {
   if (state.tab === 'post-view' && state.activePostId) {
     path = `/post/${state.activePostId}`;
   } else if (state.activeStoryId) {
-    path = `/story/${state.activeStoryId}`;
+    path = `/update/${state.activeStoryId}`;
   } else if (state.tab === 'notifications') {
     path = '/notifications';
   } else if (state.tab === 'settings') {
