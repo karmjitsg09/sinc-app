@@ -1869,6 +1869,15 @@ html, body {
   width: 100%;
 }
 
+.search-input-field:focus-visible {
+  outline: none !important; /* the whole field shows the focus */
+  box-shadow: none !important;
+}
+
+.search-input-field::-webkit-search-cancel-button {
+  display: none;
+}
+
 .search-input-field::placeholder {
   color: var(--text-placeholder);
 }
@@ -5618,7 +5627,40 @@ html, body {
   font-weight: 600;
 }
 
+.search-post-result-card:focus-visible {
+  outline: 2px solid var(--sinc-focus-ring);
+  outline-offset: 2px;
+}
+
+.search-post-result-card.is-loading {
+  cursor: default;
+  pointer-events: none;
+}
+
+.search-loading {
+  display: grid;
+  gap: 12px;
+}
+
+.search-loading .sinc-skeleton {
+  height: 12px;
+  border-radius: 6px;
+}
+
+.search-body-area [aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity 0.15s ease 0.1s;
+}
+
+.search-more {
+  justify-self: center;
+  align-self: center;
+}
+
 .card-explore-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   color: var(--text-link);
   font-weight: 700;

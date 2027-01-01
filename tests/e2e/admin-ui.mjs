@@ -39,7 +39,7 @@ try {
 
   await check('keyboard only: find a member, warn them, with the focus always visible and kept in the dialog', async () => {
     await page.goto(`${WEB}/admin`);
-    await page.locator('.adm-week').waitFor();
+    await page.locator('.adm-week').first().waitFor();
     await tabTo(page, /^Members/);
     await page.keyboard.press('Enter');
     await page.getByRole('searchbox').waitFor();
@@ -110,7 +110,7 @@ try {
     await page.getByText('This could not be loaded').waitFor({ timeout: 15_000 });
     mode = 'work';
     await page.getByRole('button', { name: 'Try again' }).click({ timeout: 15_000 });
-    await page.locator('.adm-week').waitFor({ timeout: 15_000 });
+    await page.locator('.adm-week').first().waitFor({ timeout: 15_000 });
   });
   await check('a change that fails keeps the dialog, what was typed, and says so', async () => {
     await page.goto(`${WEB}/admin/members/${wordy.id}`);
@@ -125,7 +125,7 @@ try {
   await check('reduced motion: nothing on the page moves', async () => {
     const calm = await (await openAs(browser, client, { reducedMotion: 'reduce' })).newPage();
     await calm.goto(`${WEB}/admin`);
-    await calm.locator('.adm-week').waitFor();
+    await calm.locator('.adm-week').first().waitFor();
     const moving = await calm.evaluate(() => [...document.querySelectorAll('.adm, .adm *')].filter((el) => { const s = getComputedStyle(el); return Math.max(...s.animationDuration.split(',').map(parseFloat)) > 0.05 && s.animationName !== 'none'; }).map((el) => el.className));
     assert.deepEqual(moving, []);
   });

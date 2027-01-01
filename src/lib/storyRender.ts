@@ -172,14 +172,14 @@ export function drawStory(
   }
 }
 
-/** Opens a picture file as the browser shows it: turned the right way up, and small enough to edit smoothly. */
-export async function openPhoto(file: File): Promise<HTMLCanvasElement> {
+/** Opens a picture file as the browser shows it: turned the right way up, and no longer than `max`, so editing stays smooth. */
+export async function openPhoto(file: File, max = 4096): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const shrink = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+    const shrink = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(img.naturalWidth * shrink));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * shrink));

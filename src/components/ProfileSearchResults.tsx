@@ -8,7 +8,7 @@ export interface SearchProfileUser {
   id: string;
   name: string;
   username?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
   role?: string;
   profession?: string;
   skills?: string[];

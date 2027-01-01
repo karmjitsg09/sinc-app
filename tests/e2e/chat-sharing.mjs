@@ -149,13 +149,13 @@ try {
   });
   await check('a story is shared from its viewer and a profile from its page', async () => {
     await a.goto(`${WEB}/story/${live}`);
-    await a.getByRole('button', { name: 'Story options' }).click();
-    await a.getByRole('menuitem', { name: 'Share story' }).click();
-    await tile(a, /Ben Okafor/, 'story').click();
+    await a.getByRole('button', { name: 'Update options' }).click();
+    await a.getByRole('menuitem', { name: 'Share update' }).click();
+    await tile(a, /Ben Okafor/, 'update').click();
     // Keys typed in the message belong to the message, not to the story behind it.
-    await sheet(a, 'story').getByLabel('Add a message').pressSequentially('my own m ');
-    await sheet(a, 'story').getByRole('button', { name: 'Send', exact: true }).click();
-    await sheet(a, 'story').waitFor({ state: 'detached' });
+    await sheet(a, 'update').getByLabel('Add a message').pressSequentially('my own m ');
+    await sheet(a, 'update').getByRole('button', { name: 'Send', exact: true }).click();
+    await sheet(a, 'update').waitFor({ state: 'detached' });
     assert.equal(messages(live), '1');
     await a.goto(`${WEB}/profile/${author.id}`);
     await a.getByRole('button', { name: 'Share profile' }).click();
@@ -173,7 +173,7 @@ try {
       await one.getByText('@qa_share_author').waitFor();
       await one.getByText('View post').waitFor();
     }
-    await card(b, `Story by ${author.name}`).getByText(/h left|24h/).waitFor();
+    await card(b, `Update by ${author.name}`).getByText(/h left|24h/).waitFor();
     await b.locator('.share-card.is-profile').getByText('Product designer').waitFor();
     assert.equal(await b.getByText('shared_post').count(), 0);
     assert.equal(await b.locator('.chat-row').filter({ hasText: 'Ada Lund' }).getByText('Shared a profile').count(), 1);
@@ -191,8 +191,8 @@ try {
     const long = card(b, `Video by ${author.name}`);
     await long.scrollIntoViewIfNeeded();
     await long.getByText('2:30').waitFor();
-    await card(b, `Story by ${author.name}`).scrollIntoViewIfNeeded();
-    await until(() => shape(card(b, `Story by ${author.name}`)), 0.56);
+    await card(b, `Update by ${author.name}`).scrollIntoViewIfNeeded();
+    await until(() => shape(card(b, `Update by ${author.name}`)), 0.56);
     assert.equal(await b.locator('.share-card video').evaluateAll((all) => all.every((v) => v.paused && !v.autoplay)), true);
   });
   const viewer = b.locator('dialog.media-viewer');
@@ -230,9 +230,9 @@ try {
     await one.waitFor();
   });
   await check('a story opens over the chat and closes back into it', async () => {
-    await card(b, `Story by ${author.name}`).getByRole('button', { name: /^Open story/ }).click();
-    await b.getByRole('button', { name: 'Close stories' }).click();
-    await card(b, `Story by ${author.name}`).waitFor();
+    await card(b, `Update by ${author.name}`).getByRole('button', { name: /^Open update/ }).click();
+    await b.getByRole('button', { name: 'Close updates' }).click();
+    await card(b, `Update by ${author.name}`).waitFor();
     assert.equal(new URL(b.url()).pathname, `/messages/${chat}`);
   });
   await check('copy link, reply, react and forward work on a shared post', async () => {
@@ -361,16 +361,16 @@ try {
   // ── What can no longer be seen ────────────────────────────────────────────
   await check('deleted, ended and private content say so and show nothing', async () => {
     await say(`Shared a story\n${WEB}/story/${words}`);
-    await card(b, `Story by ${author.name}`).getByText('We ship on Friday').waitFor();
+    await card(b, `Update by ${author.name}`).getByText('We ship on Friday').waitFor();
     await say(`Shared a story\n${WEB}/story/${randomUUID()}?until=2026-01-01T00:00:00.000Z`);
-    await b.getByText('This story has ended').waitFor();
+    await b.getByText('This update has ended').waitFor();
     sql(`delete from public.posts where id = '${posts.deleted}'; delete from public.updates where id = '${words}'; update public.profiles set is_private = true where id = '${author.id}';`);
     await b.reload();
     await b.locator('.chat-room .share-card').first().waitFor();
     await until(() => b.locator('.chat-room .share-card.is-loading').count(), 0);
     assert.equal(await b.locator('.chat-room article.share-card').count(), 0, 'nothing of a private member is shown');
     assert.ok((await b.getByText('Post unavailable').count()) >= 8);
-    assert.equal(await b.getByText('Story unavailable').count(), 2);
+    assert.equal(await b.getByText('Update unavailable').count(), 2);
     await shot(b, 'unavailable');
     sql(`update public.profiles set is_private = false where id = '${author.id}'`);
   });
@@ -395,7 +395,7 @@ try {
     check(`fits at ${width}px, ${colorScheme}`, async () => {
       const person = width === 768 ? ada : ben;
       const p = await open(person, `/messages/${chat}`, { viewport: { width, height }, colorScheme, hasTouch: width < 800, isMobile: width < 800 });
-      for (const name of [`Photo by ${author.name}`, `3 photos by ${author.name}`, `Reel by ${author.name}`, `Story by ${author.name}`]) {
+      for (const name of [`Photo by ${author.name}`, `3 photos by ${author.name}`, `Reel by ${author.name}`, `Update by ${author.name}`]) {
         const one = card(p, name).first();
         await one.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await p.waitForTimeout(500);

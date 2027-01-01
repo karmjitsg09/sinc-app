@@ -1,0 +1,176 @@
+/**
+ * The languages code in a post can be in. `grammar` is the Shiki grammar that colours it on the website
+ * (src/lib/codeHighlight.ts has to load it; tests/unit/code_languages.test.mjs checks every one of them). Dialects without a
+ * grammar of their own use the one they are written in: PostgreSQL is coloured as SQL, a Kubernetes file as YAML.
+ * Ids are stored in posts.code_language: never rename one.
+ */
+export const CODE_GROUPS = [
+  { id: 'code', name: 'Programming' },
+  { id: 'web', name: 'Web' },
+  { id: 'database', name: 'Database' },
+  { id: 'data', name: 'Data and configuration' },
+  { id: 'devops', name: 'DevOps' },
+  { id: 'other', name: 'Other' },
+] as const;
+export type CodeGroup = (typeof CODE_GROUPS)[number]['id'];
+
+const l = (id: string, name: string, aliases: string, group: CodeGroup, grammar: string | null) => ({ id, name, aliases: aliases.split(' ').filter(Boolean), group, grammar });
+export type CodeLanguage = ReturnType<typeof l>;
+
+export const CODE_LANGUAGES: readonly CodeLanguage[] = [
+  l('javascript', 'JavaScript', 'js node nodejs ecmascript mjs cjs', 'code', 'javascript'),
+  l('typescript', 'TypeScript', 'ts mts cts', 'code', 'typescript'),
+  l('python', 'Python', 'py python3 django flask', 'code', 'python'),
+  l('java', 'Java', 'jdk spring', 'code', 'java'),
+  l('c', 'C', 'h c99 c11', 'code', 'c'),
+  l('cpp', 'C++', 'cpp cplusplus cc hpp cxx', 'code', 'cpp'),
+  l('csharp', 'C#', 'cs csharp dotnet net', 'code', 'csharp'),
+  l('go', 'Go', 'golang', 'code', 'go'),
+  l('rust', 'Rust', 'rs', 'code', 'rust'),
+  l('php', 'PHP', 'php8 laravel', 'code', 'php'),
+  l('ruby', 'Ruby', 'rb rails', 'code', 'ruby'),
+  l('swift', 'Swift', 'ios swiftui', 'code', 'swift'),
+  l('kotlin', 'Kotlin', 'kt kts android', 'code', 'kotlin'),
+  l('dart', 'Dart', 'flutter', 'code', 'dart'),
+  l('scala', 'Scala', 'sc', 'code', 'scala'),
+  l('r', 'R', 'rlang rstats', 'code', 'r'),
+  l('matlab', 'MATLAB', 'm octave', 'code', 'matlab'),
+  l('julia', 'Julia', 'jl', 'code', 'julia'),
+  l('perl', 'Perl', 'pl pm', 'code', 'perl'),
+  l('lua', 'Lua', 'luajit', 'code', 'lua'),
+  l('elixir', 'Elixir', 'ex exs phoenix', 'code', 'elixir'),
+  l('erlang', 'Erlang', 'erl', 'code', 'erlang'),
+  l('haskell', 'Haskell', 'hs', 'code', 'haskell'),
+  l('clojure', 'Clojure', 'clj cljs clojurescript', 'code', 'clojure'),
+  l('fsharp', 'F#', 'fs fsharp dotnet', 'code', 'fsharp'),
+  l('ocaml', 'OCaml', 'ml', 'code', 'ocaml'),
+  l('groovy', 'Groovy', 'gradle jenkinsfile', 'code', 'groovy'),
+  l('objective-c', 'Objective-C', 'objc obj-c m', 'code', 'objective-c'),
+  l('vb', 'Visual Basic', 'vb vbnet vba dotnet', 'code', 'vb'),
+  l('asm', 'Assembly', 'asm nasm x86 masm', 'code', 'asm'),
+  l('abap', 'ABAP', 'sap', 'code', 'abap'),
+  l('ada', 'Ada', 'adb ads', 'code', 'ada'),
+  l('apex', 'Apex', 'salesforce', 'code', 'apex'),
+  l('applescript', 'AppleScript', 'osascript', 'code', 'applescript'),
+  l('autohotkey', 'AutoHotkey', 'ahk', 'code', 'ahk2'),
+  l('cobol', 'COBOL', 'cbl', 'code', 'cobol'),
+  l('coffeescript', 'CoffeeScript', 'coffee', 'code', 'coffee'),
+  l('common-lisp', 'Common Lisp', 'lisp cl', 'code', 'common-lisp'),
+  l('crystal', 'Crystal', 'cr', 'code', 'crystal'),
+  l('d', 'D', 'dlang', 'code', 'd'),
+  l('elm', 'Elm', '', 'code', 'elm'),
+  l('fortran', 'Fortran', 'f90 f95 f03', 'code', 'fortran-free-form'),
+  l('gdscript', 'GDScript', 'gd godot', 'code', 'gdscript'),
+  l('gleam', 'Gleam', '', 'code', 'gleam'),
+  l('mojo', 'Mojo', '', 'code', 'mojo'),
+  l('nim', 'Nim', '', 'code', 'nim'),
+  l('pascal', 'Pascal', 'delphi pas', 'code', 'pascal'),
+  l('prolog', 'Prolog', '', 'code', 'prolog'),
+  l('racket', 'Racket', 'rkt', 'code', 'racket'),
+  l('rescript', 'ReScript', 'res', 'code', 'rescript'),
+  l('scheme', 'Scheme', 'scm', 'code', 'scheme'),
+  l('stata', 'Stata', 'do', 'code', 'stata'),
+  l('tcl', 'Tcl', '', 'code', 'tcl'),
+  l('v', 'V', 'vlang', 'code', 'v'),
+  l('zig', 'Zig', '', 'code', 'zig'),
+  l('html', 'HTML', 'htm xhtml', 'web', 'html'),
+  l('css', 'CSS', 'stylesheet', 'web', 'css'),
+  l('scss', 'SCSS', '', 'web', 'scss'),
+  l('sass', 'Sass', '', 'web', 'sass'),
+  l('less', 'Less', '', 'web', 'less'),
+  l('jsx', 'JSX', 'react', 'web', 'jsx'),
+  l('tsx', 'TSX', 'react', 'web', 'tsx'),
+  l('vue', 'Vue', 'vuejs sfc', 'web', 'vue'),
+  l('svelte', 'Svelte', 'sveltekit', 'web', 'svelte'),
+  l('angular', 'Angular template', 'ng angular-html', 'web', 'angular-html'),
+  l('astro', 'Astro', '', 'web', 'astro'),
+  l('handlebars', 'Handlebars', 'hbs mustache', 'web', 'handlebars'),
+  l('jinja', 'Jinja', 'jinja2 nunjucks', 'web', 'jinja'),
+  l('liquid', 'Liquid', 'shopify', 'web', 'liquid'),
+  l('mdx', 'MDX', '', 'web', 'mdx'),
+  l('php-blade', 'Blade', 'laravel', 'web', 'blade'),
+  l('pug', 'Pug', 'jade', 'web', 'pug'),
+  l('razor', 'Razor', 'cshtml aspnet blazor', 'web', 'razor'),
+  l('erb', 'ERB', 'rails', 'web', 'erb'),
+  l('stylus', 'Stylus', 'styl', 'web', 'stylus'),
+  l('twig', 'Twig', 'symfony', 'web', 'twig'),
+  l('sql', 'SQL', 'ansi query', 'database', 'sql'),
+  l('postgresql', 'PostgreSQL', 'postgres psql pgsql supabase', 'database', 'sql'),
+  l('mysql', 'MySQL', 'mariadb', 'database', 'sql'),
+  l('sqlite', 'SQLite', 'sqlite3', 'database', 'sql'),
+  l('plsql', 'PL/SQL', 'oracle', 'database', 'plsql'),
+  l('tsql', 'T-SQL', 'tsql mssql sqlserver transact', 'database', 'sql'),
+  l('graphql', 'GraphQL', 'gql', 'database', 'graphql'),
+  l('mongodb', 'MongoDB query', 'mongo mql mongosh', 'database', 'javascript'),
+  l('cypher', 'Cypher', 'neo4j cql', 'database', 'cypher'),
+  l('kusto', 'Kusto', 'kql azure', 'database', 'kusto'),
+  l('prisma', 'Prisma', '', 'database', 'prisma'),
+  l('sparql', 'SPARQL', 'rdf', 'database', 'sparql'),
+  l('json', 'JSON', '', 'data', 'json'),
+  l('json5', 'JSON5', '', 'data', 'json5'),
+  l('jsonc', 'JSON with comments', 'jsonc tsconfig', 'data', 'jsonc'),
+  l('yaml', 'YAML', 'yml', 'data', 'yaml'),
+  l('toml', 'TOML', 'cargo', 'data', 'toml'),
+  l('xml', 'XML', 'xsd svg plist', 'data', 'xml'),
+  l('markdown', 'Markdown', 'md readme', 'data', 'markdown'),
+  l('csv', 'CSV', '', 'data', 'csv'),
+  l('ini', 'INI', 'cfg conf properties', 'data', 'ini'),
+  l('protobuf', 'Protocol Buffers', 'proto grpc', 'data', 'proto'),
+  l('dotenv', '.env', 'dotenv environment', 'data', 'dotenv'),
+  l('rst', 'reStructuredText', 'rst sphinx', 'data', 'rst'),
+  l('bash', 'Bash', 'sh', 'devops', 'shellscript'),
+  l('shell', 'Shell', 'sh zsh terminal console', 'devops', 'shellscript'),
+  l('powershell', 'PowerShell', 'ps ps1 pwsh', 'devops', 'powershell'),
+  l('dockerfile', 'Dockerfile', 'docker container', 'devops', 'docker'),
+  l('terraform', 'Terraform', 'tf tfvars', 'devops', 'terraform'),
+  l('hcl', 'HCL', 'hashicorp packer', 'devops', 'hcl'),
+  l('nginx', 'NGINX config', 'nginx.conf', 'devops', 'nginx'),
+  l('apache', 'Apache config', 'httpd htaccess', 'devops', 'apache'),
+  l('kubernetes', 'Kubernetes YAML', 'k8s kubectl manifest helm', 'devops', 'yaml'),
+  l('awk', 'AWK', 'gawk', 'devops', 'awk'),
+  l('batch', 'Batch file', 'bat cmd windows', 'devops', 'bat'),
+  l('bicep', 'Bicep', 'azure', 'devops', 'bicep'),
+  l('fish', 'Fish', '', 'devops', 'fish'),
+  l('nushell', 'Nushell', 'nu', 'devops', 'nushell'),
+  l('puppet', 'Puppet', '', 'devops', 'puppet'),
+  l('solidity', 'Solidity', 'sol ethereum evm', 'other', 'solidity'),
+  l('move', 'Move', 'sui aptos', 'other', 'move'),
+  l('vyper', 'Vyper', 'vy', 'other', 'vyper'),
+  l('wasm', 'WebAssembly', 'wat wast', 'other', 'wasm'),
+  l('latex', 'LaTeX', 'tex', 'other', 'latex'),
+  l('regex', 'Regex', 'regexp regular expression', 'other', 'regexp'),
+  l('makefile', 'Makefile', 'make mk', 'other', 'make'),
+  l('cmake', 'CMake', 'cmakelists', 'other', 'cmake'),
+  l('nix', 'Nix', 'nixos', 'other', 'nix'),
+  l('diff', 'Diff', 'patch git', 'other', 'diff'),
+  l('gherkin', 'Gherkin', 'cucumber feature bdd', 'other', 'gherkin'),
+  l('glsl', 'GLSL', 'shader opengl webgl', 'other', 'glsl'),
+  l('hlsl', 'HLSL', 'shader directx', 'other', 'hlsl'),
+  l('http', 'HTTP', 'request rest', 'other', 'http'),
+  l('mermaid', 'Mermaid', 'diagram mmd', 'other', 'mermaid'),
+  l('verilog', 'Verilog', 'hdl', 'other', 'verilog'),
+  l('systemverilog', 'SystemVerilog', 'sv hdl', 'other', 'system-verilog'),
+  l('vhdl', 'VHDL', 'hdl', 'other', 'vhdl'),
+  l('vim', 'Vim script', 'viml vimrc', 'other', 'viml'),
+  l('wgsl', 'WGSL', 'shader webgpu', 'other', 'wgsl'),
+  l('text', 'Plain text', 'txt plain none', 'other', null),
+];
+
+const byId = new Map(CODE_LANGUAGES.map((x) => [x.id, x]));
+export const codeLanguage = (id: string | null | undefined): CodeLanguage | undefined => byId.get(id ?? '');
+
+/** Best match first: the whole name or a short name, then how it starts, then a word or any part in it. */
+export function searchCodeLanguages(query: string): readonly CodeLanguage[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return CODE_LANGUAGES;
+  const rank = ({ id, name, aliases }: CodeLanguage): number => {
+    const n = name.toLowerCase();
+    if (n === q || id === q) return 0;
+    if (aliases.includes(q)) return 1;
+    if (n.startsWith(q)) return 2;
+    if (aliases.some((a) => a.startsWith(q))) return 3;
+    if (n.split(/[^a-z0-9+#]+/).some((w) => w.startsWith(q))) return 4;
+    return n.includes(q) ? 5 : 9;
+  };
+  return CODE_LANGUAGES.map((x) => ({ x, r: rank(x) })).filter(({ r }) => r < 9).sort((a, b) => a.r - b.r).map(({ x }) => x);
+}

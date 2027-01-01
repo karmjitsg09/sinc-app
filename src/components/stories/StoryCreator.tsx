@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Camera, Globe, ImagePlus, RefreshCw, Trash2, Type, Users, Video, X } from 'lucide-react';
-import { STORY_CAPTION_MAX_LENGTH, STORY_IMAGE_TYPES, STORY_VIDEO_TYPES, categoryLabel, validateStoryMedia } from '@sinc/shared';
+import { ArrowLeft, Camera, Globe, ImagePlus, Plus, RefreshCw, Trash2, Type, Users, Video, X } from 'lucide-react';
+import { STORY_CAPTION_MAX_LENGTH, STORY_IMAGE_TYPES, STORY_MAX_PHOTOS, STORY_VIDEO_TYPES, categoryLabel, storyMediaPath, validateStoryMedia } from '@sinc/shared';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { NO_EDIT, openPhoto, renderStory, type StoryLayer } from '../../lib/storyRender';
+import { NO_EDIT, openPhoto, renderStory, type PhotoEdit, type StoryLayer } from '../../lib/storyRender';
 import { classifyUpdateError, createUpdate, removeUpdateMedia, uploadUpdateMedia } from '../../lib/updatesService';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModal } from '../../lib/useModal';
@@ -19,8 +19,17 @@ import StoryStage from './StoryStage';
 
 const ACCEPT = [...STORY_IMAGE_TYPES, ...STORY_VIDEO_TYPES].join(',');
 
+/** One photo with what was done to it. `thumb` is the photo as it came. */
+interface Photo {
+  id: string;
+  photo: HTMLCanvasElement;
+  thumb: string;
+  edit: PhotoEdit;
+  layers: StoryLayer[];
+}
+
 type Media =
-  | { kind: 'photo'; photo: HTMLCanvasElement }
+  | { kind: 'photo'; photos: Photo[] }
   | { kind: 'video'; file: File; url: string; seconds: number | null }
   | { kind: 'text' };
 
@@ -35,9 +44,18 @@ function videoLength(url: string): Promise<number | null> {
   });
 }
 
+/** A small picture for the row of photos. */
+function thumbOf(photo: HTMLCanvasElement): string {
+  const small = document.createElement('canvas');
+  const scale = 144 / Math.min(photo.width, photo.height);
+  small.width = small.height = 144;
+  small.getContext('2d')!.drawImage(photo, (144 - photo.width * scale) / 2, (144 - photo.height * scale) / 2, photo.width * scale, photo.height * scale);
+  return small.toDataURL('image/jpeg', 0.7);
+}
+
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-/** Make a story: choose a photo or video, edit it, then add a caption and topic and publish. Mount it to open it. */
+/** Make an update: choose photos or a video, edit each photo, then add a caption and topic and publish. Mount it to open it. */
 export default function StoryCreator({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -47,8 +65,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   const [step, setStep] = useState<'pick' | 'edit' | 'details'>('pick');
   const [media, setMedia] = useState<Media | null>(null);
   const [opening, setOpening] = useState(false);
-  const [edit, setEdit] = useState(NO_EDIT);
-  const [layers, setLayers] = useState<StoryLayer[]>([]);
+  const [shown, setShown] = useState(0); // which photo is on the stage
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('crop');
   const [caption, setCaption] = useState('');
@@ -68,6 +85,18 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   const videoCamera = useRef<HTMLInputElement>(null);
   const publishing = useRef(false);
   const upload = useRef<AbortController | null>(null);
+  const replacing = useRef(false);
+
+  const photos = media?.kind === 'photo' ? media.photos : [];
+  const current = photos[shown] as Photo | undefined;
+  const change = (part: (photo: Photo) => Partial<Photo>) =>
+    setMedia((m) => (m?.kind === 'photo' ? { kind: 'photo', photos: m.photos.map((p, i) => (i === shown ? { ...p, ...part(p) } : p)) } : m));
+  const setEdit = useCallback<React.Dispatch<React.SetStateAction<PhotoEdit>>>((next) => changeRef.current((p) => ({ edit: typeof next === 'function' ? next(p.edit) : next })), []);
+  const setLayers = useCallback<React.Dispatch<React.SetStateAction<StoryLayer[]>>>((next) => changeRef.current((p) => ({ layers: typeof next === 'function' ? next(p.layers) : next })), []);
+  const changeRef = useRef(change);
+  useLayoutEffect(() => {
+    changeRef.current = change;
+  });
 
   const hasDraft = media?.kind === 'photo' || media?.kind === 'video' || !!caption.trim();
   const close = () => {
@@ -78,10 +107,10 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   useModal(true, panel, close);
 
   // The button that was pressed is gone on the next screen, so the keyboard goes to its title.
-  const shown = useRef(step);
+  const lastStep = useRef(step);
   useEffect(() => {
-    if (shown.current !== step) heading.current?.focus();
-    shown.current = step;
+    if (lastStep.current !== step) heading.current?.focus();
+    lastStep.current = step;
   }, [step]);
 
   const videoUrl = media?.kind === 'video' ? media.url : null;
@@ -97,11 +126,16 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasDraft]);
 
-  const open = async (file?: File) => {
+  /** Photos are added to the ones there are, or take the place of the one on the stage. A video is an update of its own. */
+  const open = async (files: File[], replace = false) => {
+    const [file] = files;
     if (!file || busy || opening) return;
     setError('');
-    const problem = validateStoryMedia(file);
+    const problem = files.map((f) => validateStoryMedia(f)).find(Boolean);
     if (problem) return setError(problem);
+    const kept = replace ? photos.length - 1 : photos.length;
+    if (files.some((f) => f.type.startsWith('video/')) && (files.length > 1 || kept > 0)) return setError('A video is published on its own. Choose one video, or only photos.');
+    if (kept + files.length > STORY_MAX_PHOTOS) return setError(`An update can have up to ${STORY_MAX_PHOTOS} photos.`);
     setOpening(true);
     try {
       if (file.type.startsWith('video/')) {
@@ -117,11 +151,17 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
         }
         setStep('details');
       } else {
-        const photo = await openPhoto(file).catch(() => {
-          throw new Error(/hei[cf]/.test(file.type) ? 'This browser cannot open HEIC photos. Save it as a JPEG, or post it from your phone.' : 'That photo could not be opened. It may be damaged.');
-        });
-        setMedia({ kind: 'photo', photo });
-        setEdit(NO_EDIT);
+        const added: Photo[] = [];
+        for (const f of files) {
+          const photo = await openPhoto(f, kept + files.length > 1 ? 2560 : 4096).catch(() => {
+            throw new Error(/hei[cf]/.test(f.type) ? 'This browser cannot open HEIC photos. Save it as a JPEG, or post it from your phone.' : `${files.length > 1 ? `“${f.name}”` : 'That photo'} could not be opened. It may be damaged.`);
+          });
+          added.push({ id: crypto.randomUUID(), photo, thumb: thumbOf(photo), edit: NO_EDIT, layers: [] });
+        }
+        const at = replace ? shown : photos.length;
+        setMedia({ kind: 'photo', photos: [...photos.slice(0, at), ...added, ...photos.slice(at + (replace ? 1 : 0))] });
+        setShown(at);
+        setSelected(null);
         setTool('crop');
         setStep('edit');
       }
@@ -131,12 +171,29 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     setOpening(false);
   };
   const picked = (e: React.ChangeEvent<HTMLInputElement>) => {
-    void open(e.target.files?.[0]);
+    void open([...(e.target.files ?? [])], replacing.current);
     e.target.value = '';
   };
+  const choose = (input: React.RefObject<HTMLInputElement | null>, replace = false) => {
+    replacing.current = replace;
+    input.current?.click();
+  };
+  const show = (i: number) => {
+    setShown(i);
+    setSelected(null);
+  };
+  /** Takes away the photo on the stage, or the video. Without anything left, back to choosing. */
   const removeMedia = () => {
+    setSelected(null);
+    if (photos.length > 1) {
+      setMedia({ kind: 'photo', photos: photos.filter((_, i) => i !== shown) });
+      return setShown(Math.min(shown, photos.length - 2));
+    }
+    startOver();
+  };
+  const startOver = () => {
     setMedia(null);
-    setLayers([]);
+    setShown(0);
     setSelected(null);
     setError('');
     setStep('pick');
@@ -146,7 +203,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     if (layer) setTool(layer.kind);
   };
   const toDetails = () => {
-    setLayers((all) => all.filter((l) => l.text.trim()));
+    setMedia({ kind: 'photo', photos: photos.map((p) => ({ ...p, layers: p.layers.filter((l) => l.text.trim()) })) });
     setSelected(null);
     setStep('details');
   };
@@ -155,7 +212,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     if (!media || opening || publishing.current) return;
     setError('');
     if (!user?.id) return setError('Sign in again before posting.');
-    if (media.kind === 'text' && !caption.trim()) return setError('Write something for your story first.');
+    if (media.kind === 'text' && !caption.trim()) return setError('Write something for your update first.');
     if (!topic) {
       setTopicError(TOPIC_NEEDED);
       return setTopicOpen(true);
@@ -165,14 +222,20 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     setBusy(true);
     const stop = new AbortController();
     upload.current = stop;
-    let path: string | null = null;
+    const paths: string[] = [];
     try {
       if (!(await terms.ensureAccepted(user.id))) return;
       setProgress(0);
       const id = crypto.randomUUID();
       if (media.kind !== 'text') {
-        const file = media.kind === 'photo' ? await renderStory(media.photo, edit, layers, family) : media.file;
-        path = await uploadUpdateMedia(file, user.id, id, setProgress, stop.signal);
+        const total = photos.length || 1;
+        for (let i = 0; i < total; i++) {
+          const file = media.kind === 'photo' ? await renderStory(photos[i].photo, photos[i].edit, photos[i].layers, family) : media.file;
+          stop.signal.throwIfAborted();
+          // Noted before it starts, so a file that arrived just as the upload was stopped is removed as well.
+          paths.push(storyMediaPath(user.id, id, media.kind === 'photo' ? `${i + 1}-photo.jpg` : file.name));
+          await uploadUpdateMedia(file, paths[i], user.id, (done) => setProgress((i + Math.min(done, 0.99)) / total), stop.signal);
+        }
       }
       stop.signal.throwIfAborted();
       setProgress(1);
@@ -181,20 +244,20 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
         userId: user.id,
         categoryId: topic,
         content: caption.trim(),
-        mediaUrl: path,
+        media: paths,
         mediaType: { photo: 'image', video: 'video', text: 'none' }[media.kind],
       });
       if (failed) throw failed;
-      toast.success('Your story is published');
+      toast.success('Your update is published');
       onPosted();
       onClose();
     } catch (err: any) {
-      if (path) await removeUpdateMedia(path, user.id);
+      if (paths.length) await removeUpdateMedia(paths, user.id);
       if (err?.name === 'AbortError') return;
       console.error('[StoryCreator] Publish error:', err);
       const type = classifyUpdateError(err);
       if (err?.hint === 'blocked_terms' || String(err?.message).includes('not allowed on SINC')) setError(err.message);
-      else setError(type === 'authentication' ? 'Sign in again before posting.' : type === 'network' ? 'The connection was lost. Your story is still here: try again.' : 'Your story could not be published. Try again.');
+      else setError(type === 'authentication' ? 'Sign in again before posting.' : type === 'network' ? 'The connection was lost. Your update is still here: try again.' : 'Your update could not be published. Try again.');
     } finally {
       publishing.current = false;
       setBusy(false);
@@ -202,8 +265,8 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     }
   };
 
-  const title = step === 'pick' ? 'New story' : step === 'edit' ? 'Edit photo' : 'Review and publish';
-  const back = step === 'details' && media?.kind === 'photo' ? () => setStep('edit') : step === 'pick' ? null : () => (media?.kind === 'text' ? setStep('pick') : removeMedia());
+  const title = step === 'pick' ? 'New update' : step === 'edit' ? (photos.length > 1 ? 'Edit photos' : 'Edit photo') : 'Review and publish';
+  const back = step === 'details' && media?.kind === 'photo' ? () => setStep('edit') : step === 'pick' ? null : () => (media?.kind === 'text' ? setStep('pick') : photos.length > 1 ? setConfirmDiscard(true) : startOver());
   const percent = Math.round((progress ?? 0) * 100);
 
   return createPortal(
@@ -225,15 +288,15 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
           if (!e.dataTransfer.types.includes('Files')) return;
           e.preventDefault();
           setDragging(false);
-          void open(e.dataTransfer.files[0]);
+          void open([...e.dataTransfer.files]);
         }}
         onPaste={(e) => {
           if (!e.clipboardData.files.length) return;
           e.preventDefault();
-          void open(e.clipboardData.files[0]);
+          void open([...e.clipboardData.files]);
         }}
       >
-        <input ref={picker} type="file" accept={ACCEPT} hidden onChange={picked} data-testid="story-file" />
+        <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={picked} data-testid="story-file" />
         <input ref={photoCamera} type="file" accept="image/*" capture="environment" hidden onChange={picked} />
         <input ref={videoCamera} type="file" accept="video/*" capture="environment" hidden onChange={picked} />
 
@@ -247,18 +310,18 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
           <div className="story-pick">
             <div className="story-pick-zone">
               <ImagePlus size={40} strokeWidth={1.5} aria-hidden="true" />
-              <strong>{dragging ? 'Drop it here' : opening ? 'Opening…' : 'Add a photo or video'}</strong>
-              {!hasCamera && <span>Drag it here, paste it, or choose a file.</span>}
+              <strong>{dragging ? 'Drop it here' : opening ? 'Opening…' : 'Add photos or a video'}</strong>
+              {!hasCamera && <span>Drag them here, paste them, or choose files.</span>}
               <div className="story-pick-actions">
-                <button type="button" className="sinc-btn sinc-btn-primary" data-autofocus onClick={() => picker.current?.click()} disabled={opening}>{hasCamera ? 'Choose from gallery' : 'Choose file'}</button>
+                <button type="button" className="sinc-btn sinc-btn-primary" data-autofocus onClick={() => choose(picker)} disabled={opening}>{hasCamera ? 'Choose from gallery' : 'Choose files'}</button>
                 {hasCamera && (
                   <>
-                    <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => photoCamera.current?.click()} disabled={opening}><Camera size={17} aria-hidden="true" /> Take photo</button>
-                    <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => videoCamera.current?.click()} disabled={opening}><Video size={17} aria-hidden="true" /> Record video</button>
+                    <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => choose(photoCamera)} disabled={opening}><Camera size={17} aria-hidden="true" /> Take photo</button>
+                    <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => choose(videoCamera)} disabled={opening}><Video size={17} aria-hidden="true" /> Record video</button>
                   </>
                 )}
               </div>
-              <small>JPEG, PNG, WebP or HEIC. MP4, MOV or WebM up to 60 seconds. 50 MB at most.</small>
+              <small>Up to {STORY_MAX_PHOTOS} photos (JPEG, PNG, WebP or HEIC), or one video (MP4, MOV or WebM, up to 60 seconds). 50 MB each at most.</small>
             </div>
             {error && <p className="story-composer-error" role="alert">{error}</p>}
             <button
@@ -272,14 +335,14 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
               disabled={opening}
             >
               <Type size={20} aria-hidden="true" />
-              <span><strong>Write a text story</strong>Share a thought without a photo</span>
+              <span><strong>Write a text update</strong>Share a thought without a photo</span>
             </button>
           </div>
         ) : (
           <>
             <div className="story-stage">
               <div className="story-frame">
-                {media.kind === 'photo' && <StoryStage photo={media.photo} edit={edit} layers={layers} selected={selected} editable={step === 'edit'} family={family} onEdit={setEdit} onLayers={setLayers} onSelect={select} />}
+                {current && <StoryStage key={current.id} photo={current.photo} edit={current.edit} layers={current.layers} selected={selected} editable={step === 'edit'} family={family} onEdit={setEdit} onLayers={setLayers} onSelect={select} />}
                 {media.kind === 'video' && <video src={media.url} controls playsInline aria-label="Your video" />}
                 {media.kind === 'text' && <div className="story-viewer-text">{caption || <span className="story-text-empty">Your words appear here</span>}</div>}
                 {step === 'details' && (
@@ -294,16 +357,31 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
 
             <div className="story-side">
               <div className="story-side-body">
+                {current && (
+                  <ol className="story-photos" aria-label="Photos in this update">
+                    {photos.map((p, i) => (
+                      <li key={p.id}>
+                        <button type="button" aria-pressed={i === shown} aria-label={`Photo ${i + 1} of ${photos.length}`} onClick={() => show(i)} disabled={busy}>
+                          <img src={p.thumb} alt="" />
+                          {photos.length > 1 && <span aria-hidden="true">{i + 1}</span>}
+                        </button>
+                      </li>
+                    ))}
+                    {photos.length < STORY_MAX_PHOTOS && (
+                      <li><button type="button" className="story-photos-add" aria-label="Add photos" onClick={() => choose(picker)} disabled={busy || opening}><Plus size={20} aria-hidden="true" /></button></li>
+                    )}
+                  </ol>
+                )}
                 {media.kind !== 'text' && (
                   <div className="story-media-row">
                     {media.kind === 'video' && <span>{media.seconds ? `${clock(media.seconds)} · ` : ''}{(media.file.size / 1024 / 1024).toFixed(1)} MB</span>}
-                    <button type="button" onClick={() => picker.current?.click()} disabled={busy || opening}><RefreshCw size={15} aria-hidden="true" /> Replace</button>
+                    <button type="button" onClick={() => choose(picker, media.kind === 'photo')} disabled={busy || opening}><RefreshCw size={15} aria-hidden="true" /> Replace</button>
                     <button type="button" onClick={removeMedia} disabled={busy || opening}><Trash2 size={15} aria-hidden="true" /> Remove</button>
                   </div>
                 )}
 
-                {step === 'edit' && media.kind === 'photo' ? (
-                  <PhotoTools tool={tool} onTool={setTool} photo={media.photo} edit={edit} onEdit={setEdit} layers={layers} onLayers={setLayers} selected={selected} onSelect={select} />
+                {step === 'edit' && current ? (
+                  <PhotoTools tool={tool} onTool={setTool} photo={current.photo} edit={current.edit} onEdit={setEdit} layers={current.layers} onLayers={setLayers} selected={selected} onSelect={select} />
                 ) : (
                   <>
                     <label className="story-caption-field">
@@ -357,11 +435,11 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
                 ) : step === 'edit' ? (
                   <button type="button" className="sinc-btn sinc-btn-primary" onClick={toDetails}>Next</button>
                 ) : (
-                  <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => void publish()} disabled={opening}>{opening ? 'Opening…' : 'Publish Story'}</button>
+                  <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => void publish()} disabled={opening}>{opening ? 'Opening…' : 'Publish Update'}</button>
                 )}
               </footer>
             </div>
-            {dragging && <div className="composer-drop">Drop it to replace this one</div>}
+            {dragging && <div className="composer-drop">{current ? 'Drop photos to add them' : 'Drop it to replace this one'}</div>}
           </>
         )}
       </div>
@@ -371,7 +449,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
         open={confirmDiscard}
         onClose={() => setConfirmDiscard(false)}
         tone="danger"
-        title="Discard this story?"
+        title="Discard this update?"
         description="What you made here will be lost."
         footer={
           <>

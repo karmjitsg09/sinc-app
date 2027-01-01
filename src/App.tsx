@@ -114,6 +114,8 @@ function AppContent() {
   }, []);
 
   const [activeTab, setActiveTab] = useState(initialRoute.tab || 'home');
+  // What the search page starts with. Another number starts it anew.
+  const [searchFor, setSearchFor] = useState({ query: '', number: 0 });
   const [linkedStoryId, setLinkedStoryId] = useState(initialRoute.activeStoryId ?? null);
 
   const handleNavigateToReturnUrl = useCallback((url: string) => {
@@ -678,6 +680,7 @@ function AppContent() {
     } else if (tabId === 'notifications') {
       pushRoute({ tab: 'notifications' });
     } else if (tabId === 'search') {
+      setSearchFor((last) => ({ ...last, query: '' }));
       pushRoute({ tab: 'search' });
     } else if (tabId === 'settings') {
       pushRoute({ tab: 'settings' });
@@ -917,6 +920,8 @@ function AppContent() {
       case 'search':
         return (
           <Search
+            key={searchFor.number}
+            initialQuery={searchFor.query}
             onSelectDomain={(domain) => {
               setActiveDomainId(domain.id);
               setActiveTab('domains');
@@ -1224,7 +1229,10 @@ function AppContent() {
           setDomainSubView('domain');
           pushRoute({ tab: 'domains', domainSubView: 'domain', activeDomainId: domain.id });
         }}
-        onFullSearch={() => handleTabChange('search')}
+        onFullSearch={(query) => {
+          handleTabChange('search');
+          setSearchFor((last) => ({ query, number: last.number + 1 }));
+        }}
       />
 
       {/* Main Persistent Layout: Full Left Menu + Floating Vertical Rail + Viewport + Floating Bottom Nav */}

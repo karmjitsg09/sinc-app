@@ -119,8 +119,10 @@ test('shared content is recognised, and nothing else is', () => {
   assert.equal(m.parseShared(`${site}/post/not-an-id`, site), null);
   assert.equal(m.parseShared(`Shared a story\n${site}/profile/${id}`, site), null);
   assert.deepEqual(m.parseAppLink(`${site}/story/${id}?until=9999-99-99T99`, site), { kind: 'story', id });
+  assert.deepEqual(m.parseAppLink(`${site}/update/${id}`, site), { kind: 'story', id });
+  assert.equal(m.sharedUrl({ kind: 'story', id }, site), `${site}/update/${id}`);
   const story = msg('x', 1, { content: m.sharedMessage({ kind: 'story', id, until }, site) });
-  assert.equal(m.messageText(story), 'Shared a story');
+  assert.equal(m.messageText(story), 'Shared an update');
   assert.equal(m.isEditable(story, 'me'), false);
   assert.equal(m.isEditable(msg('x', 1, { content: 'Shared a story with my sister' }), 'me'), true);
 });

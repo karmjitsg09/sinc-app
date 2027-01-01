@@ -264,7 +264,7 @@ try {
   const pages = {
     feed: '/', search: '/search?q=qa_theme', domains: '/domains', domain: '/domains/tech', messages: '/messages', chat: `/messages/${chat}`, notifications: '/notifications', saved: '/saved',
     post: `/post/${post}`, profile: '/profile', friend: `/profile/${friend.id}`, menu: '/profile/menu', details: '/profile/details', experience: '/profile/experience', education: '/profile/education', projects: '/profile/projects',
-    certifications: '/profile/certifications', achievements: '/profile/achievements', updates: '/profile/item-updates', settings, story: `/story/${story}`, legal: '/legal', privacy: '/privacy', cookies: '/cookie-preferences', licences: '/open-source-licenses',
+    certifications: '/profile/certifications', achievements: '/profile/achievements', updates: '/profile/item-updates', settings, story: `/update/${story}`, legal: '/legal', privacy: '/privacy', cookies: '/cookie-preferences', licences: '/open-source-licenses',
   };
   const out = { login: '/login', signup: '/signup', forgot: '/forgot-password', terms: '/terms' };
   // Where it is, how it is opened, and what has to be on screen before the colours are read.
@@ -283,9 +283,9 @@ try {
     account: ['/settings?section=account', () => {}, title('Delete account')],
     privacy: ['/settings?section=privacy', () => {}, title('Blocked accounts')],
     push: ['/settings?section=notifications', () => {}, title('What to notify you about')],
-    help: ['/settings?section=help', (p) => p.getByText('How do I share a story?').click(), title('Common questions')],
+    help: ['/settings?section=help', (p) => p.getByText('How do I share an update?').click(), title('Common questions')],
     policies: ['/settings?section=legal', () => {}, title('Core Policies')],
-    story: ['/', (p) => p.getByRole('button', { name: 'Add story' }).click(), dialog],
+    story: ['/', (p) => p.getByRole('button', { name: 'Create update' }).click(), dialog],
     topics: ['/', async (p) => { await p.getByRole('button', { name: "What's on your mind?" }).click(); await p.getByRole('form', { name: 'New post' }).getByRole('button', { name: /^Topic/ }).click(); }, (p) => p.getByLabel('Search topics')],
   };
   const sizes = { phone: { width: 390, height: 844 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1440, height: 900 } };

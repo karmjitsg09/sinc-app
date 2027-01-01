@@ -120,7 +120,7 @@ export function OverviewPage() {
   const steps = d.over_time[unit];
   const activity: [string, number][] = [
     ['Members seen today', d.seen.today], ['Seen in 7 days', d.seen.week], ['Seen in 30 days', d.seen.month], ['Comments', d.totals.comments],
-    ['Likes', d.totals.likes], ['Messages', d.totals.messages], ['Stories live now', d.totals.stories], ['Suspended now', d.suspended],
+    ['Likes', d.totals.likes], ['Messages', d.totals.messages], ['Updates live now', d.totals.stories], ['Suspended now', d.suspended],
   ];
   return (
     <div className="adm-overview">

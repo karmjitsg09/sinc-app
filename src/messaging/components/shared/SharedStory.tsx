@@ -42,7 +42,7 @@ function StoryCard({ story, place }: { story: UpdateRecord; place: ChatPlace }) 
     return true;
   };
   return (
-    <article className="share-card is-portrait is-story" aria-label={`Story by ${name}`}>
+    <article className="share-card is-portrait is-story" aria-label={`Update by ${name}`}>
       <Creator id={story.user_id} name={name} username={story.profile?.username ?? ''} avatar={story.profile?.avatar_url} onOpen={() => openProfile({ id: story.user_id }, place)} />
       <div
         className="share-card-media"
@@ -53,14 +53,14 @@ function StoryCard({ story, place }: { story: UpdateRecord; place: ChatPlace }) 
         }}
       >
         {!source ? (
-          <button type="button" className="share-card-story-text" onClick={open} aria-label={`Open the story by ${name}`}><span>{story.content}</span></button>
+          <button type="button" className="share-card-story-text" onClick={open} aria-label={`Open the update by ${name}`}><span>{story.content}</span></button>
         ) : story.media_type === 'video' ? (
-          <VideoPoster source={source} url={media.data} label={`Play the story by ${name}`} onExpired={() => void renew()} onMeasured={setRatio} onPlay={open} />
+          <VideoPoster source={source} url={media.data} label={`Play the update by ${name}`} onExpired={() => void renew()} onMeasured={setRatio} onPlay={open} />
         ) : (
-          <Picture source={source} url={media.isError ? '' : media.data} fit="contain" alt={`Story by ${name}`} onExpired={renew} onOpen={open} />
+          <Picture source={source} url={media.isError ? '' : media.data} fit="contain" alt={`Update by ${name}`} onExpired={renew} onOpen={open} />
         )}
       </div>
-      <Details text={source ? story.content ?? undefined : undefined} action="View story" type={storyTimeLeft(story.expires_at)} onOpen={open} />
+      <Details text={source ? story.content ?? undefined : undefined} action="View update" type={storyTimeLeft(story.expires_at)} onOpen={open} />
     </article>
   );
 }
@@ -68,9 +68,9 @@ function StoryCard({ story, place }: { story: UpdateRecord; place: ChatPlace }) 
 export default function SharedStory({ id, until, place }: { id: string; until?: string; place: ChatPlace }) {
   const story = useQuery({ queryKey: ['messaging-shared-story', id], queryFn: () => getSharedStory(id), staleTime: 5 * 60_000 });
   const ended = usePassed(story.data?.expires_at ?? until);
-  if (ended) return <Notice icon={<Clock size={20} />} title="This story has ended" text="Stories can be seen for 24 hours." />;
+  if (ended) return <Notice icon={<Clock size={20} />} title="This update has ended" text="Updates can be seen for 24 hours." />;
   if (story.isPending) return <CardLoading portrait />;
-  if (story.isError && !story.data) return <Notice icon={<WifiOff size={20} />} title="This story did not load" text="Check your connection." onRetry={() => void story.refetch()} />;
-  if (!story.data) return <Notice icon={<CircleDashed size={20} />} title="Story unavailable" text="It was deleted, or it is not shared with you." />;
+  if (story.isError && !story.data) return <Notice icon={<WifiOff size={20} />} title="This update did not load" text="Check your connection." onRetry={() => void story.refetch()} />;
+  if (!story.data) return <Notice icon={<CircleDashed size={20} />} title="Update unavailable" text="It was deleted, or it is not shared with you." />;
   return <StoryCard story={story.data} place={place} />;
 }

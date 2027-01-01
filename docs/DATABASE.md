@@ -43,6 +43,8 @@ migrate and push scripts are deliberately disabled.
 | `20261229000006_hub_membership.sql` | Applied to the hosted project on 28 December 2026. Only members of a hub (`profiles.domains`) write in its channels. |
 | `20261230000001_verification_system.sql` | Applied to the hosted project on 28 December 2026. Verified badge: statuses, add-only history, automatic sending, role `verification_team`. See [ADMIN-CONSOLE.md](ADMIN-CONSOLE.md#verified-badge). |
 | `20270101000001_comment_threads.sql` | Applied to the hosted project on 1 January 2027. Replies (`post_comments.parent_id`, one level), `comment_likes`, `edited_at` on posts and comments, notifications for replies. Adds only. |
+| `20270102000001_update_photos.sql` | **Not applied to the hosted project yet.** `updates.more_media`: up to nine more photos in one update. Adds only. |
+| `20270102000002_search_queue.sql` | **Not applied to the hosted project yet.** The list of changes the search index still has to be told. Adds only. See [SEARCH.md](SEARCH.md). |
 
 ## Hosted project
 

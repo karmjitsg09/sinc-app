@@ -39,7 +39,7 @@ export const REPORT_TARGET_LABEL: Record<ReportTargetType, string> = {
   profile: 'profile',
   message: 'message',
   domain_message: 'message',
-  update: 'story',
+  update: 'update',
 };
 
 /** Maps database errors from content_reports to plain language. */

@@ -74,7 +74,7 @@ export function StoriesTray() {
       <PressableScale
         onPress={() => (mine ? open(mine) : router.push('/story-compose'))}
         accessibilityRole="button"
-        accessibilityLabel={mine ? `Your story, ${mine.stories.length} posted` : 'Add to your story'}
+        accessibilityLabel={mine ? `Your updates, ${mine.stories.length} posted` : 'Create an update'}
         scaleTo={0.94}
       >
         <Ring unseen={false} dashed={!mine}>
@@ -84,7 +84,7 @@ export function StoriesTray() {
       <PressableScale
         onPress={() => router.push('/story-compose')}
         accessibilityRole="button"
-        accessibilityLabel="Create a story"
+        accessibilityLabel="Create an update"
         hitSlop={10}
         bg={t.c.brand}
         pressedBg={t.c.brandHover}
@@ -93,7 +93,7 @@ export function StoriesTray() {
       >
         <Ionicons name="add" size={15} color="#fff" />
       </PressableScale>
-      {label('Your story', true)}
+      {label('Your updates', true)}
     </View>
   );
 
@@ -103,7 +103,7 @@ export function StoriesTray() {
       data={q.isPending ? [] : others}
       keyExtractor={(g) => g.userId}
       showsHorizontalScrollIndicator={false}
-      accessibilityLabel="Stories"
+      accessibilityLabel="Updates"
       style={{ marginHorizontal: -t.space[4] }}
       contentContainerStyle={{ paddingHorizontal: t.space[4], gap: t.space[3] }}
       ListHeaderComponent={<View style={{ marginRight: t.space[3] }}>{yourStory}</View>}
@@ -112,7 +112,7 @@ export function StoriesTray() {
           <PressableScale
             onPress={() => open(item)}
             accessibilityRole="button"
-            accessibilityLabel={`${item.author?.name ?? 'Member'}, ${item.stories.length} ${item.stories.length === 1 ? 'story' : 'stories'}${item.unseen ? ', new' : ''}`}
+            accessibilityLabel={`${item.author?.name ?? 'Member'}, ${item.stories.length} ${item.stories.length === 1 ? 'update' : 'updates'}${item.unseen ? ', new' : ''}`}
             scaleTo={0.94}
           >
             <Ring unseen={item.unseen}>

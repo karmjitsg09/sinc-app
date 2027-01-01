@@ -12,7 +12,7 @@ export default function AboutPage() {
 
       <h2>What you can do here</h2>
       <ul>
-        <li>Share posts and stories with photos, videos, links and code, each under a topic so the right people find them.</li>
+        <li>Share posts and updates with photos, videos, links and code, each under a topic so the right people find them.</li>
         <li>Show your projects, experience, education and achievements on your profile.</li>
         <li>Join domain communities and talk in their channels.</li>
         <li>Follow people and message them directly.</li>

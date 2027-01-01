@@ -38,7 +38,7 @@ export function WordsPage() {
 
   return (
     <>
-      <PageHead title="Blocked words" intro="Posts, comments, stories and channel messages with these words are refused. Private messages are not checked.">
+      <PageHead title="Blocked words" intro="Posts, comments, updates and channel messages with these words are refused. Private messages are not checked.">
         <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => { setTerm(search.trim()); setAdding(true); }}><Plus size={18} aria-hidden /> Add a word</button>
       </PageHead>
       <div className="adm-filters is-open" role="search">

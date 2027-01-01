@@ -1,12 +1,14 @@
 # Stories (Updates): implementation
 
+Members only ever see the word **Updates** (since January 2027, also in addresses: `/update/<id>`; old `/story/<id>` links lead there). The code keeps its older names (`story…`).
+
 In SINC, **Updates are the Stories feature**: 24-hour posts shown as a tray of avatars at the top of Home. The website already stored them in `public.updates`. This work completes the feature on web and builds it natively on mobile, on the same tables, rather than adding a second, overlapping feature. See also [UPDATES-IMPLEMENTATION.md](UPDATES-IMPLEMENTATION.md).
 
 ## Data model
 
 | Object | Purpose |
 |---|---|
-| `public.updates` | One story: `user_id`, `category_id` (topic), `content` (caption, ≤ 500), `media_url` (storage path), `media_type` (`none`/`image`/`video`), `created_at`, `expires_at` |
+| `public.updates` | One story: `user_id`, `category_id` (topic), `content` (caption, ≤ 500), `media_url` (storage path), `more_media` (up to nine more photos, in order), `media_type` (`none`/`image`/`video`), `created_at`, `expires_at` |
 | `public.update_views` | One row per viewer per story (`unique (update_id, viewer_id)`): seen state on every device, and the author's viewer list |
 | `storage` bucket `updates-media` | **Private**. Objects at `updates/<author_id>/<story_id>/<file>`; 50 MB; JPEG/PNG/WebP/HEIC/MP4/MOV/WebM |
 | `profiles.community_terms_accepted_at` | Explicit acceptance of the Terms and Community Guidelines; required before posting |
@@ -44,7 +46,7 @@ Tests: `tests/db/rls_stories.sql` covers the following, and passes:
 | Styles | `src/styles/stories.css` |
 
 **Tray.**
-- "Your story" comes first: add, or view yours, with a separate + badge.
+- "Your update" comes first: add, or view yours, with a separate + badge.
 - Then people with unseen stories (brand gradient ring), then seen ones (quiet ring).
 - Topic filter, skeletons while loading, horizontal scroll with snap.
 - Refreshes live through realtime, and when the next story expires.
@@ -57,14 +59,12 @@ Tests: `tests/db/rls_stories.sql` covers the following, and passes:
 - If saving fails after upload, the uploaded media is removed again.
 
 **Viewer:**
-- Segmented progress bars.
-- Click the left third to go back, anywhere else to go forward.
-- Hold to pause; `←`/`→`, `Space` (pause), `M` (mute), `Esc` (close).
-- Mute toggle for video; "Paused" indicator.
-- Creator, time posted, topic and time left (for the author).
+- Fills the window. One page per photo, video or text, and the pages scroll up and down and snap into place: wheel, touch, `↑`/`↓`, `PageUp`/`PageDown`, `Space`, or the buttons at the side. Nothing moves on by itself.
+- A button at the bottom says what comes next ("Photo 2 of 3", "4 more updates").
+- Only the pages around the one on screen are loaded; signed links are kept for 30 minutes.
+- Videos play while on screen; `M` mutes, `Esc` closes.
 - Author: viewer list and delete (with confirmation). Others: report and block.
-- Expired or unavailable media is handled with a message and Next.
-- Scroll is locked while open; reduced-motion users get no entrance animation.
+- A file that did not load can be tried again. Reduced-motion users get no smooth scrolling.
 
 ## Mobile (Expo, iOS + Android)
 
@@ -78,7 +78,7 @@ Tests: `tests/db/rls_stories.sql` covers the following, and passes:
 
 **Viewer:**
 - Full-screen modal with a light status bar (hidden on iOS) and safe-area insets.
-- Gestures (React Native Gesture Handler v3): tap right or left, hold to pause, swipe down to close (the card follows your finger and scales), swipe sideways to jump between people.
+- Gestures (React Native Gesture Handler v3): swipe up or tap right for the next photo or update, swipe down or tap left for the one before (swiping down on the first one closes), hold to pause, swipe sideways to jump between people.
 - Progress runs on Reanimated, timed for images and text, driven by playback for video (expo-video) with a mute toggle.
 - The viewer order is frozen for the session, so realtime refreshes don't reshuffle it.
 

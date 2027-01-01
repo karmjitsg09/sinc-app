@@ -152,6 +152,14 @@
 .story-side-body { flex: 1; display: grid; align-content: start; gap: 18px; min-height: 0; padding: 4px 20px 20px; overflow-y: auto; }
 .story-side-foot { padding: 14px 20px 18px; border-top: 1px solid var(--sinc-border-subtle); }
 .story-side-foot > .sinc-btn { width: 100%; min-height: 46px; justify-content: center; }
+.story-photos { display: flex; gap: 8px; margin: 0 -20px; padding: 3px 20px; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.story-photos li { flex: none; }
+.story-photos button { position: relative; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; overflow: hidden; border: 1px solid var(--sinc-border); border-radius: var(--sinc-radius-md); background: none; cursor: pointer; }
+.story-photos button[aria-pressed='true'] { outline: 2.5px solid var(--sinc-brand); outline-offset: 0; }
+.story-photos img { width: 100%; height: 100%; object-fit: cover; }
+.story-photos span { position: absolute; right: 3px; bottom: 3px; min-width: 16px; padding: 0 3px; border-radius: 8px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+.story-photos .story-photos-add { border-style: dashed; border-color: var(--sinc-border-strong); color: var(--sinc-text-secondary); }
+.story-photos .story-photos-add:not(:disabled):hover { background: var(--sinc-bg-card-hover); color: var(--sinc-text-primary); }
 .story-media-row { display: flex; align-items: center; gap: 4px; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); font-variant-numeric: tabular-nums; }
 .story-media-row > span { margin-right: auto; }
 .story-media-row button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--sinc-radius-full); background: none; color: var(--sinc-text-secondary); font: inherit; font-weight: 600; cursor: pointer; }
@@ -203,6 +211,7 @@
 }
 
 /* Viewer ------------------------------------------------------------------ */
+.story-viewer > .sr-only { color: #fff; }
 .story-viewer {
   position: fixed;
   inset: 0;
@@ -213,34 +222,33 @@
   animation: story-in 200ms ease-out;
 }
 @keyframes story-in { from { opacity: 0; } }
-.story-viewer-stage {
-  position: relative;
-  width: min(100vw, calc(100dvh * 9 / 16));
-  height: min(100dvh, calc(100vw * 16 / 9));
-  max-height: 100dvh;
-  border-radius: 18px;
-  overflow: hidden;
-  background: #0a0a0a;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  animation: story-rise 240ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes story-rise { from { transform: translateY(16px) scale(0.98); opacity: 0; } }
-@media (max-width: 600px) { .story-viewer-stage { width: 100vw; height: 100dvh; border-radius: 0; } }
-
-.story-viewer-progress { position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px; display: flex; gap: 4px; }
-.story-viewer-progress-track { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.28); }
-.story-viewer-progress-fill { display: block; height: 100%; background: #fff; transform-origin: left center; }
+/* One screen per update or photo, moved up and down. Takes the whole window, so the wheel works beside the picture too. */
+.story-viewer-pages { position: absolute; inset: 0; overflow: hidden auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; touch-action: pan-y; outline: none; scrollbar-width: none; }
+.story-viewer-pages::-webkit-scrollbar { display: none; }
+.story-viewer-page { display: grid; place-items: center; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.story-viewer-frame, .story-viewer-stage { position: relative; width: min(100vw, 100dvh * 9 / 16); height: min(100dvh, 100vw * 16 / 9); }
+.story-viewer-frame { display: grid; place-items: center; overflow: hidden; border-radius: 18px; background: #0a0a0a; user-select: none; }
+.story-viewer-frame.is-wide { width: min(100vw, 1080px); background: none; }
+.story-viewer-frame img, .story-viewer-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.story-viewer-frame video { cursor: pointer; }
+.story-viewer-skeleton { position: absolute; inset: 0; background: linear-gradient(100deg, #141414 30%, #232323 50%, #141414 70%) 0 0 / 300% 100%; animation: story-shimmer 1.6s linear infinite; }
+@keyframes story-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* Name, buttons and "more" over the screens. Only its buttons can be pressed; everything else scrolls. */
+.story-viewer-stage { z-index: 2; pointer-events: none; }
+.story-viewer-stage button, .story-viewer-menu { pointer-events: auto; }
+@media (max-width: 600px) { .story-viewer-frame, .story-viewer-frame.is-wide, .story-viewer-stage { width: 100vw; height: 100dvh; border-radius: 0; } }
 
 .story-viewer-header {
   position: absolute;
   z-index: 3;
-  top: 20px;
+  top: 0;
   left: 0;
   right: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px 24px 14px;
+  padding: calc(12px + env(safe-area-inset-top)) 10px 28px 14px;
+  border-radius: 18px 18px 0 0;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent);
   color: #fff;
 }
@@ -306,9 +314,6 @@
 .story-viewer-menu button:hover { background: var(--sinc-bg-card-hover); }
 .story-viewer-menu button.is-danger { color: var(--sinc-danger); }
 
-.story-viewer-media { position: absolute; inset: 0; display: grid; place-items: center; user-select: none; touch-action: manipulation; cursor: pointer; }
-.story-viewer-media img,
-.story-viewer-media video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 .story-viewer-text {
   display: grid;
   place-items: center;
@@ -324,84 +329,57 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.story-viewer-text > p { max-height: 100%; margin: 0; overflow-y: auto; }
+.story-viewer-frame > .story-viewer-text { box-sizing: border-box; padding: 88px 28px 84px; }
 .story-viewer-caption {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
+  box-sizing: border-box;
+  max-height: 50%;
   margin: 0;
-  padding: 48px 18px 72px;
+  padding: 48px 46px calc(72px + env(safe-area-inset-bottom)) 18px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
   color: #fff;
   font-size: 15px;
   line-height: 1.45;
   white-space: pre-wrap;
 }
-.story-viewer-paused {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  pointer-events: none;
-}
-.story-viewer-spinner {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #fff;
-  animation: story-spin 0.8s linear infinite;
-}
-@keyframes story-spin { to { transform: rotate(360deg); } }
+.story-viewer-paused { position: absolute; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; pointer-events: none; }
 .story-viewer-unavailable,
 .story-viewer-empty { display: grid; justify-items: center; gap: 12px; color: #fff; text-align: center; padding: 24px; }
 
-.story-viewer-footer { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 14px; }
-.story-viewer-seen {
+.story-viewer-footer { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 8px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); }
+.story-viewer-dots { position: absolute; top: 50%; right: 12px; display: grid; gap: 6px; transform: translateY(-50%); filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)); }
+.story-viewer-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.5); transition: height 200ms, background 200ms; }
+.story-viewer-dots i.is-current { height: 18px; background: #fff; }
+.story-viewer-more > svg { animation: story-nudge 1.8s ease-in-out infinite; }
+@keyframes story-nudge { 50% { transform: translateY(3px); } }
+.story-viewer-seen, .story-viewer-more {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(40, 40, 40, 0.72);
   color: #fff;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
-.story-viewer-seen:hover { background: rgba(255, 255, 255, 0.24); }
+.story-viewer-seen:hover, .story-viewer-more:hover { background: rgba(80, 80, 80, 0.85); }
+.story-viewer-seen:focus-visible, .story-viewer-more:focus-visible, .story-viewer-nav button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-.story-viewer-nav {
-  position: absolute;
-  z-index: 3;
-  top: 50%;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-top: -20px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  color: #0b1426;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 160ms;
-}
-.story-viewer-stage:hover .story-viewer-nav:not(:disabled),
-.story-viewer-nav:focus-visible { opacity: 1; }
-.story-viewer-nav.is-prev { left: 10px; }
-.story-viewer-nav.is-next { right: 10px; }
-@media (hover: none) { .story-viewer-nav { display: none; } }
+.story-viewer-nav { position: absolute; z-index: 3; top: 50%; right: max(16px, 50vw - 604px); display: grid; gap: 10px; transform: translateY(-50%); }
+.story-viewer-nav button { display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(60, 60, 60, 0.8); color: #fff; cursor: pointer; }
+.story-viewer-nav button:hover:not(:disabled) { background: rgba(100, 100, 100, 0.9); }
+.story-viewer-nav button:disabled { opacity: 0.35; cursor: default; }
+@media (hover: none), (max-width: 800px) { .story-viewer-nav { display: none; } }
 
 .story-viewer-notice {
   position: absolute;
@@ -425,7 +403,8 @@
 .story-viewers-empty { margin: 0; color: var(--sinc-text-muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  .story-viewer, .story-viewer-stage { animation: none; }
+  .story-viewer, .story-viewer-skeleton, .story-viewer-more > svg { animation: none; }
+  .story-viewer-dots i { transition: none; }
   .story-bubble-ring { transition: none; }
   .story-creator, .story-creator-backdrop { animation: none; }
 }

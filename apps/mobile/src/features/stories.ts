@@ -3,7 +3,7 @@
  * (src/lib/updatesService.ts): public.updates (24 h, enforced by the database),
  * public.update_views (seen state, shared across devices) and the private updates-media bucket.
  */
-import { STORY_BUCKET, storyMediaPath, storyMediaPathFromUrl, type StoryMediaType } from '@sinc/shared';
+import { STORY_BUCKET, storyMedia, storyMediaPath, storyMediaPathFromUrl, type StoryMediaType } from '@sinc/shared';
 import { supabase } from '@/lib/supabase';
 import { uploadFile } from '@/lib/upload';
 import type { Author } from './api';
@@ -14,6 +14,8 @@ export interface Story {
   category_id: string;
   content: string | null;
   media_url: string | null;
+  /** The photos after the first. */
+  more_media: string[];
   media_type: StoryMediaType;
   created_at: string;
   expires_at: string;
@@ -26,7 +28,7 @@ export interface StoryGroup {
   unseen: boolean;
 }
 
-const COLUMNS = 'id, user_id, category_id, content, media_url, media_type, created_at, expires_at';
+const COLUMNS = 'id, user_id, category_id, content, media_url, more_media, media_type, created_at, expires_at';
 
 /**
  * Live stories visible to the member (RLS: not expired, author visible to you, not blocked),
@@ -84,11 +86,11 @@ export async function fetchStoryViewers(storyId: string): Promise<StoryViewer[]>
 }
 
 export async function deleteStory(storyId: string, userId: string): Promise<void> {
-  const { data } = await supabase.from('updates').select('media_url').eq('id', storyId).eq('user_id', userId).maybeSingle();
+  const { data } = await supabase.from('updates').select('media_url, more_media').eq('id', storyId).eq('user_id', userId).maybeSingle();
   const { error } = await supabase.from('updates').delete().eq('id', storyId).eq('user_id', userId);
   if (error) throw error;
-  const path = storyMediaPathFromUrl((data as { media_url?: string | null } | null)?.media_url);
-  if (path) await supabase.storage.from(STORY_BUCKET).remove([path]);
+  const paths = data ? storyMedia(data).map(storyMediaPathFromUrl).filter((p) => p !== null) : [];
+  if (paths.length) await supabase.storage.from(STORY_BUCKET).remove(paths);
 }
 
 export interface PickedMedia {

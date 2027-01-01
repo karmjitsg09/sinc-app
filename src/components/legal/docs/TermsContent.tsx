@@ -29,9 +29,9 @@ export default function TermsContent() {
         and moderate SINC for you and the people you share it with. You may delete your content or your account at any time.
       </p>
 
-      <h2 id="stories-and-user-generated-content">4. Stories and user-generated content</h2>
+      <h2 id="updates-and-user-generated-content">4. Updates and user-generated content</h2>
       <p>
-        Users are responsible for the content they publish on SINC, including Stories, images, videos, text and other user-generated
+        Users are responsible for the content they publish on SINC, including updates, images, videos, text and other user-generated
         content.
       </p>
       <p>

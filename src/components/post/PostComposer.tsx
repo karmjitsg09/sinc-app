@@ -10,6 +10,8 @@ import { measureFile } from '../../lib/mediaRatio';
 import EmojiPicker from '../../messaging/components/EmojiPicker';
 import { anchorBelow, type MenuAnchor } from '../../messaging/components/ActionMenu';
 import ChatAvatar from '../../messaging/components/ChatAvatar';
+import CodeEditor from '../code/CodeEditor';
+import LanguagePicker from '../code/LanguagePicker';
 import FieldError from '../FieldError';
 import Dialog from '../moderation/Dialog';
 import { useCommunityTermsGate } from '../moderation/useCommunityTermsGate';
@@ -21,7 +23,6 @@ const MAX_PHOTOS = 5;
 const MB = 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
-const LANGUAGES = { javascript: 'JavaScript', typescript: 'TypeScript', python: 'Python', html: 'HTML/CSS', sql: 'SQL' };
 
 interface Attachment {
   file: File;
@@ -305,12 +306,10 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
       {code !== null && (
         <div className="composer-code">
           <div className="post-code-bar">
-            <select value={language} onChange={(e) => setLanguage(e.target.value)} disabled={busy} aria-label="Code language">
-              {Object.entries(LANGUAGES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            <LanguagePicker value={language} onChange={setLanguage} disabled={busy} />
             <button type="button" onClick={() => setCode(null)} disabled={busy} aria-label="Remove the code"><X size={16} /></button>
           </div>
-          <textarea rows={6} value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} placeholder="Paste or type your code" aria-label="Code" spellCheck={false} autoCapitalize="off" autoFocus />
+          <CodeEditor value={code} onChange={setCode} language={language} disabled={busy} />
         </div>
       )}
 

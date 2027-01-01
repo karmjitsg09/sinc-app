@@ -6,7 +6,7 @@ export default function CommunityGuidelinesContent() {
     <>
       <p>
         SINC is a professional community for people aged 18 and over. These Community Guidelines apply to all profiles, posts, comments,
-        stories, images, videos, direct messages, and domain channels. They are part of our <Link href="/terms-of-service">Terms of Service</Link>.
+        updates, images, videos, direct messages, and domain channels. They are part of our <Link href="/terms-of-service">Terms of Service</Link>.
       </p>
 
       <h2>1. Respectful conduct</h2>
@@ -59,7 +59,7 @@ export default function CommunityGuidelinesContent() {
 
       <h2>9. Reporting and moderation</h2>
       <p>
-        You can report posts, comments, stories, messages, and profiles with the Report action in the app, or by emailing{' '}
+        You can report posts, comments, updates, messages, and profiles with the Report action in the app, or by emailing{' '}
         <a href="mailto:contact@sincommunity.in">contact@sincommunity.in</a>. Our team reviews reports and decides based on these Guidelines. Not
         every report leads to a removal. Other members are not told who reported them.
       </p>

@@ -10,13 +10,13 @@ export default function ModerationContent() {
 
       <h2>1. Automated content filtering</h2>
       <p>
-        Public text in posts, comments, stories, and domain channels is checked server-side against a list of blocked phrases (covering spam,
+        Public text in posts, comments, updates, and domain channels is checked server-side against a list of blocked phrases (covering spam,
         scams, and explicit content). Direct messages are not screened by this phrase filter.
       </p>
 
       <h2>2. Reporting content and accounts</h2>
       <p>
-        Signed-in members can report posts, comments, profiles, direct messages, domain messages, and stories using the in-app Report action.
+        Signed-in members can report posts, comments, profiles, direct messages, domain messages, and updates using the in-app Report action.
         Available report categories are:
       </p>
       <ul>
@@ -38,7 +38,7 @@ export default function ModerationContent() {
 
       <h2>3. Blocking</h2>
       <p>
-        You can block any member at any time. Blocking prevents the blocked member from viewing your profile, posts, stories, or sending you
+        You can block any member at any time. Blocking prevents the blocked member from viewing your profile, posts, updates, or sending you
         direct messages.
       </p>
 

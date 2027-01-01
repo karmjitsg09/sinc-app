@@ -167,7 +167,9 @@ begin
   assert not (select is_verified from public.profiles where id = auth.uid()), 'the badge is gone';
   assert pg_temp.code('select public.request_verification(true)') = 'wait';
 end $$;
-reset role; update public.verification_requests set decided_at = now() - interval '8 days' where id = pg_temp.r('one'); set local role authenticated;
+-- All of this is one transaction with one now(), so the first request is made older past the trigger that guards its date.
+reset role; set local session_replication_role = replica;
+update public.verification_requests set created_at = now() - interval '1 millisecond', decided_at = now() - interval '8 days' where id = pg_temp.r('one'); set local session_replication_role = origin; set local role authenticated;
 
 -- 6. Asked again, declined, approved after all by an owner only.
 do $$
