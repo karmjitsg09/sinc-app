@@ -250,7 +250,7 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
 
       // 2. Insert follow row; the DB trigger automatically sets 'accepted' for public profiles
       //    and keeps 'pending' for private profiles.
-      let { data: newReq, error: insertErr } = await supabase
+      const { data: newReq, error: insertErr } = await supabase
         .from('follow_requests')
         .insert([{ follower_user_id: currentUserId, following_user_id: targetUserId, status: 'pending' }])
         .select()
