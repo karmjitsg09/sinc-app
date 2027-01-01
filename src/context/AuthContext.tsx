@@ -219,6 +219,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             is_private: Boolean(dbProfile.is_private),
             isPrivate: Boolean(dbProfile.is_private),
             privacy_settings: privateDetails?.privacy_settings || null,
+            show_online_status: privateDetails?.show_online_status !== false,
+            show_last_seen: privateDetails?.show_last_seen !== false,
             onboarding_completed: Boolean(dbProfile.onboarding_completed),
             profile_setup_completed_steps: dbProfile.profile_setup_completed_steps || [],
             isNewUser: needsProfileSetup(authUser.created_at, Boolean(dbProfile.onboarding_completed)),

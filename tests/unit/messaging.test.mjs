@@ -103,7 +103,18 @@ test('dates', () => {
   assert.equal(m.listTime(iso(26), now), 'Yesterday');
   assert.equal(m.listTime(iso(23), now), 'Wed');
   assert.equal(m.listTime(iso(1), now), '1 Dec');
-  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: iso(27, 11) }, now.getTime()), 'Last seen 1 h ago');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: iso(27, 11) }, now.getTime()), 'Active 1 hour ago');
+  assert.equal(m.lastSeenLabel({ online: true, last_seen_at: null }, now.getTime()), 'Active now');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: null }, now.getTime()), '');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: new Date(now.getTime() - 20_000).toISOString() }, now.getTime()), 'Active 1 minute ago');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: new Date(now.getTime() - 5 * 60_000).toISOString() }, now.getTime()), 'Active 5 minutes ago');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: new Date(now.getTime() - 3 * 3600_000).toISOString() }, now.getTime()), 'Active 3 hours ago');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: new Date(now.getTime() - 26 * 3600_000).toISOString() }, now.getTime()), 'Active yesterday');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: new Date(now.getTime() - 4 * 86_400_000).toISOString() }, now.getTime()), 'Active a few days ago');
+  assert.equal(m.lastSeenLabel({ online: false, last_seen_at: new Date(now.getTime() - 9 * 86_400_000).toISOString() }, now.getTime()), '');
+  assert.equal(m.formatExactActivityTime(null), undefined);
+  assert.equal(m.formatExactActivityTime('not-a-date'), undefined);
+  assert.match(m.formatExactActivityTime(iso(27, 11)), /^Last active /);
 });
 
 test('shared content is recognised, and nothing else is', () => {

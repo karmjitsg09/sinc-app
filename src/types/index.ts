@@ -33,6 +33,8 @@ export interface UserProfile {
   is_private?: boolean;
   isPrivate?: boolean;
   privacy_settings?: any;
+  show_online_status?: boolean;
+  show_last_seen?: boolean;
   onboarding_completed?: boolean;
   profile_setup_completed_steps?: number[];
   isNewUser?: boolean;
@@ -52,6 +54,8 @@ export interface UserPrivateDetails {
     show_location?: boolean;
     allow_dms?: boolean;
   };
+  show_online_status?: boolean;
+  show_last_seen?: boolean;
   date_of_birth?: string | null;
   gender?: string | null;
   gender_custom?: string | null;

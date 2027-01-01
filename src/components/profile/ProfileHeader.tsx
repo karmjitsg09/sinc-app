@@ -18,6 +18,7 @@ import {
   Ban,
   Send,
 } from 'lucide-react';
+import { formatExactActivityTime, lastSeenLabel } from '@sinc/shared';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
 function getInitials(name?: string): string {
@@ -38,6 +39,10 @@ export interface ProfileHeaderProps {
     status?: string;
     isBlocked?: boolean;
     [key: string]: any;
+  } | null;
+  activityStatus?: {
+    online: boolean;
+    last_seen_at: string | null;
   } | null;
   loadingAction?: boolean;
   onFollow?: () => void;
@@ -68,6 +73,7 @@ export default function ProfileHeader({
   profileUser,
   isSelf,
   followInfo,
+  activityStatus,
   loadingAction,
   onFollow,
   onAccept,
@@ -98,6 +104,7 @@ export default function ProfileHeader({
   const isBlocked = followInfo?.isBlocked || followStatus === 'blocked';
   const hasIncomingRequest = followStatus === 'pending_received' || Boolean(followInfo?.incomingRequest);
   const [hoveringFollow, setHoveringFollow] = React.useState(false);
+  const activityLabel = !isSelf && !isBlocked && activityStatus ? lastSeenLabel(activityStatus) : '';
 
   const share = onShare && (
     <button
@@ -325,8 +332,22 @@ export default function ProfileHeader({
             <p className="profile-bio-text">{profileUser.bio}</p>
           )}
 
-          {/* Meta Attributes: Location, Website, Email */}
+          {/* Meta Attributes: Activity Status, Location, Website, Email */}
           <div className="profile-meta-chips">
+            {activityLabel && (
+              <div
+                className={`meta-chip profile-activity-chip${activityStatus?.online ? ' is-online' : ''}`}
+                title={!activityStatus?.online && activityStatus?.last_seen_at ? formatExactActivityTime(activityStatus.last_seen_at) : undefined}
+              >
+                {activityStatus?.online ? (
+                  <span className="profile-online-dot" aria-hidden="true" />
+                ) : (
+                  <Clock size={13} className="chip-icon" aria-hidden="true" />
+                )}
+                <span>{activityLabel}</span>
+              </div>
+            )}
+
             {profileUser?.location && (
               <div className="meta-chip">
                 <MapPin size={13} className="chip-icon" />

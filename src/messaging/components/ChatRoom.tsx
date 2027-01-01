@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowLeft, ChevronDown, ChevronUp, Copy, Flag, Forward, Info, Link as LinkIcon, Paperclip, Pencil, Reply, Search, SmilePlus, Trash2, X } from 'lucide-react';
 import {
-  chatErrorText, chatKeys, continuesGroup, conversationTitle, dayKey, dayLabel, deliveryStatus, firstName, isEditable, lastSeenLabel, messageText, otherMember, parseShared, QUICK_REACTIONS,
+  chatErrorText, chatKeys, continuesGroup, conversationTitle, dayKey, dayLabel, deliveryStatus, firstName, formatExactActivityTime, isEditable, lastSeenLabel, messageText, otherMember, parseShared, QUICK_REACTIONS,
   type ChatAttachment, type ChatConversation, type ChatMessage,
 } from '@sinc/shared';
 import ReportDialog from '../../components/moderation/ReportDialog';
@@ -265,7 +265,14 @@ export default function ChatRoom({ conversation: c, conversations, jump, onJumpe
           <ConversationAvatar conversation={c} me={me} size={40} />
           <span>
             <strong>{title} <VerifiedBadge userId={other?.id} /></strong>
-            {subtitle && <span className={typingLabel ? 'is-typing' : other?.online ? 'is-online' : undefined}>{subtitle}</span>}
+            {subtitle && (
+              <span
+                className={typingLabel ? 'is-typing' : other?.online ? 'is-online' : undefined}
+                title={!typingLabel && !other?.online && other?.last_seen_at ? formatExactActivityTime(other.last_seen_at) : undefined}
+              >
+                {subtitle}
+              </span>
+            )}
           </span>
         </button>
         <button type="button" className="chat-icon-btn" aria-pressed={searching} onClick={() => setSearchText(searching ? null : '')} aria-label="Search in conversation" title="Search in conversation"><Search size={20} /></button>

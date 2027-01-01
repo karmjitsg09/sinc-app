@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isPrivateVisibility, normalizePrivacySettings } from '../../src/lib/privacySettings.ts';
+import {
+  DEFAULT_ACTIVITY_PRIVACY,
+  isPrivateVisibility,
+  normalizeActivityPrivacy,
+  normalizePrivacySettings
+} from '../../src/lib/privacySettings.ts';
 
 test('every choice narrower than everyone makes the account private', () => {
   for (const v of ['followers_only', 'verified_profile', 'followers', 'private']) assert.equal(isPrivateVisibility(v), true, v);
@@ -22,4 +27,14 @@ test('older spellings are understood and field choices are kept', () => {
     gender_visibility: 'everyone',
     location_visibility: 'followers',
   });
+});
+
+test('activity status privacy defaults both switches to ON and preserves explicit OFF values', () => {
+  assert.deepEqual(DEFAULT_ACTIVITY_PRIVACY, { show_online_status: true, show_last_seen: true });
+  assert.deepEqual(normalizeActivityPrivacy(undefined), { show_online_status: true, show_last_seen: true });
+  assert.deepEqual(normalizeActivityPrivacy(null), { show_online_status: true, show_last_seen: true });
+  assert.deepEqual(normalizeActivityPrivacy({ show_online_status: null, show_last_seen: null }), { show_online_status: true, show_last_seen: true });
+  assert.deepEqual(normalizeActivityPrivacy({ show_online_status: false }), { show_online_status: false, show_last_seen: true });
+  assert.deepEqual(normalizeActivityPrivacy({ show_last_seen: false }), { show_online_status: true, show_last_seen: false });
+  assert.deepEqual(normalizeActivityPrivacy({ show_online_status: false, show_last_seen: false }), { show_online_status: false, show_last_seen: false });
 });

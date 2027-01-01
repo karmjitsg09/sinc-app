@@ -16,11 +16,13 @@ import {
   subscribeToProfileState,
   getUserPrivateDetails,
   getProfileLocation,
+  getProfileActivityStatus,
   getProfileRow
 } from '../lib/profileService';
 import { isPrivateVisibility, normalizePrivacySettings } from '../lib/privacySettings';
 import { loadProfileFields } from '../lib/profileFields';
 import { getOrCreateDirectConversation } from '../messaging/services/conversationService';
+import { getChatClient } from '../messaging/services/chatClient';
 
 import ProfileHeader from '../components/profile/ProfileHeader';
 import ProfileFollowersModal from '../components/profile/ProfileFollowersModal';
@@ -94,6 +96,7 @@ export default function Profile({
 
   // Follow status state (for other user's profile)
   const [followInfo, setFollowInfo] = useState<any>({ status: 'none', request: null });
+  const [activityStatus, setActivityStatus] = useState<{ online: boolean; last_seen_at: string | null } | null>(null);
   const [loadingAction, setLoadingAction] = useState<boolean>(false);
   const [showRejectModal, setShowRejectModal] = useState<boolean>(false);
 
@@ -381,6 +384,35 @@ export default function Profile({
       }
     };
   }, [isSelf, currentUser?.id, activeUserId]);
+
+  // 3b. Fetch & live-sync privacy-enforced activity status for another user's profile
+  useEffect(() => {
+    setActivityStatus(null);
+    if (isSelf || !currentUser?.id || !activeUserId || followInfo?.isBlocked || !isSupabaseConfigured) return;
+    let active = true;
+    const load = () => {
+      getProfileActivityStatus(activeUserId).then((next) => {
+        if (active) setActivityStatus(next);
+      });
+    };
+    load();
+    const unsubPresence = getChatClient(currentUser.id).subscribePresence((event) => {
+      if (active && event.user_id === activeUserId) {
+        setActivityStatus({ online: event.online, last_seen_at: event.last_seen_at });
+      }
+    });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    const timer = window.setInterval(onVisible, 60_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      unsubPresence();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [isSelf, currentUser?.id, activeUserId, followInfo?.isBlocked, followInfo?.status]);
 
   // Follow and block actions show their result at once. If it could not be saved,
   // the earlier state comes back with a message.
@@ -712,6 +744,7 @@ export default function Profile({
             profileUser={profileData}
             isSelf={isSelf}
             followInfo={followInfo}
+            activityStatus={!isSelf && !followInfo?.isBlocked ? activityStatus : null}
             loadingAction={loadingAction}
             onFollow={handleFollow}
             onAccept={handleAccept}
