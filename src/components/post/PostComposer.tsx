@@ -14,7 +14,8 @@ import FieldError from '../FieldError';
 import Dialog from '../moderation/Dialog';
 import { useCommunityTermsGate } from '../moderation/useCommunityTermsGate';
 import PostMedia from '../PostMedia';
-import { AudienceSelect, TopicSelect } from './PostSelects';
+import TopicPicker, { TOPIC_NEEDED } from '../topics/TopicPicker';
+import { AudienceSelect } from './PostSelects';
 
 const MAX_PHOTOS = 5;
 const MB = 1024 * 1024;
@@ -31,7 +32,6 @@ interface Attachment {
 }
 
 export interface PostComposerProps {
-  initialTopic: string;
   /** What to start with: the photo or video picker, or the link or code field. */
   initialMediaType?: string;
   autoFocus?: boolean;
@@ -40,12 +40,14 @@ export interface PostComposerProps {
 }
 
 /** Write a post: text, up to five photos or a video, a link and code, with a preview of how the media will look. */
-export default function PostComposer({ initialTopic, initialMediaType = 'none', autoFocus, onPublished, onCancel }: PostComposerProps) {
+export default function PostComposer({ initialMediaType = 'none', autoFocus, onPublished, onCancel }: PostComposerProps) {
   const { user } = useAuth();
   const toast = useToast();
   const terms = useCommunityTermsGate();
   const [text, setText] = useState('');
-  const [topic, setTopic] = useState(initialTopic);
+  // Empty until the member chooses: a topic is never filled in for them.
+  const [topic, setTopic] = useState('');
+  const [topicOpen, setTopicOpen] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [layout, setLayout] = useState<'collage' | 'carousel'>('collage');
@@ -59,6 +61,7 @@ export default function PostComposer({ initialTopic, initialMediaType = 'none', 
   // One message per place it can belong to, so each shows next to what needs fixing.
   const [textError, setTextError] = useState('');
   const [mediaError, setMediaError] = useState('');
+  const [topicError, setTopicError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
   const photoPicker = useRef<HTMLInputElement>(null);
@@ -114,6 +117,7 @@ export default function PostComposer({ initialTopic, initialMediaType = 'none', 
       const url = URL.createObjectURL(video);
       const size = await measureFile(url, 'video');
       files.forEach((f) => URL.revokeObjectURL(f.url));
+      if (!topic) setTopicOpen(true);
       return setFiles([{ file: video, type: 'video', url, ...size }]);
     }
 
@@ -128,6 +132,7 @@ export default function PostComposer({ initialTopic, initialMediaType = 'none', 
     }));
     files.filter((f) => f.type === 'video').forEach((f) => URL.revokeObjectURL(f.url));
     setFiles([...kept, ...photos]);
+    if (photos.length && !topic) setTopicOpen(true);
     setTextError('');
   };
 
@@ -169,6 +174,10 @@ export default function PostComposer({ initialTopic, initialMediaType = 'none', 
       return;
     }
     if (link?.trim() && !/^https?:\/\/\S+$/i.test(link.trim())) return setSubmitError('The link must start with http:// or https://.');
+    if (!topic) {
+      setTopicError(TOPIC_NEEDED);
+      return setTopicOpen(true);
+    }
     if (!(await terms.ensureAccepted(user.id))) return;
 
     setProgress(0);
@@ -230,7 +239,6 @@ export default function PostComposer({ initialTopic, initialMediaType = 'none', 
         <div>
           <strong className="composer-name">{user?.name}</strong>
           <div className="composer-selects">
-            <TopicSelect value={topic} onChange={setTopic} disabled={busy} />
             <AudienceSelect isPrivate={isPrivate} onChange={setIsPrivate} disabled={busy} />
           </div>
         </div>
@@ -305,6 +313,18 @@ export default function PostComposer({ initialTopic, initialMediaType = 'none', 
           <textarea rows={6} value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} placeholder="Paste or type your code" aria-label="Code" spellCheck={false} autoCapitalize="off" autoFocus />
         </div>
       )}
+
+      <TopicPicker
+        value={topic}
+        onChange={(id) => {
+          setTopic(id);
+          setTopicError('');
+        }}
+        open={topicOpen && !busy}
+        onOpenChange={setTopicOpen}
+        disabled={busy}
+        error={topicError}
+      />
 
       {busy && (
         <div className="composer-progress">

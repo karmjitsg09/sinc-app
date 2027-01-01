@@ -4,12 +4,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { checker, member, openAs, signedIn, sql, tooWide, WEB } from './admin-people.mjs';
+import { checker, chooseTopic, member, openAs, signedIn, sql, tooWide, WEB } from './admin-people.mjs';
 
 const { check, done } = checker();
 const [writer, reader] = await Promise.all([member('qa_feed_writer', 'Nadia Voss'), member('qa_feed_reader', 'Oskar Lind')]);
 const both = `('${writer.id}', '${reader.id}')`;
-const cleanUp = () => sql(`update public.profiles set community_terms_accepted_at = now(), is_private = false where id in ${both}; delete from public.blocked_users where blocker_user_id in ${both}; delete from public.posts where user_id in ${both};`);
+const cleanUp = () => sql(`update public.profiles set community_terms_accepted_at = now(), is_private = false where id in ${both}; delete from public.blocked_users where blocker_user_id in ${both}; delete from public.content_reports where reporter_id in ${both}; delete from public.posts where user_id in ${both};`);
 cleanUp();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const mark = randomUUID().slice(0, 8);
@@ -65,7 +65,10 @@ try {
   await check('a post with topic and audience appears at the top of the feed', async () => {
     await start();
     await composer.getByLabel('Post text').fill(first);
-    await composer.getByLabel('Topic').selectOption({ label: 'Design' });
+    await composer.getByRole('button', { name: 'Post', exact: true }).click();
+    await composer.getByRole('alert').filter({ hasText: 'Choose a topic' }).waitFor(); // never chosen for the writer
+    assert.equal(id('First'), '');
+    await chooseTopic(composer, 'Design');
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await card(page, first).waitFor();
     assert.ok((await page.locator('.feed-post-card').first().textContent()).includes(first));
@@ -94,6 +97,7 @@ try {
     await until(() => list.locator('li').count(), 2);
     await composer.getByRole('button', { name: 'Swipe' }).click();
     await composer.getByLabel('Post text').fill(`Pictures ${mark}`);
+    await chooseTopic(composer, 'Tech');
     await shot(page, 'feed-composer');
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await card(page, `Pictures ${mark}`).locator('.post-carousel').waitFor();
@@ -123,6 +127,7 @@ try {
     await page.locator('input[type=file][accept^="video"]').setInputFiles({ name: 'clip.webm', mimeType: 'video/webm', buffer: Buffer.from(clip) });
     await composer.locator('video').waitFor();
     await composer.getByLabel('Post text').fill(`Video ${mark}`);
+    await chooseTopic(composer, 'Tech');
     await page.route('**/storage/v1/object/post-media/**', async (r) => { await new Promise((w) => setTimeout(w, 1500)); await r.continue().catch(() => {}); });
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await composer.getByRole('progressbar').waitFor();
@@ -135,6 +140,65 @@ try {
     const video = card(page, `Video ${mark}`).locator('video');
     await video.waitFor();
     await until(() => video.evaluate((v) => v.videoWidth), 320);
+  });
+  await check('a topic leads to its posts: from the post, in the feed and in search', async () => {
+    const p = await open(reader, desktop, `/post/${id('First')}`);
+    await card(p, first).getByRole('button', { name: /Design/ }).first().click();
+    await p.waitForURL(`${WEB}/`);
+    const filter = p.getByRole('region', { name: 'Filter by topic' }).first();
+    assert.equal(await filter.getByRole('button', { name: 'Design', exact: true }).getAttribute('aria-pressed'), 'true');
+    await card(p, first).waitFor();
+    assert.equal(await card(p, `Pictures ${mark}`).count(), 0);
+    await p.goto(`${WEB}/search`);
+    await p.getByRole('button', { name: 'Posts', exact: true }).or(p.getByRole('tab', { name: 'Posts', exact: true })).first().click();
+    const inSearch = p.getByRole('region', { name: 'Filter by topic' }).first();
+    await inSearch.getByRole('button', { name: 'Tech', exact: true }).click();
+    await p.getByText(`Pictures ${mark}`).first().waitFor();
+    assert.equal(await p.getByText(first).count(), 0);
+    await shot(p, 'search-topic');
+    await p.context().close();
+  });
+  await check('opening a topic from an old post address leaves that address', async () => {
+    const p = await open(reader, desktop, `/#post-${id('First')}`);
+    await card(p, first).getByRole('button', { name: /Design/ }).first().click();
+    await until(() => p.evaluate(() => location.pathname + location.hash), '/');
+    await p.context().close();
+  });
+  await check('choosing a topic in search keeps the keyboard on it', async () => {
+    const p = await open(reader, desktop, '/search');
+    await p.getByRole('button', { name: 'Posts', exact: true }).or(p.getByRole('tab', { name: 'Posts', exact: true })).first().click();
+    const filter = p.getByRole('region', { name: 'Filter by topic' }).first();
+    for (const [topic, text] of [['Tech', `Pictures ${mark}`], ['Design', first]]) {
+      await filter.getByRole('button', { name: topic, exact: true }).focus();
+      await p.keyboard.press('Enter');
+      await p.getByText(text).first().waitFor();
+      assert.equal(await p.evaluate(() => document.activeElement.textContent.trim().slice(0, 40)), topic);
+    }
+    await p.context().close();
+  });
+  await check('a post written under another topic stays out of the topic on screen', async () => {
+    const filter = page.getByRole('region', { name: 'Filter by topic' }).first();
+    const show = (name) => filter.getByRole('button', { name, exact: true }).click();
+    await start();
+    await composer.getByLabel('Post text').fill(`Elsewhere ${mark}`);
+    await composer.getByRole('group', { name: 'Topic' }).getByRole('button', { name: /^Topic/ }).click();
+    const search = composer.getByLabel('Search topics');
+    await search.fill('tech');
+    await search.evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })));
+    const stillOpen = await search.count();
+    await chooseTopic(composer, 'Tech');
+    await show('Finance');
+    await page.locator('.feed-posts-stream:not([role=status]) .feed-post-card, .feed-state').first().waitFor();
+    await composer.getByRole('button', { name: 'Post', exact: true }).click();
+    await composer.waitFor({ state: 'detached' });
+    assert.notEqual(id('Elsewhere'), '');
+    const wrong = await card(page, `Elsewhere ${mark}`).count();
+    await show('Tech');
+    await card(page, `Elsewhere ${mark}`).waitFor();
+    await show('All');
+    await card(page, first).waitFor();
+    assert.equal(wrong, 0, 'a Tech post is shown under Finance');
+    assert.equal(stillOpen, 1, 'finishing a word in Japanese or Chinese chose a topic');
   });
   await check('a picture that did not load can be tried again', async () => {
     const p = await open(writer, desktop, `/post/${id('First')}`);

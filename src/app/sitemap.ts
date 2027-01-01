@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { LEGAL_DOCUMENTS } from '@/lib/legal/documents';
 import { siteUrl } from '@/lib/site';
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -9,13 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/login`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${base}/signup`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${base}/domains`, lastModified: now, changeFrequency: 'weekly', priority: 0.5 },
-    { url: `${base}/privacy-policy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/terms-of-service`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/community-guidelines`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/content-moderation-policy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/child-safety`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/data-deletion-policy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/cookies-and-device-storage`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${base}/grievance-policy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    ...LEGAL_DOCUMENTS.map((doc) => ({ url: `${base}${doc.href}`, lastModified: now, changeFrequency: 'yearly' as const, priority: 0.3 })),
   ];
 }

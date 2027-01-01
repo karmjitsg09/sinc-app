@@ -181,7 +181,7 @@ export interface CreateProfileItemPostParams {
   itemType: string;
   item: any;
   caption?: string;
-  domain?: string;
+  domain: string;
 }
 
 /**
@@ -192,7 +192,7 @@ export async function createProfileItemPost({
   itemType,
   item,
   caption = '',
-  domain = 'tech'
+  domain
 }: CreateProfileItemPostParams) {
   if (!userId || !itemType || !item?.id) {
     throw new Error('User ID, item type, and valid item record are required to create a post.');
@@ -228,7 +228,7 @@ export async function createProfileItemPost({
 
   const postPayload = {
     authorId: userId,
-    domain: domain || 'tech',
+    domain,
     title: postTitle,
     content: contentString,
     imageUrl: details.imageUrl || null
@@ -244,7 +244,7 @@ export interface ShareUpdateToFeedParams {
   itemType: string;
   item: any;
   caption?: string;
-  domain?: string;
+  domain: string;
 }
 
 /**
@@ -256,7 +256,7 @@ export async function shareUpdateToFeed({
   itemType,
   item,
   caption = '',
-  domain = 'tech'
+  domain
 }: ShareUpdateToFeedParams) {
   if (!userId || !update?.id || !item?.id) {
     throw new Error('User ID, update record, and parent item record are required to share an update.');
@@ -290,7 +290,7 @@ export async function shareUpdateToFeed({
 
   const postPayload = {
     authorId: userId,
-    domain: domain || 'tech',
+    domain,
     title: postTitle,
     content: contentString,
     imageUrl: update.image_url || null

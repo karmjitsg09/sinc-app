@@ -9,8 +9,15 @@ import UpdatesStories, { UpdateGroup } from '../components/UpdatesStories';
 import TrendingTopicsWidget from '../components/TrendingTopicsWidget';
 import WhoToFollowWidget from '../components/WhoToFollowWidget';
 import QuickPostComposer from '../components/QuickPostComposer';
+import TopicFilter from '../components/topics/TopicFilter';
 
 const PAGE = 15;
+
+const belongsIn = (post: FormattedPost, category: string) => {
+  const values = getCategoryMatchValues(category);
+  const domain = (post.domain || '').toLowerCase();
+  return category === 'all' || (values.length > 0 ? values.includes(domain) : domain === category.toLowerCase());
+};
 
 export interface FeedProps {
   selectedFeedCategory?: string;
@@ -23,8 +30,6 @@ export interface FeedProps {
   onNavigateToProfile?: (user: { id?: string; name?: string; [key: string]: any }) => void;
   onOpenCreatePost?: (type: string) => void;
   onNavigateToPostView?: (postId: string, options?: { activeTab?: string; initialPost?: any }) => void;
-  /** The topic a new post starts with while the feed shows all topics. */
-  defaultTopic?: string;
 }
 
 /** Posts that are not in the list yet, added at its end. */
@@ -43,8 +48,7 @@ export default function Feed({
   onClearTargetPostId,
   onNavigateToProfile,
   onOpenCreatePost,
-  onNavigateToPostView,
-  defaultTopic = 'tech'
+  onNavigateToPostView
 }: FeedProps) {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<FormattedPost[]>([]);
@@ -106,9 +110,7 @@ export default function Feed({
       (newPost: FormattedPost) => {
         // Your own post is put in the list when it is published.
         if (!isMounted || newPost.user_id === currentUser?.id) return;
-        const matchValues = getCategoryMatchValues(activeCategory);
-        const domain = (newPost.domain || '').toLowerCase();
-        if (activeCategory !== 'all' && !(matchValues.length > 0 ? matchValues.includes(domain) : domain === activeCategory.toLowerCase())) return;
+        if (!belongsIn(newPost, activeCategory)) return;
         setWaiting((prev) => (prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev]));
       },
       (deletedPostId: string) => {
@@ -179,7 +181,13 @@ export default function Feed({
     streamRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  // The topic on screen when publishing finishes, which can be another one than when it started.
+  const shownCategory = useRef(activeCategory);
+  useEffect(() => {
+    shownCategory.current = activeCategory;
+  }, [activeCategory]);
   const addOwnPost = (post: FormattedPost) => {
+    if (!belongsIn(post, shownCategory.current)) return;
     setPosts((prev) => append([post], prev));
     setStatus('ready');
   };
@@ -198,31 +206,12 @@ export default function Feed({
 
         {/* 2. Write a post */}
         <QuickPostComposer
-          key={activeCategory}
-          initialTopic={activeCategory !== 'all' ? activeCategory : defaultTopic}
           onPublished={addOwnPost}
           onOpenCreatePost={onOpenCreatePost}
         />
 
         {/* 3. Category Filter Pills Bar */}
-        <section className="feed-category-bar-wrapper" aria-label="Category Filters">
-          <div className="feed-category-bar">
-            {FEED_CATEGORIES.map((cat) => {
-              const isSelected = activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`feed-category-chip ${isSelected ? 'active' : ''}`}
-                  onClick={() => handleSelectCategory(cat.id)}
-                  aria-pressed={isSelected}
-                >
-                  <span>{cat.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <TopicFilter value={activeCategory} onChange={handleSelectCategory} />
 
         {/* 4. Post Not Found Notice */}
         {postNotFound && (

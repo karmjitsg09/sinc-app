@@ -9,14 +9,13 @@ import ChatAvatar from '../messaging/components/ChatAvatar';
 import PostComposer from './post/PostComposer';
 
 interface Props {
-  initialTopic: string;
   onPublished: (post: FormattedPost) => void;
   /** Phones write on a page of their own, where the keyboard leaves enough room. */
   onOpenCreatePost?: (type: string) => void;
 }
 
 /** The invitation to post at the top of the feed. On a wide screen it opens in place. */
-export default function QuickPostComposer({ initialTopic, onPublished, onOpenCreatePost }: Props) {
+export default function QuickPostComposer({ onPublished, onOpenCreatePost }: Props) {
   const { user } = useAuth();
   const wide = useMediaQuery('(min-width: 768px)');
   const [open, setOpen] = useState<string | null>(null);
@@ -25,7 +24,7 @@ export default function QuickPostComposer({ initialTopic, onPublished, onOpenCre
   if (open) {
     return (
       <section className="composer-card" aria-label="Create a post">
-        <PostComposer initialTopic={initialTopic} initialMediaType={open} autoFocus onCancel={() => setOpen(null)} onPublished={(post) => { setOpen(null); onPublished(post); }} />
+        <PostComposer initialMediaType={open} autoFocus onCancel={() => setOpen(null)} onPublished={(post) => { setOpen(null); onPublished(post); }} />
       </section>
     );
   }

@@ -10,9 +10,10 @@ export interface SavedPostsProps {
   onExplorePosts?: () => void;
   onNavigateToPostView?: (postId: string, options?: any) => void;
   onNavigateToProfile?: (profile: any) => void;
+  onSelectTopic?: (topicId: string) => void;
 }
 
-export default function SavedPosts({ onBack, onExplorePosts, onNavigateToPostView, onNavigateToProfile }: SavedPostsProps) {
+export default function SavedPosts({ onBack, onExplorePosts, onNavigateToPostView, onNavigateToProfile, onSelectTopic }: SavedPostsProps) {
   const { user: currentUser } = useAuth();
   const [posts, setPosts] = useState<any[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -74,6 +75,7 @@ export default function SavedPosts({ onBack, onExplorePosts, onNavigateToPostVie
               summary={summaries[post.id]}
               onOpen={onNavigateToPostView && ((p) => onNavigateToPostView(p.id, { activeTab: 'profile', profileSubView: 'saved-posts', initialPost: p }))}
               onNavigateToProfile={onNavigateToProfile}
+              onSelectTopic={onSelectTopic}
               onSaveToggle={(saved) => handleSaveToggle(saved, post)}
               onChanged={(saved) => setPosts((prev) => prev.map((p) => (p.id === saved.id ? { ...saved, saved_at: p.saved_at } : p)))}
               onGone={(gone) => setPosts((prev) => prev.filter((p) => !gone(p)))}

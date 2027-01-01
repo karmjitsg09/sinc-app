@@ -230,7 +230,7 @@ export function getRouteUrl(state: Partial<ParsedRoute>): string {
 export function pushRoute(state: Partial<ParsedRoute>, search: string = ''): void {
   const finalState = search ? { ...state, search } : state;
   const url = getRouteUrl(finalState);
-  if (typeof window !== 'undefined' && window.location.pathname + window.location.search !== url) {
+  if (typeof window !== 'undefined' && window.location.pathname + window.location.search + window.location.hash !== url) {
     window.history.pushState(finalState, '', url);
   }
 }

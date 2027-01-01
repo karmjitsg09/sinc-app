@@ -49,9 +49,13 @@ export interface ProfileProps {
   onOpenCreatePost?: () => void;
   onNavigateToPostView?: (post: FormattedPost) => void;
   onNavigateToProfile?: (user: any) => void;
+  onSelectTopic?: (topicId: string) => void;
   onOpenMenu?: () => void;
   onOpenProfileDetails?: (user: any) => void;
   onViewAllUpdates?: (itemType: string, item: any) => void;
+  /** Opens the edit form as soon as the own profile has loaded. */
+  openEditor?: boolean;
+  onEditorOpened?: () => void;
 }
 
 export default function Profile({
@@ -61,9 +65,12 @@ export default function Profile({
   onOpenCreatePost,
   onNavigateToPostView,
   onNavigateToProfile,
+  onSelectTopic,
   onOpenMenu,
   onOpenProfileDetails,
-  onViewAllUpdates
+  onViewAllUpdates,
+  openEditor,
+  onEditorOpened
 }: ProfileProps) {
   const { user: currentUser, updateProfile: updateAuthProfile } = useAuth();
   const terms = useCommunityTermsGate();
@@ -536,6 +543,13 @@ export default function Profile({
     }
   };
 
+  useEffect(() => {
+    if (!openEditor || !isSelf || loadingProfile) return;
+    setWizardInitialStep(1);
+    setIsWizardOpen(true);
+    onEditorOpened?.();
+  }, [openEditor, isSelf, loadingProfile, onEditorOpened]);
+
   // The edit form closes and the profile changes at once. If it could not be saved, the old profile
   // comes back with a message, and the form opens again with everything that was typed.
   const [unsavedEdit, setUnsavedEdit] = useState<any>(null);
@@ -809,6 +823,7 @@ export default function Profile({
                         summary={summaries[post.id]}
                         onOpen={onNavigateToPostView}
                         onNavigateToProfile={onNavigateToProfile}
+                        onSelectTopic={onSelectTopic}
                         onChanged={(saved) => setUserPosts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))}
                         onGone={(gone) => {
                           const left = userPosts.filter((p) => !gone(p));

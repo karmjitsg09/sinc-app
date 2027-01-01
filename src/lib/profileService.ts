@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { isPrivateVisibility } from './privacySettings';
 import { saveProfileRow, toProfileColumns, unsavedNotice, loadProfileFields } from './profileFields';
 import { cachedRead, forget } from './cachedRead';
+import { saveOptional } from './storageConsent';
 
 const profileListeners = new Set<() => void>();
 export const notifyProfileListeners = (): void => {
@@ -284,7 +285,7 @@ export const saveProfileSections = async (userId: string, sectionsData: Partial<
 
   // 2. Update persistent localStorage read cache only after database success
   try {
-    localStorage.setItem(getStorageKey(userId), JSON.stringify(payload));
+    saveOptional(getStorageKey(userId), JSON.stringify(payload));
   } catch (e) {
     console.warn('[ProfileService] Local storage save error:', e);
   }
@@ -417,7 +418,7 @@ export const getUserPrivateDetails = async (userId: string | null | undefined): 
 
     if (data) {
       try {
-        localStorage.setItem(localCacheKey, JSON.stringify(data));
+        saveOptional(localCacheKey, JSON.stringify(data));
       } catch (e) {}
       return { data, error: null, serverLoaded: true };
     }
@@ -488,7 +489,7 @@ const updateDeviceCopy = (userId: string, saved: any, unsaved: string[], private
     else localStorage.removeItem(key);
 
     if (LOCATION_KEYS.some((field) => saved[field])) {
-      localStorage.setItem(
+      saveOptional(
         `sync_profile_location_${userId}`,
         JSON.stringify(
           saved.locationData || {
@@ -604,7 +605,7 @@ export const upsertUserPrivateDetails = async (userId: string, privateData: any)
     forget('private-details');
     // Update local read cache only on successful database write
     try {
-      localStorage.setItem(localCacheKey, JSON.stringify(data || payload));
+      saveOptional(localCacheKey, JSON.stringify(data || payload));
     } catch (e) {}
 
     return { success: true, serverSaved: true, isLocalOnly: false, data: data || payload };

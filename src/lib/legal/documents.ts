@@ -2,13 +2,15 @@ export interface LegalDocumentMeta {
   slug: string;
   title: string;
   shortTitle: string;
-  category: 'Core Policies' | 'Safety & Community' | 'Data & Technical' | 'Contact & Redressal';
+  category: 'Core Policies' | 'Safety & Community' | 'Data & Technical' | 'Contact & Redressal' | 'About';
   description: string;
-  updated: string;
+  /** Left out for pages that are not a policy. */
+  updated?: string;
   href: string;
 }
 
-export const LEGAL_LAST_UPDATED = '28 December 2026';
+const DECEMBER = '28 December 2026';
+const JANUARY = '1 January 2027';
 
 export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
   {
@@ -17,7 +19,7 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Privacy Policy',
     category: 'Core Policies',
     description: 'What personal data SINC collects, how it is used, who can see it, and your privacy rights.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: JANUARY,
     href: '/privacy-policy',
   },
   {
@@ -26,7 +28,7 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Terms of Service',
     category: 'Core Policies',
     description: 'Eligibility, account responsibilities, content licensing, acceptable use, intellectual property, and liability.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: JANUARY,
     href: '/terms-of-service',
   },
   {
@@ -35,7 +37,7 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Community Guidelines',
     category: 'Safety & Community',
     description: 'Standards for respectful professional interaction and prohibited content or behaviour on SINC.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: JANUARY,
     href: '/community-guidelines',
   },
   {
@@ -44,7 +46,7 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Moderation & Appeals',
     category: 'Safety & Community',
     description: 'How reporting, blocking, content filtering, enforcement, and appeals work on SINC.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: JANUARY,
     href: '/content-moderation-policy',
   },
   {
@@ -53,8 +55,17 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Child Safety Standards',
     category: 'Safety & Community',
     description: 'Zero-tolerance standards against child sexual abuse and exploitation (CSAE/CSAM) and how to report.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: DECEMBER,
     href: '/child-safety',
+  },
+  {
+    slug: 'copyright',
+    title: 'Copyright & Intellectual Property Policy',
+    shortTitle: 'Copyright & IP',
+    category: 'Safety & Community',
+    description: 'What you may share, how to report your work being used without permission, and how to object to a removal.',
+    updated: JANUARY,
+    href: '/copyright-policy',
   },
   {
     slug: 'data-deletion',
@@ -62,17 +73,25 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Data Deletion & Retention',
     category: 'Data & Technical',
     description: 'How self-service account deletion works, what is removed immediately, and what records are retained.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: JANUARY,
     href: '/data-deletion-policy',
   },
   {
     slug: 'device-storage',
-    title: 'Cookies & Device Storage Notice',
-    shortTitle: 'Device Storage',
+    title: 'Cookie Policy',
+    shortTitle: 'Cookie Policy',
     category: 'Data & Technical',
-    description: 'How SINC uses localStorage, sessionStorage, and mobile secure storage instead of advertising cookies.',
-    updated: LEGAL_LAST_UPDATED,
+    description: 'The one security cookie SINC uses, what it keeps in your browser or phone, and why.',
+    updated: JANUARY,
     href: '/cookies-and-device-storage',
+  },
+  {
+    slug: 'cookie-preferences',
+    title: 'Cookie Preferences',
+    shortTitle: 'Cookie Preferences',
+    category: 'Data & Technical',
+    description: 'Choose what SINC may keep in this browser.',
+    href: '/cookie-preferences',
   },
   {
     slug: 'grievance',
@@ -80,8 +99,24 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     shortTitle: 'Grievance & Contact',
     category: 'Contact & Redressal',
     description: 'How to contact SINC or submit a formal grievance under applicable Indian law.',
-    updated: LEGAL_LAST_UPDATED,
+    updated: DECEMBER,
     href: '/grievance-policy',
+  },
+  {
+    slug: 'about',
+    title: 'About SINC',
+    shortTitle: 'About SINC',
+    category: 'About',
+    description: 'What SINC is, who it is for, and how to reach us.',
+    href: '/about',
+  },
+  {
+    slug: 'licenses',
+    title: 'Open-Source Licences',
+    shortTitle: 'Open-Source Licences',
+    category: 'About',
+    description: 'The open-source software this website is built with.',
+    href: '/open-source-licenses',
   },
 ];
 
@@ -90,4 +125,5 @@ export const LEGAL_CATEGORIES: LegalDocumentMeta['category'][] = [
   'Safety & Community',
   'Data & Technical',
   'Contact & Redressal',
+  'About',
 ];

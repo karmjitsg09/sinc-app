@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { cachedRead, forget } from './cachedRead';
 import type { AchievementItem } from '@/types';
+import { saveOptional } from './storageConsent';
 
 
 // ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ function getLocalAchievements(userId: string | null | undefined): any[] {
 function saveLocalAchievements(userId: string | null | undefined, achList: any[]): void {
   if (!userId || typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${ACHIEVEMENTS_CACHE_PREFIX}${userId}`, JSON.stringify(sortAchievements(achList)));
+    saveOptional(`${ACHIEVEMENTS_CACHE_PREFIX}${userId}`, JSON.stringify(sortAchievements(achList)));
   } catch (err) {
     console.warn('Error saving local achievements:', err);
   }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { signInSchema, signUpSchema, validatePassword, resetPasswordSchema } from '../../packages/shared/src/validation/auth.ts';
 import { postSchema, fieldErrors, POST_MAX_LENGTH } from '../../packages/shared/src/validation/content.ts';
-import { getCategoryMatchValues, categoryForDomainValue, categoryLabel, DOMAINS, FEED_CATEGORIES } from '../../packages/shared/src/catalog/domains.ts';
+import { getCategoryMatchValues, categoryForDomainValue, categoryLabel, DOMAINS, FEED_CATEGORIES, searchTopics, TOPICS } from '../../packages/shared/src/catalog/domains.ts';
 import { initials, relativeTime, compactNumber, searchTerm } from '../../packages/shared/src/format.ts';
 import { colors } from '../../packages/shared/src/tokens/tokens.ts';
 import { appearanceFrom, appearanceToSave } from '../../packages/shared/src/appearance.ts';
@@ -55,6 +55,25 @@ test('category matching covers legacy spellings and never mislabels', () => {
   assert.equal(categoryLabel('unknown-topic'), null);
   assert.equal(new Set(DOMAINS.map((d) => d.id)).size, DOMAINS.length, 'domain ids are unique');
   assert.equal(new Set(FEED_CATEGORIES.map((c) => c.id)).size, FEED_CATEGORIES.length, 'category ids are unique');
+});
+
+test('one topic list: every domain is a topic, and every stored value has exactly one', () => {
+  for (const d of DOMAINS) assert.equal(categoryForDomainValue(d.id)?.name, d.name);
+  const values = TOPICS.flatMap((t) => t.matchValues);
+  assert.equal(new Set(values).size, values.length, 'no value belongs to two topics');
+  for (const t of TOPICS) assert.ok(t.matchValues.includes(t.id) && t.id === t.id.toLowerCase(), `${t.id} finds its own posts`);
+  // Posts and stories already use these. Removing one would leave them without a topic.
+  for (const id of ['tech', 'marketing', 'social_media', 'design', 'food', 'ai', 'ml', 'cybersecurity', 'finance', 'business', 'education', 'research']) assert.ok(categoryForDomainValue(id), id);
+  assert.deepEqual(FEED_CATEGORIES.map((c) => c.id), ['all', ...TOPICS.map((t) => t.id)]);
+});
+
+test('topic search finds names and everyday words', () => {
+  const ids = (q) => searchTopics(q).map((t) => t.id);
+  assert.equal(ids('').length, TOPICS.length);
+  assert.deepEqual(ids('Artificial Int'), ['ai']);
+  assert.deepEqual(ids('hackathon'), ['events']);
+  assert.ok(ids('JOBS').includes('career'));
+  assert.deepEqual(ids('zzz'), []);
 });
 
 test('format helpers', () => {

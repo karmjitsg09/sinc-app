@@ -42,9 +42,17 @@ export default function PrivacyContent() {
       <h2>2. Information collected automatically</h2>
       <ul>
         <li>
-          <strong>Session and device storage:</strong> authentication tokens and essential app state stored in browser{' '}
+          <strong>Cookies, session and device storage:</strong> one security cookie, and authentication tokens and app state stored in browser{' '}
           <code>localStorage</code> and <code>sessionStorage</code> on the web, and in encrypted device storage (<code>expo-secure-store</code>)
-          on mobile. See our <Link href="/legal/device-storage">Cookies &amp; Device Storage Notice</Link>.
+          on mobile. Copies that only make pages faster are kept if you allow it. See our{' '}
+          <Link href="/cookies-and-device-storage">Cookie Policy</Link> and <Link href="/cookie-preferences">Cookie Preferences</Link>.
+        </li>
+        <li>
+          <strong>Settings:</strong> your theme, privacy choices and the kinds of notifications you want, saved to your account.
+        </li>
+        <li>
+          <strong>Link previews:</strong> when a message contains a link, our server opens that page to show its title and picture. The other
+          website sees our server, not you.
         </li>
         <li>
           <strong>Web push notifications:</strong> on the web, if you enable push notifications, we store your browser push subscription
@@ -65,12 +73,14 @@ export default function PrivacyContent() {
           experience, education, certifications, and achievements) on public profiles may also be viewed without signing in.
         </li>
         <li>
-          <strong>Post media:</strong> images and videos attached to posts are currently served from a public storage bucket; anyone with a
-          direct media URL can access the file.
+          <strong>Post media:</strong> images and videos attached to posts are stored in a private bucket. SINC creates links to them that
+          work for a limited time, only for people who may see the post. Photos in posts are uploaded as they are, which can include details
+          your camera saved in the file, such as the place.
         </li>
         <li>
           <strong>Stories (updates):</strong> visible for 24 hours to members who can view your profile, never to blocked members. Story media
           is stored in a private bucket and served via short-lived signed URLs. Story authors can see who viewed their story.
+          Photos in stories made on the web are redrawn on your device first, which leaves out the details your camera saved.
         </li>
         <li>
           <strong>Direct messages &amp; attachments:</strong> visible only to participants of the conversation. Chat attachments are stored in a
@@ -80,7 +90,11 @@ export default function PrivacyContent() {
           <strong>Domain channels:</strong> visible to signed-in members who have not blocked or been blocked by the author.
         </li>
         <li>
-          <strong>Private details &amp; saved posts:</strong> visible only to you.
+          <strong>Private details &amp; saved posts:</strong> not shown to other members, except the parts you choose to show.
+        </li>
+        <li>
+          <strong>The SINC team:</strong> authorized team members can look up your account, including your email address, and review content that
+          was reported, to answer requests, keep SINC safe and decide about reports.
         </li>
       </ul>
 
@@ -88,6 +102,8 @@ export default function PrivacyContent() {
       <ul>
         <li><strong>Supabase:</strong> database, authentication, file storage, realtime messaging, and edge functions.</li>
         <li><strong>Vercel:</strong> website hosting.</li>
+        <li><strong>Resend:</strong> sends account emails, such as confirming your address or resetting your password.</li>
+        <li><strong>Your browser&rsquo;s push service:</strong> delivers web push notifications, only if you turn them on.</li>
         <li><strong>Google:</strong> only if you choose &ldquo;Continue with Google&rdquo; to sign in on the web.</li>
         <li><strong>OpenStreetMap Nominatim:</strong> optional address lookup on the web when you choose &ldquo;use my location&rdquo;.</li>
       </ul>

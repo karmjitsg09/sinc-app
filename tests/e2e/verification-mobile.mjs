@@ -26,6 +26,7 @@ try {
   };
   const own = await signedIn(asker);
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: process.env.DARK ? 'dark' : 'light' })).newPage();
+  await page.addInitScript(() => localStorage.setItem('sinc.welcomeFilmSeen', '1')); // the opening film would cover the first screen
   page.setDefaultTimeout(15_000);
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text().slice(0, 300)));

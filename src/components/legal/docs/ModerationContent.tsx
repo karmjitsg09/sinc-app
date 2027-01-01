@@ -44,8 +44,9 @@ export default function ModerationContent() {
 
       <h2>4. Review and enforcement</h2>
       <p>
-        Reports are reviewed by SINC&rsquo;s moderation team. Depending on the severity and context, we may dismiss a report, remove the
-        reported content, or suspend the offending account.
+        Reports are reviewed by SINC&rsquo;s moderation team. Depending on the severity and context, we may dismiss a report, warn the
+        member, remove the reported content, or suspend the offending account. A report does not always lead to a removal: content that
+        follows the <Link href="/community-guidelines">Community Guidelines</Link> stays up.
       </p>
 
       <h2>5. Appeals and urgent escalation</h2>

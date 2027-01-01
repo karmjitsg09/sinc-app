@@ -52,8 +52,7 @@ const signIn = async (who) => {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 });
 };
 const turnOn = async () => {
-  await page.goto(`${WEB}/settings`);
-  await page.getByText('Notifications & Web Push').first().click();
+  await page.goto(`${WEB}/settings?section=notifications`);
   await page.locator('#web-push-master-toggle').click();
 };
 

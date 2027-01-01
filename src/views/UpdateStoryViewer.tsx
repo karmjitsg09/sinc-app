@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { STORY_IMAGE_DURATION_MS, relativeTime, signStoryMedia, storyTimeLeft } from '@sinc/shared';
+import { STORY_IMAGE_DURATION_MS, categoryLabel, relativeTime, signStoryMedia, storyTimeLeft } from '@sinc/shared';
 import { supabase } from '../lib/supabase';
 import { ChevronLeft, ChevronRight, Eye, Flag, MoreHorizontal, Pause, Play, Send, Trash2, UserX, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { deleteUpdate, getUpdateViewers, recordUpdateView, type UpdateViewer } from '../lib/updatesService';
-import { getUpdateCategoryLabel } from '../data/updatesData';
 import { blockUser } from '../lib/blockService';
 import ReportDialog from '../components/moderation/ReportDialog';
 import Dialog from '../components/moderation/Dialog';
@@ -214,7 +213,7 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
           <span className="story-viewer-meta">
             <strong>{name} <VerifiedBadge userId={group.user?.id} /></strong>
             <span>
-              {relativeTime(story.created_at)} · {getUpdateCategoryLabel(story.category_id)}
+              {relativeTime(story.created_at)} · {categoryLabel(story.category_id)}
               {isOwn ? ` · ${storyTimeLeft(story.expires_at)}` : ''}
             </span>
           </span>

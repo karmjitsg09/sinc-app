@@ -125,7 +125,7 @@ try {
   const chat = ok(await mine.rpc('get_or_create_direct_conversation', { p_other_user_id: friend.id }));
   for (const [client, id, content] of [[mine, me.id, 'Are you coming?'], [theirs, friend.id, `Yes: ${WEB}/post/${post}`]]) ok(await client.from('messages').insert({ conversation_id: chat, sender_id: id, content, client_id: randomUUID() }));
 
-  const settings = '/settings';
+  const settings = '/settings?section=appearance';
   const choice = (page, name) => page.getByRole('radio', { name });
 
   await check('a first visit follows the device, without a flash of the other theme', async () => {
@@ -264,7 +264,7 @@ try {
   const pages = {
     feed: '/', search: '/search?q=qa_theme', domains: '/domains', domain: '/domains/tech', messages: '/messages', chat: `/messages/${chat}`, notifications: '/notifications', saved: '/saved',
     post: `/post/${post}`, profile: '/profile', friend: `/profile/${friend.id}`, menu: '/profile/menu', details: '/profile/details', experience: '/profile/experience', education: '/profile/education', projects: '/profile/projects',
-    certifications: '/profile/certifications', achievements: '/profile/achievements', updates: '/profile/item-updates', settings, story: `/story/${story}`, legal: '/legal', privacy: '/privacy',
+    certifications: '/profile/certifications', achievements: '/profile/achievements', updates: '/profile/item-updates', settings, story: `/story/${story}`, legal: '/legal', privacy: '/privacy', cookies: '/cookie-preferences', licences: '/open-source-licenses',
   };
   const out = { login: '/login', signup: '/signup', forgot: '/forgot-password', terms: '/terms' };
   // Where it is, how it is opened, and what has to be on screen before the colours are read.
@@ -280,9 +280,13 @@ try {
     edit: ['/profile', (p) => p.getByRole('button', { name: 'Edit Profile' }).first().click(), title(/start with the basics/)],
     ...Object.fromEntries(Object.entries({ Profession: 'What are you?', 'City and country': 'Where are you located?', Skills: 'What are you good at?', 'Domains you follow': 'Which domains are you part of?' }).map(([n, heading]) => [`setup-${n.split(' ')[0].toLowerCase()}`, ['/profile', (p) => p.getByRole('button', { name: n }).first().click(), title(heading)]])),
     ...Object.fromEntries(['projects', 'experience', 'education', 'certifications', 'achievements'].map((n) => [`add-${n}`, [`/profile/${n}`, (p) => p.getByRole('button', { name: /^(\+ ?)?Add/ }).first().click(), (p) => p.getByRole('button', { name: 'Cancel' })]])),
-    account: [settings, (p) => p.getByRole('button', { name: /Account & Security/ }).click(), title('Account Details')],
-    privacy: [settings, (p) => p.getByRole('button', { name: /Privacy & Visibility/ }).click(), title('Privacy & Profile Visibility')],
-    push: [settings, (p) => p.getByRole('button', { name: /Notifications & Web Push/ }).click(), title('Web Push Notifications')],
+    account: ['/settings?section=account', () => {}, title('Delete account')],
+    privacy: ['/settings?section=privacy', () => {}, title('Blocked accounts')],
+    push: ['/settings?section=notifications', () => {}, title('What to notify you about')],
+    help: ['/settings?section=help', (p) => p.getByText('How do I share a story?').click(), title('Common questions')],
+    policies: ['/settings?section=legal', () => {}, title('Core Policies')],
+    story: ['/', (p) => p.getByRole('button', { name: 'Add story' }).click(), dialog],
+    topics: ['/', async (p) => { await p.getByRole('button', { name: "What's on your mind?" }).click(); await p.getByRole('form', { name: 'New post' }).getByRole('button', { name: /^Topic/ }).click(); }, (p) => p.getByLabel('Search topics')],
   };
   const sizes = { phone: { width: 390, height: 844 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1440, height: 900 } };
   for (const theme of ['dark', 'light']) {

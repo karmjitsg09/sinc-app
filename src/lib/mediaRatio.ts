@@ -1,4 +1,5 @@
 import { extractPostMediaPath } from '@sinc/shared';
+import { saveOptional } from './storageConsent';
 
 /**
  * Width divided by height of a picture or video, known before it loads, so its card has the right shape from the start.
@@ -31,7 +32,7 @@ export function rememberRatio(url: string | null | undefined, width: number, hei
   all.set(extractPostMediaPath(url) ?? url, Math.round((width / height) * 1000) / 1000);
   while (all.size > KEEP) all.delete(all.keys().next().value!);
   try {
-    localStorage.setItem(KEY, JSON.stringify([...all]));
+    saveOptional(KEY, JSON.stringify([...all]));
   } catch {
     // Storage is full or off; the shape stays known until the page is closed.
   }

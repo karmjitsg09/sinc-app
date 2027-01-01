@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { checker, member, openAs, signedIn, sql, stack, WEB } from './admin-people.mjs';
+import { checker, chooseTopic, member, openAs, signedIn, sql, stack, WEB } from './admin-people.mjs';
 
 const { check, done } = checker();
 const [writer, reader] = await Promise.all([member('qa_writer', 'Wanda Reis'), member('qa_reader', 'Remy Stone')]);
@@ -26,6 +26,7 @@ try {
   const start = async (text) => {
     await page.goto(`${WEB}/profile/create-post`);
     await page.getByPlaceholder("What's on your mind?").fill(text);
+    await chooseTopic(page, 'Tech');
   };
   const publish = () => page.getByRole('button', { name: 'Post', exact: true }).last().click();
   const saved = async (n) => { for (let i = 0; posts() !== n; i++) { assert.ok(i < 40, `${posts()} posts, not ${n}`); await page.waitForTimeout(250); } };

@@ -11,7 +11,7 @@ export default function DataDeletionContent() {
 
       <h2>1. Self-service account deletion</h2>
       <p>
-        You can delete your account yourself at any time in <strong>Settings</strong> (<em>Account &amp; Security</em> on the web;{' '}
+        You can delete your account yourself at any time in <strong>Settings</strong> (<em>Account</em> on the web;{' '}
         <em>Danger zone</em> in the mobile apps) by typing <code>DELETE</code> to confirm.
       </p>
 

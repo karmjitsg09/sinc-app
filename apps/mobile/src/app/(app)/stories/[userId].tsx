@@ -12,7 +12,7 @@ import Animated, { type SharedValue, Easing, cancelAnimation, useAnimatedStyle, 
 import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { STORY_IMAGE_DURATION_MS, relativeTime, signStoryMedia, storyCategoryLabel, storyTimeLeft } from '@sinc/shared';
+import { STORY_IMAGE_DURATION_MS, categoryLabel, relativeTime, signStoryMedia, storyTimeLeft } from '@sinc/shared';
 import { Avatar } from '@/components/ui';
 import { STORIES_KEY, useStoryGroups } from '@/components/StoriesTray';
 import { deleteStory, fetchStoryViewers, markStorySeen, type Story, type StoryViewer } from '@/features/stories';
@@ -316,7 +316,7 @@ export default function StoryViewerScreen() {
                 </Text>
                 {story ? (
                   <Text style={styles.meta} numberOfLines={1}>
-                    {relativeTime(story.created_at)} · {storyCategoryLabel(story.category_id)}
+                    {[relativeTime(story.created_at), categoryLabel(story.category_id)].filter(Boolean).join(' · ')}
                     {isOwn ? ` · ${storyTimeLeft(story.expires_at)}` : ''}
                   </Text>
                 ) : null}

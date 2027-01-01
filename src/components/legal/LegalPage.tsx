@@ -5,13 +5,13 @@ import { LEGAL_CATEGORIES, LEGAL_DOCUMENTS } from '@/lib/legal/documents';
 
 interface LegalPageProps {
   title: string;
-  updated: string;
-  activeSlug?: string;
+  activeSlug: string;
   children: React.ReactNode;
 }
 
 /** Shared shell for public, server-rendered Legal & Policies Center pages (no auth, no client JS). */
-export default function LegalPage({ title, updated, activeSlug, children }: LegalPageProps) {
+export default function LegalPage({ title, activeSlug, children }: LegalPageProps) {
+  const updated = LEGAL_DOCUMENTS.find((d) => d.slug === activeSlug)?.updated;
   return (
     <div className="sinc-legal">
       <header className="sinc-legal-header">
@@ -21,7 +21,7 @@ export default function LegalPage({ title, updated, activeSlug, children }: Lega
         <nav aria-label="Legal">
           <Link href="/privacy-policy">Privacy</Link>
           <Link href="/terms-of-service">Terms</Link>
-          <Link href="/child-safety">Child safety</Link>
+          <Link href="/community-guidelines">Guidelines</Link>
           <Link href="/grievance-policy">Grievance</Link>
         </nav>
       </header>
@@ -68,7 +68,7 @@ export default function LegalPage({ title, updated, activeSlug, children }: Lega
           </details>
 
           <h1>{title}</h1>
-          <p className="sinc-legal-updated">Last updated {updated}</p>
+          {updated && <p className="sinc-legal-updated">Last updated {updated}</p>}
           {children}
         </main>
       </div>
