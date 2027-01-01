@@ -37,8 +37,11 @@
 .settings-person { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
 .settings-person > :is(img, span) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--sinc-brand-surface); color: var(--text-link); font: var(--sinc-text-body-strong); }
 .settings-select { min-height: 40px; padding: 0 12px; border: 1px solid var(--sinc-border-strong); border-radius: var(--sinc-radius-md); background: var(--sinc-bg-card); color: var(--sinc-text-primary); font: var(--sinc-text-footnote); font-weight: 600; }
-.settings-empty, .settings-error { margin: 0; padding: 18px; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); line-height: 1.5; }
+.settings-empty, .settings-error, .settings-status { margin: 0; padding: 18px; color: var(--sinc-text-secondary); font: var(--sinc-text-footnote); line-height: 1.5; }
 .settings-error { padding-top: 0; color: var(--sinc-danger); }
+.settings-status { padding: 10px 18px 14px; border-top: 1px solid var(--sinc-border-subtle); color: var(--sinc-text-muted); }
+.settings-status.is-error { color: var(--sinc-danger); }
+.settings-row .toggle-switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .settings-question summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 18px; color: var(--sinc-text-primary); font: var(--sinc-text-body-strong); cursor: pointer; list-style: none; }
 .settings-question summary::-webkit-details-marker { display: none; }
 .settings-question summary:hover { background: var(--sinc-bg-card-hover); }

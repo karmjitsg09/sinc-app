@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, Ban, Bell, BellOff, Flag, Link2, LogOut, MoreHorizontal, Pencil, Pin, PinOff, ShieldCheck, ShieldOff, Trash2, User, UserMinus, UserPlus, X } from 'lucide-react';
 import {
-  attachmentKind, CHAT_GROUP_NAME_MAX, chatErrorText, chatKeys, conversationTitle, dayLabel, isMuted, lastSeenLabel, otherMember, splitLinks,
+  attachmentKind, CHAT_GROUP_NAME_MAX, chatErrorText, chatKeys, conversationTitle, dayLabel, formatExactActivityTime, isMuted, lastSeenLabel, otherMember, splitLinks,
   type ChatAttachment, type ChatConversation, type ChatMember, type SharedKind,
 } from '@sinc/shared';
 import ReportDialog from '../../components/moderation/ReportDialog';
@@ -95,6 +95,7 @@ export default function InfoPanel({ conversation: c, conversations, onClose }: {
   const [memberMenu, setMemberMenu] = useState<{ member: ChatMember; at: MenuAnchor } | null>(null);
   const title = conversationTitle(c, me);
   const other = otherMember(c, me);
+  const activityLabel = other && !c.is_blocked ? lastSeenLabel(other) : '';
   const admin = c.my_role === 'admin';
   const muted = isMuted(c);
   const muteFor = (hours: number) => void update(c, { muted_until: new Date(Date.now() + hours * 3600_000).toISOString() }, 'Notifications muted');
@@ -113,7 +114,14 @@ export default function InfoPanel({ conversation: c, conversations, onClose }: {
           {c.type === 'group' ? <GroupName conversation={c} /> : <h2>{title} <VerifiedBadge userId={other?.id} size={18} /></h2>}
           {other?.username && <p>@{other.username}</p>}
           {other?.headline && <p>{other.headline}</p>}
-          {other && !c.is_blocked && <p className={other.online ? 'is-online' : undefined}>{lastSeenLabel(other)}</p>}
+          {activityLabel && (
+            <p
+              className={other?.online ? 'is-online' : undefined}
+              title={!other?.online && other?.last_seen_at ? formatExactActivityTime(other.last_seen_at) : undefined}
+            >
+              {activityLabel}
+            </p>
+          )}
           {c.type === 'group' && <p>{c.members.length} people</p>}
         </div>
 

@@ -102,6 +102,17 @@ interface TypingEvent {
   typing: boolean;
 }
 
+export interface PresenceEvent {
+  user_id: string;
+  online: boolean;
+  last_seen_at: string | null;
+}
+
+export interface ActivityPrivacyEvent {
+  show_online_status: boolean;
+  show_last_seen: boolean;
+}
+
 export class ChatClient<S = unknown> {
   readonly userId: string;
   private readonly supabase: SupabaseClient;
@@ -127,6 +138,8 @@ export class ChatClient<S = unknown> {
   private urlBatch: { paths: Set<string>; result: Promise<void> } | null = null;
   private listeners = new Set<() => void>();
   private typingListeners = new Set<(p: TypingEvent) => void>();
+  private presenceListeners = new Set<(p: PresenceEvent) => void>();
+  private activityPrivacyListeners = new Set<(p: ActivityPrivacyEvent) => void>();
 
   constructor(options: ChatClientOptions<S>) {
     this.options = options;
@@ -140,6 +153,18 @@ export class ChatClient<S = unknown> {
     this.listeners.add(fn);
     return () => {
       this.listeners.delete(fn);
+    };
+  };
+  subscribePresence = (fn: (p: PresenceEvent) => void) => {
+    this.presenceListeners.add(fn);
+    return () => {
+      this.presenceListeners.delete(fn);
+    };
+  };
+  subscribeActivityPrivacy = (fn: (p: ActivityPrivacyEvent) => void) => {
+    this.activityPrivacyListeners.add(fn);
+    return () => {
+      this.activityPrivacyListeners.delete(fn);
     };
   };
   getOutbox = () => this.outbox;
@@ -184,6 +209,8 @@ export class ChatClient<S = unknown> {
       .on('broadcast', { event: 'reaction' }, ({ payload }) => this.onReaction(payload))
       .on('broadcast', { event: 'receipt' }, ({ payload }) => this.onReceipt(payload))
       .on('broadcast', { event: 'typing' }, ({ payload }) => this.typingListeners.forEach((fn) => fn(payload as TypingEvent)))
+      .on('broadcast', { event: 'presence' }, ({ payload }) => this.onPresence(payload as PresenceEvent))
+      .on('broadcast', { event: 'activity_privacy' }, ({ payload }) => this.onActivityPrivacy(payload as ActivityPrivacyEvent))
       .on('broadcast', { event: 'conversation' }, ({ payload }) => this.onConversationChanged(payload.conversation_id));
     // Private channels are authorised with the member's token, so it must be set before joining.
     await this.supabase.realtime.setAuth();
@@ -309,14 +336,34 @@ export class ChatClient<S = unknown> {
     if (this.active) this.background(this.refreshPresence(), 'presence read');
   }
 
-  private async refreshPresence() {
-    const list = this.cache.read<ChatConversation[]>(chatKeys.list(this.userId)) ?? [];
-    const ids = [...new Set(list.flatMap((c) => (c.type === 'direct' ? c.members.map((m) => m.id) : [])))].filter((id) => id !== this.userId).slice(0, 200);
-    if (!ids.length) return;
-    const rows = await this.call<{ user_id: string; online: boolean; last_seen_at: string }[]>('get_presence', { p_user_ids: ids });
-    const apply = (l: ChatConversation[]) => rows.reduce((acc, r) => patchMember(acc, null, r.user_id, { online: r.online, last_seen_at: r.last_seen_at }), l);
+  private onPresence(p: PresenceEvent) {
+    if (!p || typeof p.user_id !== 'string') return;
+    const online = Boolean(p.online);
+    const last_seen_at = typeof p.last_seen_at === 'string' ? p.last_seen_at : null;
+    const apply = (l: ChatConversation[]) => patchMember(l, null, p.user_id, { online, last_seen_at });
     this.cache.write<ChatConversation[]>(chatKeys.list(this.userId), apply);
     if (this.openId) this.cache.write<ChatConversation | null>(chatKeys.one(this.userId, this.openId), (c) => (c ? apply([c])[0] : c));
+    this.presenceListeners.forEach((fn) => fn({ user_id: p.user_id, online, last_seen_at }));
+  }
+
+  private onActivityPrivacy(p: ActivityPrivacyEvent) {
+    if (!p || typeof p.show_online_status !== 'boolean' || typeof p.show_last_seen !== 'boolean') return;
+    this.activityPrivacyListeners.forEach((fn) => fn({ show_online_status: p.show_online_status, show_last_seen: p.show_last_seen }));
+  }
+
+  private async refreshPresence() {
+    const list = this.cache.read<ChatConversation[]>(chatKeys.list(this.userId)) ?? [];
+    const open = this.openId ? this.cache.read<ChatConversation | null>(chatKeys.one(this.userId, this.openId)) : null;
+    const ids = [...new Set([
+      ...list.flatMap((c) => (c.type === 'direct' ? c.members.map((m) => m.id) : [])),
+      ...(open ? open.members.map((m) => m.id) : []),
+    ])].filter((id) => id !== this.userId).slice(0, 200);
+    if (!ids.length) return;
+    const rows = await this.call<PresenceEvent[]>('get_presence', { p_user_ids: ids });
+    const apply = (l: ChatConversation[]) => rows.reduce((acc, r) => patchMember(acc, null, r.user_id, { online: Boolean(r.online), last_seen_at: r.last_seen_at ?? null }), l);
+    this.cache.write<ChatConversation[]>(chatKeys.list(this.userId), apply);
+    if (this.openId) this.cache.write<ChatConversation | null>(chatKeys.one(this.userId, this.openId), (c) => (c ? apply([c])[0] : c));
+    rows.forEach((r) => this.presenceListeners.forEach((fn) => fn({ user_id: r.user_id, online: Boolean(r.online), last_seen_at: r.last_seen_at ?? null })));
   }
 
   // ── Typing ────────────────────────────────────────────────────────────────

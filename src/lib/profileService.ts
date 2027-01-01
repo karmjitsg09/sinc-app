@@ -454,6 +454,24 @@ export const getProfileLocation = async (userId: string): Promise<any> => {
   return data?.[0] || null;
 };
 
+/** A member's visible activity status, masked server-side by privacy preferences and blocks. */
+export const getProfileActivityStatus = async (
+  userId: string | null | undefined
+): Promise<{ online: boolean; last_seen_at: string | null } | null> => {
+  if (!userId || !isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('get_profile_activity_status', { p_user_id: userId });
+  if (error) {
+    console.warn('[ProfileService] getProfileActivityStatus notice:', error.message);
+    return null;
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return null;
+  return {
+    online: Boolean(row.online),
+    last_seen_at: typeof row.last_seen_at === 'string' ? row.last_seen_at : null
+  };
+};
+
 const PRIVATE_FIELD_NAMES = [
   'date_of_birth',
   'gender',
@@ -554,6 +572,8 @@ export const upsertUserPrivateDetails = async (userId: string, privateData: any)
     if (privateData.preferred_work_location !== undefined) payload.preferred_work_location = privateData.preferred_work_location;
     if (privateData.preferences !== undefined) payload.preferences = privateData.preferences;
     if (privateData.notification_preferences !== undefined) payload.notification_preferences = privateData.notification_preferences;
+    if (typeof privateData.show_online_status === 'boolean') payload.show_online_status = privateData.show_online_status;
+    if (typeof privateData.show_last_seen === 'boolean') payload.show_last_seen = privateData.show_last_seen;
 
     const { data, error } = await supabase
       .from('user_private_details')
