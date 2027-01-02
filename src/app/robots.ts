@@ -14,7 +14,7 @@ export default function robots(): MetadataRoute.Robots {
           ...LEGAL_DOCUMENTS.map((doc) => doc.href),
         ],
         // Signed-in areas render per-user data and have no value in search results.
-        disallow: ['/admin', '/api/', '/messages', '/notifications', '/settings', '/saved', '/profile/'],
+        disallow: ['/admin', '/api/', '/messages', '/notifications', '/settings', '/saved', '/reels', '/profile/'],
       },
     ],
     sitemap: `${siteUrl()}/sitemap.xml`,

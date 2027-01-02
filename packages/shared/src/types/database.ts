@@ -359,17 +359,23 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "actor_id": string,"created_at": string,"entity_id": string | null,"entity_type": string,"id": string,"is_read": boolean,"message": string,"recipient_id": string,"title": string,"type": string
+                    "actor_id": string,"comment_id": string | null,"created_at": string,"entity_id": string | null,"entity_type": string,"id": string,"is_read": boolean,"message": string,"recipient_id": string,"title": string,"type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id": string,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"is_read"?: boolean,"message": string,"recipient_id": string,"title": string,"type": string
+                    "actor_id": string,"comment_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"is_read"?: boolean,"message": string,"recipient_id": string,"title": string,"type": string
                   }
                   Update: {
-                    "actor_id"?: string,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"is_read"?: boolean,"message"?: string,"recipient_id"?: string,"title"?: string,"type"?: string
+                    "actor_id"?: string,"comment_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"entity_type"?: string,"id"?: string,"is_read"?: boolean,"message"?: string,"recipient_id"?: string,"title"?: string,"type"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "notifications_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "post_comments"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"post_comments": {
                   Row: {
@@ -509,14 +515,14 @@ isOneToOne: false
                   ]
                 },"posts": {
                   Row: {
-                    "code_language": string | null,"code_snippet": string | null,"content": string,"created_at": string,"domain": string | null,"edited_at": string | null,"id": string,"image_url": string | null,"is_private": boolean,"link_url": string | null,"post_type": string,"updated_at": string,"user_id": string,"video_url": string | null
+                    "allow_download": boolean,"allow_sharing": boolean,"code_language": string | null,"code_snippet": string | null,"comments_from": string,"content": string,"created_at": string,"domain": string | null,"edited_at": string | null,"hide_like_count": boolean,"id": string,"image_url": string | null,"is_private": boolean,"link_url": string | null,"location": string | null,"media_alt": (string)[],"only_me": boolean,"post_type": string,"updated_at": string,"user_id": string,"video_cover": string | null,"video_url": string | null,"may_comment": boolean | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "may_comment"
                   Insert: {
-                    "code_language"?: string | null,"code_snippet"?: string | null,"content"?: string,"created_at"?: string,"domain"?: string | null,"edited_at"?: string | null,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"post_type"?: string,"updated_at"?: string,"user_id": string,"video_url"?: string | null
+                    "allow_download"?: boolean,"allow_sharing"?: boolean,"code_language"?: string | null,"code_snippet"?: string | null,"comments_from"?: string,"content"?: string,"created_at"?: string,"domain"?: string | null,"edited_at"?: string | null,"hide_like_count"?: boolean,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"location"?: string | null,"media_alt"?: (string)[],"only_me"?: boolean,"post_type"?: string,"updated_at"?: string,"user_id": string,"video_cover"?: string | null,"video_url"?: string | null
                   }
                   Update: {
-                    "code_language"?: string | null,"code_snippet"?: string | null,"content"?: string,"created_at"?: string,"domain"?: string | null,"edited_at"?: string | null,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"post_type"?: string,"updated_at"?: string,"user_id"?: string,"video_url"?: string | null
+                    "allow_download"?: boolean,"allow_sharing"?: boolean,"code_language"?: string | null,"code_snippet"?: string | null,"comments_from"?: string,"content"?: string,"created_at"?: string,"domain"?: string | null,"edited_at"?: string | null,"hide_like_count"?: boolean,"id"?: string,"image_url"?: string | null,"is_private"?: boolean,"link_url"?: string | null,"location"?: string | null,"media_alt"?: (string)[],"only_me"?: boolean,"post_type"?: string,"updated_at"?: string,"user_id"?: string,"video_cover"?: string | null,"video_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -1030,14 +1036,23 @@ isOneToOne: false
 "assert_group_admin":
 { Args: { "_conversation_id": string }; Returns: undefined
                            },
+"can_comment_on_post":
+{ Args: { "_post_id": string,"_viewer_id": string }; Returns: boolean
+                           },
 "can_hear_admin_news":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "can_read_chat_attachment":
 { Args: { "_path": string }; Returns: boolean
                            },
+"can_see_post_likes":
+{ Args: { "_post_id": string,"_viewer_id": string }; Returns: boolean
+                           },
 "can_send_to_conversation":
 { Args: { "_conversation_id": string }; Returns: boolean
+                           },
+"can_share_post":
+{ Args: { "_post_id": string,"_viewer_id": string }; Returns: boolean
                            },
 "can_use_chat_topic":
 { Args: { "_topic": string,"_write": boolean }; Returns: boolean
@@ -1148,6 +1163,9 @@ isOneToOne: false
                            },
 "mark_messages_delivered":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"may_comment":
+{ Args: { "": Database["public"]['Tables']["posts"]['Row'] }; Returns: { error: true } & "the function public.may_comment with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                            },
 "my_notices":
 { Args: Record<PropertyKey, never>; Returns: {

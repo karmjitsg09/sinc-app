@@ -180,4 +180,4 @@ try {
   await browser.close();
   cleanUp();
 }
-done();
+process.exit(done() ? 1 : 0);

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
 import { usePostMediaUrls } from '../lib/usePostMediaUrls';
 import { mediaRatio, rememberRatio } from '../lib/mediaRatio';
 import MediaViewer from './post/MediaViewer';
+import ReelVideo from './post/ReelVideo';
 
 export interface MediaItem {
   id?: string;
@@ -14,6 +15,8 @@ export interface MediaItem {
   layout_type?: 'single' | 'carousel' | 'collage' | string;
   /** Known for a file that was just chosen. */
   ratio?: number | null;
+  /** What a picture shows, in the author's words. */
+  alt?: string;
 }
 
 export interface PostMediaProps {
@@ -21,6 +24,10 @@ export interface PostMediaProps {
   layout?: 'single' | 'carousel' | 'collage' | string;
   /** Who posted it, for the description of a picture. */
   author?: string;
+  /** The picture of a video before it plays. */
+  cover?: string | null;
+  /** Opens the video on the whole screen. */
+  onWatch?: () => void;
 }
 
 const UNKNOWN = 4 / 3;
@@ -28,9 +35,9 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 const box = (ratio: number) => ({ '--media-ratio': ratio }) as React.CSSProperties;
 
 /** Pictures and video of a post. The space is reserved before they load, so nothing below them moves. */
-export default function PostMedia({ media = [], layout, author }: PostMediaProps) {
+export default function PostMedia({ media = [], layout, author, cover, onWatch }: PostMediaProps) {
   const items = media.filter((m) => m?.media_url).sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
-  const { resolve, renew } = usePostMediaUrls(items.map((m) => m.media_url));
+  const { resolve, renew } = usePostMediaUrls([...items.map((m) => m.media_url), cover]);
   const [viewing, setViewing] = useState<number | null>(null);
   const single = useRef<HTMLDivElement>(null);
   // Kept as it was when the card appeared: a shape learned while it is on screen must not resize it.
@@ -40,7 +47,7 @@ export default function PostMedia({ media = [], layout, author }: PostMediaProps
 
   const many = items.length > 1;
   const asCarousel = many && (layout === 'carousel' || items.some((m) => m.media_type === 'video'));
-  const describe = (i: number) => `${many ? `Photo ${i + 1} of ${items.length}` : 'Photo'}${author ? ` posted by ${author}` : ''}`;
+  const describe = (i: number) => items[i].alt?.trim() || `${many ? `Photo ${i + 1} of ${items.length}` : 'Photo'}${author ? ` posted by ${author}` : ''}`;
   const picture = (i: number, fit: 'contain' | 'cover') => (
     <Picture
       key={items[i].media_url}
@@ -52,7 +59,17 @@ export default function PostMedia({ media = [], layout, author }: PostMediaProps
       onOpen={() => setViewing(i)}
     />
   );
-  const video = (item: MediaItem) => <Video key={item.media_url} source={item.media_url!} url={resolve(item.media_url)} onExpired={() => renew(item.media_url)} />;
+  const video = (item: MediaItem) => (
+    <ReelVideo
+      key={item.media_url}
+      source={item.media_url!}
+      url={resolve(item.media_url)}
+      cover={(cover && resolve(cover)) || undefined}
+      label={`the video${author ? ` by ${author}` : ''}`}
+      onExpired={() => renew(item.media_url)}
+      onOpen={onWatch}
+    />
+  );
 
   return (
     <div className="post-media">
@@ -71,7 +88,7 @@ export default function PostMedia({ media = [], layout, author }: PostMediaProps
           ))}
         </div>
       ) : items[0].media_type === 'video' ? (
-        <div className="post-media-box is-video" style={ratio(16 / 9, 4 / 5, 3)}>{video(items[0])}</div>
+        <div className="post-media-reel">{video(items[0])}</div>
       ) : (
         <div
           ref={single}
@@ -98,11 +115,11 @@ export default function PostMedia({ media = [], layout, author }: PostMediaProps
 }
 
 /** In place of a file that is gone, or that did not load, for example because the connection dropped. */
-function Missing({ kind, onRetry }: { kind: 'Picture' | 'Video'; onRetry?: () => void }) {
+function Missing({ onRetry }: { onRetry?: () => void }) {
   return (
     <div className="post-media-missing">
       <ImageOff size={22} aria-hidden="true" />
-      <span>{kind} {onRetry ? 'did not load' : 'unavailable'}</span>
+      <span>Picture {onRetry ? 'did not load' : 'unavailable'}</span>
       {onRetry && <button type="button" className="comment-act" onClick={onRetry}>Try again</button>}
     </div>
   );
@@ -120,8 +137,8 @@ interface PictureProps {
 
 export function Picture({ source, url, alt, fit, onExpired, onOpen }: PictureProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading');
-  if (url === '') return <Missing kind="Picture" />;
-  if (state === 'broken') return <Missing kind="Picture" onRetry={() => setState('loading')} />;
+  if (url === '') return <Missing />;
+  if (state === 'broken') return <Missing onRetry={() => setState('loading')} />;
   return (
     <button type="button" className={`post-picture is-${fit} is-${state}`} onClick={onOpen} aria-label={`Open ${alt.charAt(0).toLowerCase()}${alt.slice(1)}`}>
       {/* The same picture, blurred, fills what its own shape leaves free. It is added after loading, so it costs no extra request. */}
@@ -138,36 +155,6 @@ export function Picture({ source, url, alt, fit, onExpired, onOpen }: PicturePro
         onError={() => !onExpired() && setState('broken')}
       />
     </button>
-  );
-}
-
-function Video({ source, url, onExpired }: { source: string; url?: string; onExpired: () => boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [broken, setBroken] = useState(false);
-
-  // A video that scrolled away stops talking.
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const seen = new IntersectionObserver(([entry]) => !entry.isIntersecting && !document.fullscreenElement && el.pause(), { threshold: 0.2 });
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [url, broken]);
-
-  if (url === '') return <Missing kind="Video" />;
-  if (broken) return <Missing kind="Video" onRetry={() => setBroken(false)} />;
-  return (
-    <video
-      ref={ref}
-      // Phones show no first frame unless a moment is asked for.
-      src={url ? `${url}#t=0.1` : undefined}
-      controls
-      playsInline
-      preload="metadata"
-      aria-label="Video"
-      onLoadedMetadata={(e) => rememberRatio(source, e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
-      onError={() => !onExpired() && setBroken(true)}
-    />
   );
 }
 

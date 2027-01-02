@@ -10,6 +10,7 @@ import {
   Settings,
   Plus,
   LogOut,
+  Clapperboard,
 } from 'lucide-react';
 import { useMediaQuery, DESKTOP_QUERY } from '../lib/useMediaQuery';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
@@ -52,6 +53,7 @@ export default function SidebarNavigation({
 
   const primary = [
     { id: 'home', label: 'Home', icon: Home },
+    { id: 'reels', label: 'Reels', icon: Clapperboard },
     { id: 'domains', label: 'Domains', icon: Compass },
     { id: 'messages', label: 'Messages', icon: MessageSquare, badge: fmtBadge(unreadMessagesCount) },
     { id: 'notifications', label: 'Notifications', icon: Bell, badge: fmtBadge(unreadNotificationsCount) },

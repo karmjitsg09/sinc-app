@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { AlertCircle, ArrowUp, MessageSquarePlus, WifiOff, X } from 'lucide-react';
 import { FEED_CATEGORIES, getCategoryMatchValues } from '../data/mockData';
-import { getPostsByDomain, getPostById, subscribeToPosts, takeStartedFeed, FormattedPost } from '../lib/postService';
+import { getPostsByDomain, getPostById, getPostsById, subscribeToPosts, takeStartedFeed, FormattedPost } from '../lib/postService';
+import { recallFeed, rememberFeed } from '../lib/feedMemory';
 import { usePostSummaries } from '../lib/usePostSummaries';
 import { useAuth } from '../context/AuthContext';
 import PostCard, { PostCardsLoading } from '../components/post/PostCard';
@@ -39,6 +40,9 @@ const append = (list: FormattedPost[], more: FormattedPost[]) => {
   return [...list, ...more.filter((p) => !have.has(p.id))];
 };
 
+/** Where an element is on the page. Unlike getBoundingClientRect() it leaves out scrolling and the slide with which a screen opens. */
+const layoutTop = (el: Element | null): number => (el instanceof HTMLElement ? el.offsetTop + layoutTop(el.offsetParent) : 0);
+
 export default function Feed({
   selectedFeedCategory = 'all',
   onSelectFeedCategory,
@@ -52,15 +56,18 @@ export default function Feed({
   onNavigateToPostView
 }: FeedProps) {
   const { user: currentUser } = useAuth();
-  const [posts, setPosts] = useState<FormattedPost[]>([]);
+  // The feed as it was left a moment ago. Taken up once, when the screen opens.
+  const [left] = useState(() => (targetPostId ? null : recallFeed(currentUser?.id, selectedFeedCategory)));
+  const resumed = useRef(!!left);
+  const [posts, setPosts] = useState<FormattedPost[]>(left?.posts ?? []);
   // Posts that arrived while reading. They wait for a click, so the page never jumps.
   const [waiting, setWaiting] = useState<FormattedPost[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>(left ? 'ready' : 'loading');
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [moreFailed, setMoreFailed] = useState<boolean>(false);
-  const [page, setPage] = useState<number>(0);
-  const [hasMore, setHasMore] = useState<boolean>(true);
+  const [page, setPage] = useState<number>(left?.page ?? 0);
+  const [hasMore, setHasMore] = useState<boolean>(left?.hasMore ?? true);
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
   const [postNotFound, setPostNotFound] = useState<boolean>(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
@@ -90,6 +97,19 @@ export default function Feed({
   useEffect(() => {
     let isMounted = true;
 
+    // Posted or deleted while the connection was lost, or while another screen was open.
+    const catchUp = () => void getPostsByDomain(activeCategory, 0, PAGE).then((latest) => {
+      if (!isMounted) return;
+      const have = new Set(latest.map((p) => p.id));
+      const oldest = latest.length === PAGE ? Date.parse(latest[PAGE - 1].created_at) : 0;
+      const exists = (p: FormattedPost) => have.has(p.id) || Date.parse(p.created_at) < oldest;
+      const shown = new Set(shownPosts.current.map((p) => p.id));
+      // An older post that moved up into this page is not news.
+      const last = Date.parse(shownPosts.current.at(-1)?.created_at ?? '') || 0;
+      setPosts((prev) => prev.filter(exists));
+      setWaiting(latest.filter((p) => !shown.has(p.id) && Date.parse(p.created_at) > last));
+    }).catch((err) => console.warn('[Feed] Could not catch up with new posts:', err));
+
     async function load() {
       setStatus('loading');
       setPostNotFound(false);
@@ -114,7 +134,17 @@ export default function Feed({
       }
     }
 
-    load();
+    if (resumed.current) {
+      resumed.current = false;
+      // Shown at once as it was; meanwhile read what was changed, deleted or hidden, and what is new.
+      void getPostsById(shownPosts.current.map((p) => p.id)).then((fresh) => {
+        if (!isMounted) return;
+        const now = new Map(fresh.map((p) => [p.id, p]));
+        const asked = new Set(shownPosts.current.map((p) => p.id));
+        setPosts((prev) => prev.flatMap((p) => now.get(p.id) ?? (asked.has(p.id) ? [] : [p])));
+      }).catch((err) => console.warn('[Feed] Could not check the kept posts:', err));
+      catchUp();
+    } else void load();
 
     const unsub = subscribeToPosts(
       (newPost: FormattedPost) => {
@@ -128,18 +158,7 @@ export default function Feed({
         setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
         setWaiting((prev) => prev.filter((p) => p.id !== deletedPostId));
       },
-      // Posted or deleted while the connection was lost.
-      () => void getPostsByDomain(activeCategory, 0, PAGE).then((latest) => {
-        if (!isMounted) return;
-        const have = new Set(latest.map((p) => p.id));
-        const oldest = latest.length === PAGE ? Date.parse(latest[PAGE - 1].created_at) : 0;
-        const exists = (p: FormattedPost) => have.has(p.id) || Date.parse(p.created_at) < oldest;
-        const shown = new Set(shownPosts.current.map((p) => p.id));
-        // An older post that moved up into this page is not news.
-        const last = Date.parse(shownPosts.current.at(-1)?.created_at ?? '') || 0;
-        setPosts((prev) => prev.filter(exists));
-        setWaiting(latest.filter((p) => !shown.has(p.id) && Date.parse(p.created_at) > last));
-      }).catch((err) => console.warn('[Feed] Could not catch up after a lost connection:', err))
+      catchUp
     );
 
     return () => {
@@ -147,6 +166,23 @@ export default function Feed({
       unsub();
     };
   }, [activeCategory, targetPostId, currentUser?.id, attempt]);
+
+  // Leaving for a profile or a post and coming back: the same posts, at the same place.
+  const leave = useRef(() => {});
+  useLayoutEffect(() => {
+    leave.current = () => {
+      const top = streamRef.current?.closest('.sinc-viewport-scroll-area')?.getBoundingClientRect().top ?? 0;
+      const first = [...(streamRef.current?.querySelectorAll<HTMLElement>('[data-post-id]') ?? [])].find((el) => el.getBoundingClientRect().bottom > top);
+      const scrolled = (streamRef.current?.closest('.sinc-viewport-scroll-area')?.scrollTop ?? 0) > 0;
+      if (status === 'ready') rememberFeed({ userId: currentUser?.id, category: activeCategory, posts, page, hasMore, anchor: first && scrolled ? { postId: first.dataset.postId!, top: first.getBoundingClientRect().top - top } : null });
+    };
+  });
+  useLayoutEffect(() => {
+    const area = streamRef.current?.closest('.sinc-viewport-scroll-area');
+    const post = left?.anchor && streamRef.current?.querySelector(`[data-post-id="${CSS.escape(left.anchor.postId)}"]`);
+    if (area && post) area.scrollTop = layoutTop(post) - layoutTop(area) - left!.anchor!.top;
+    return () => leave.current();
+  }, [left]);
 
   // Load next page of posts
   const loadMorePosts = useCallback(async () => {

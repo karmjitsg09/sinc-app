@@ -31,6 +31,13 @@ export const getProfileRow = (userId: string): Promise<any | null> =>
     return data;
   });
 
+/** The member with this @name, in any case, or null. */
+export const getProfileByUsername = async (username: string): Promise<{ id: string; name: string; username: string; avatar_url: string | null } | null> => {
+  const { data, error } = await supabase.from('profiles').select('id, name, username, avatar_url').ilike('username', username.replace(/[\\%_]/g, '\\$&')).limit(1).maybeSingle();
+  if (error) throw error;
+  return data && { ...data, name: data.name || 'User', username: data.username || username };
+};
+
 // Local storage key helper
 const getStorageKey = (userId: string) => `sync_profile_ext_${userId}`;
 

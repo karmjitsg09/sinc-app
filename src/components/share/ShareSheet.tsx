@@ -18,6 +18,8 @@ import Dialog from '../moderation/Dialog';
 interface Props {
   item: SharedRef;
   onClose: () => void;
+  /** Said above the list, for example who will be able to open it. */
+  note?: string;
   /** Called for each member who had not received the post before. */
   onShared?: () => void;
 }
@@ -36,7 +38,7 @@ const NOTE_MAX = 1000;
 const names = (list: Target[]) => (list.length > 2 ? `${list[0].name} and ${list.length - 1} others` : list.map((t) => t.name).join(' and '));
 
 /** Sends a post, story or profile to one or more chats with an optional message, or takes its link elsewhere. */
-export default function ShareSheet({ item, onClose, onShared }: Props) {
+export default function ShareSheet({ item, onClose, note: info, onShared }: Props) {
   const { user } = useAuth();
   const me = user?.id ?? '';
   const toast = useToast();
@@ -157,6 +159,7 @@ export default function ShareSheet({ item, onClose, onShared }: Props) {
       open
       onClose={onClose}
       title={`Share ${item.kind === 'story' ? 'update' : item.kind}`}
+      description={info}
       footer={chosen.length ? (
         <form className="share-compose" onSubmit={(e) => void send(e)}>
           {firstProblem && <p className="share-problem" role="alert">Not sent to {names(chosen)}. {firstProblem}</p>}

@@ -1,4 +1,4 @@
-import { batchLoader, POST_MEDIA_BUCKET } from '@sinc/shared';
+import { batchLoader, extractPostMediaPath, POST_MEDIA_BUCKET } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { uploadWithProgress } from './storageUpload';
 import { getCategoryMatchValues } from '../data/mockData';
@@ -24,7 +24,48 @@ export interface PostMediaItem {
   media_url: string;
   display_order?: number;
   layout_type?: string;
+  /** What the picture shows, in the author's words. */
+  alt?: string;
 }
+
+export type PostAudience = 'everyone' | 'followers' | 'only_me';
+export type CommentsFrom = 'everyone' | 'followers' | 'nobody';
+
+/** What the author decides about a post besides its words. The database enforces the first five. */
+export interface PostSettings {
+  audience: PostAudience;
+  commentsFrom: CommentsFrom;
+  hideLikeCount: boolean;
+  allowSharing: boolean;
+  allowDownload: boolean;
+  location: string;
+  /** One description for each picture, in their order. */
+  alts: string[];
+}
+
+export const DEFAULT_SETTINGS: PostSettings = { audience: 'everyone', commentsFrom: 'everyone', hideLikeCount: false, allowSharing: true, allowDownload: false, location: '', alts: [] };
+
+export const settingsOf = (post: FormattedPost): PostSettings => ({
+  audience: post.audience,
+  commentsFrom: post.comments_from,
+  hideLikeCount: post.hide_like_count,
+  allowSharing: post.allow_sharing,
+  allowDownload: post.allow_download,
+  location: post.location ?? '',
+  alts: post.media.map((m) => m.alt ?? '')
+});
+
+const settingColumns = (s: PostSettings) => ({
+  // "Only me" sets both, so an older app shows such a post to its author as not public.
+  is_private: s.audience !== 'everyone',
+  only_me: s.audience === 'only_me',
+  comments_from: s.commentsFrom,
+  hide_like_count: s.hideLikeCount,
+  allow_sharing: s.allowSharing,
+  allow_download: s.allowDownload,
+  location: s.location.trim() || null,
+  media_alt: s.alts.some((a) => a.trim()) ? s.alts.map((a) => a.trim()) : []
+});
 
 export interface FormattedPost {
   id: string;
@@ -52,6 +93,14 @@ export interface FormattedPost {
   code_snippet: string | null;
   code_language: string | null;
   is_private?: boolean;
+  audience: PostAudience;
+  comments_from: CommentsFrom;
+  hide_like_count: boolean;
+  allow_sharing: boolean;
+  allow_download: boolean;
+  location: string | null;
+  /** The picture shown before the video plays. */
+  video_cover: string | null;
   created_at: string;
   edited_at?: string | null;
   [key: string]: any;
@@ -81,6 +130,8 @@ export const formatPostRow = (p: any): FormattedPost => {
       postMedia = [{ id: 'legacy-image', media_type: 'image', media_url: p.image_url, display_order: 0, layout_type: 'single' }];
     }
   }
+
+  if (Array.isArray(p.media_alt)) postMedia = postMedia.map((m, i) => (p.media_alt[i] ? { ...m, alt: p.media_alt[i] } : m));
 
   const effectiveLayout =
     postMedia.find((m) => m.layout_type)?.layout_type ||
@@ -116,6 +167,13 @@ export const formatPostRow = (p: any): FormattedPost => {
     code_snippet: p.code_snippet || null,
     code_language: p.code_language || null,
     is_private: Boolean(p.is_private),
+    audience: p.only_me ? 'only_me' : p.is_private ? 'followers' : 'everyone',
+    comments_from: p.comments_from ?? 'everyone',
+    hide_like_count: Boolean(p.hide_like_count),
+    allow_sharing: p.allow_sharing !== false,
+    allow_download: Boolean(p.allow_download),
+    location: p.location ?? null,
+    video_cover: p.video_cover ?? null,
     created_at: p.created_at,
     edited_at: p.edited_at ?? null
   };
@@ -166,7 +224,9 @@ export interface CreatePostParams {
   layout?: string;
   codeSnippet?: string | null;
   codeLanguage?: string | null;
-  is_private?: boolean;
+  settings?: PostSettings;
+  /** The picture to show before the video plays. */
+  cover?: CreatePostMediaItem | null;
   /** How much of all files together has been sent, from 0 to 1. */
   onProgress?: (fraction: number) => void;
   /** Stops the upload; nothing is posted. */
@@ -187,7 +247,8 @@ export const createPost = async ({
   layout = 'single',
   codeSnippet = null,
   codeLanguage = null,
-  is_private = false,
+  settings = DEFAULT_SETTINGS,
+  cover = null,
   onProgress,
   signal
 }: CreatePostParams): Promise<FormattedPost> => {
@@ -212,9 +273,11 @@ export const createPost = async ({
 
   const id = crypto.randomUUID();
   const media: PostMediaItem[] = [];
+  let coverPath: string | null = null;
   const removeUploads = async () => {
-    if (!media.length) return;
-    const { error } = await supabase.storage.from(POST_MEDIA_BUCKET).remove(media.map((m) => m.media_url));
+    const paths = [...media.map((m) => m.media_url), ...(coverPath ? [coverPath] : [])];
+    if (!paths.length) return;
+    const { error } = await supabase.storage.from(POST_MEDIA_BUCKET).remove(paths);
     if (error) console.warn('[PostService] Files of an unpublished post were left in storage:', error.message);
   };
 
@@ -230,6 +293,7 @@ export const createPost = async ({
       });
       sent += item.file.size;
     }
+    if (cover && media.some((m) => m.media_type === 'video')) coverPath = await uploadPostMediaFile(cover, user.id, id, () => {}, signal);
     signal?.throwIfAborted();
 
     const video = media.find((m) => m.media_type === 'video');
@@ -247,7 +311,8 @@ export const createPost = async ({
         code_language: code ? codeLanguage : null,
         domain: domain.toLowerCase(),
         post_type: video ? 'video' : image ? 'image' : link ? 'link' : code ? 'code' : 'text',
-        is_private
+        video_cover: coverPath,
+        ...settingColumns({ ...settings, alts: settings.alts.slice(0, media.length) })
       })
       .select('*, profiles:user_id(id, name, username, role, avatar_url)')
       .single();
@@ -273,6 +338,32 @@ export const getPosts = async (page: number = 0, limit: number = 15, domains?: s
   if (!isSupabaseConfigured) return [];
   let query = supabase.from('posts').select(POST_COLUMNS).order('created_at', { ascending: false }).range(page * limit, (page + 1) * limit - 1);
   if (domains) query = query.in('domain', domains);
+  const { data, error } = await query;
+  if (error) throw error;
+  rememberVerified(data.map((row: any) => row.profiles));
+  return data.map(formatPostRow);
+};
+
+/** Saves the files of a post on the member's device. Each gets its own address for it, which works for a minute. */
+export const downloadPostMedia = async (post: FormattedPost): Promise<void> => {
+  for (const [i, { media_url }] of post.media.entries()) {
+    const path = extractPostMediaPath(media_url);
+    if (!path) throw new Error('This file is not stored here.');
+    const name = `sinc-${post.username}-${post.id.slice(0, 8)}${post.media.length > 1 ? `-${i + 1}` : ''}.${path.split('.').pop()}`;
+    const { data, error } = await supabase.storage.from(POST_MEDIA_BUCKET).createSignedUrl(path, 60, { download: name });
+    if (error) throw error;
+    const link = Object.assign(document.createElement('a'), { href: data.signedUrl, download: name });
+    link.click();
+    // Browsers drop a second download that starts in the same moment.
+    if (i < post.media.length - 1) await new Promise((done) => setTimeout(done, 400));
+  }
+};
+
+/** Videos for the Reels view, newest first. `after` starts below a post; `newerThan` stops above one. */
+export const getVideoPosts = async ({ after, newerThan, limit }: { after?: { created_at: string; id: string } | null; newerThan?: string | null; limit: number }): Promise<FormattedPost[]> => {
+  let query = supabase.from('posts').select(POST_COLUMNS).not('video_url', 'is', null).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit);
+  if (after) query = query.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.lt.${after.id})`);
+  if (newerThan) query = query.gt('created_at', newerThan);
   const { data, error } = await query;
   if (error) throw error;
   rememberVerified(data.map((row: any) => row.profiles));
@@ -413,6 +504,14 @@ export const getPostById = async (postId: string): Promise<FormattedPost | null>
   return data ? formatPostRow(data) : null;
 };
 
+/** The given posts as they are now. Those that were deleted, or that this member may no longer see, are missing. */
+export const getPostsById = async (ids: string[]): Promise<FormattedPost[]> => {
+  const { data, error } = await supabase.from('posts').select(POST_COLUMNS).in('id', ids);
+  if (error) throw error;
+  rememberVerified(data.map((row: any) => row.profiles));
+  return data.map(formatPostRow);
+};
+
 /** For posts shared in a chat: all those on screen are read in one request. */
 export const getSharedPost = batchLoader<FormattedPost>(async (ids) => {
   const { data, error } = await supabase
@@ -506,7 +605,9 @@ export const updatePost = async (
   updates: {
     content?: string;
     domain?: string;
-    is_private?: boolean;
+    settings?: PostSettings;
+    /** A new picture for the video. */
+    cover?: CreatePostMediaItem | null;
   }
 ): Promise<FormattedPost> => {
   if (!postId) throw new Error('Post ID is required for editing.');
@@ -517,7 +618,7 @@ export const updatePost = async (
   // Verify ownership
   const { data: post, error: fetchError } = await supabase
     .from('posts')
-    .select('id, user_id')
+    .select('id, user_id, video_cover')
     .eq('id', postId)
     .single();
 
@@ -529,7 +630,8 @@ export const updatePost = async (
   const payload: any = {};
   if (updates.content !== undefined) payload.content = updates.content.trim();
   if (updates.domain !== undefined) payload.domain = updates.domain.toLowerCase();
-  if (updates.is_private !== undefined) payload.is_private = updates.is_private;
+  if (updates.settings) Object.assign(payload, settingColumns(updates.settings));
+  if (updates.cover) payload.video_cover = await uploadPostMediaFile(updates.cover, post.user_id, postId, () => {});
 
   const { data: updatedPost, error: updateError } = await supabase
     .from('posts')
@@ -538,6 +640,12 @@ export const updatePost = async (
     .select('*, profiles:user_id(id, name, username, role, avatar_url)')
     .single();
 
+  // The cover that is no longer used: the new one when saving failed, the old one when it worked.
+  const unused = updateError ? payload.video_cover : payload.video_cover && post.video_cover;
+  if (unused) {
+    const { error } = await supabase.storage.from(POST_MEDIA_BUCKET).remove([unused]);
+    if (error) console.warn('[PostService] An unused cover was left in storage:', error.message);
+  }
   if (updateError) {
     console.error('[PostService] updatePost error:', updateError);
     throw updateError;
