@@ -71,7 +71,12 @@ export function useSwipeToClose(ref: RefObject<HTMLElement | null>, onClose: (()
     };
 
     const start = (e: TouchEvent) => {
-      if (e.touches.length > 1) return void (touch = null);
+      if (e.touches.length > 1) {
+        // A second finger means something else, so the sheet is let go.
+        if (touch && pulling) back();
+        pulling = false;
+        return void (touch = null);
+      }
       const box = sheet.getBoundingClientRect();
       const moving = sheet.getAnimations().length > 0;
       if (box.width < innerWidth - 1 || (!moving && Math.abs(box.bottom - innerHeight) > 2)) return; // not a sheet on this screen

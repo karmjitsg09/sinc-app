@@ -702,6 +702,56 @@ try {
     expected();
     await page.context().close();
   });
+
+  await check('undo: a post that cannot be deleted while the page is left keeps its photo', async () => {
+    const page = await open(author, desktop);
+    const leave = (state) => page.evaluate((to) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to }); document.dispatchEvent(new Event('visibilitychange')); }, state);
+    const text = `Keeps its photo ${mark}`;
+    const form = await withPhoto(page, text);
+    await form.getByRole('button', { name: 'Post', exact: true }).click();
+    await toast(page, 'Post published').waitFor();
+    const id = postId(text);
+    const refuse = (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 500, body: '{}' }) : route.continue());
+    await page.route(/\/rest\/v1\/posts\?/, refuse);
+    await deletePost(page, id);
+    await leave('hidden');
+    await card(page, id).waitFor();
+    await page.waitForTimeout(1000);
+    assert.equal(exists('posts', id), '1');
+    assert.equal(files('post-media', id), 1, 'the photo is still there');
+    await page.unroute(/\/rest\/v1\/posts\?/, refuse);
+    await leave('visible');
+    await deletePost(page, id);
+    await leave('hidden');
+    await until(() => [exists('posts', id), files('post-media', id)], ['0', 0]);
+    errors.splice(0, errors.length, ...errors.filter((e) => !/deleteLater|500/.test(e)));
+    await page.context().close();
+  });
+  await check('sheets: a second finger lets go of the sheet, which goes back and can be pulled again', async () => {
+    const post = await makePost(author, `Two fingers ${mark}`);
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const page = await open(author, { ...phone, reducedMotion });
+      const comments = page.getByRole('dialog', { name: 'Comments' });
+      await card(page, post).getByRole('button', { name: /comments?$/i }).last().click();
+      await comments.waitFor();
+      await page.waitForTimeout(450);
+      const top = () => comments.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+      const at = await top();
+      const cdp = await page.context().newCDPSession(page);
+      const send = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
+      await send('touchStart', [195, at + 12, 0]);
+      for (const y of [40, 80, 120]) { await page.waitForTimeout(16); await send('touchMove', [195, at + 12 + y, 0]); }
+      assert.ok((await top()) > at + 80, 'pulled');
+      await send('touchStart', [195, at + 132, 0], [300, at + 300, 1]);
+      await send('touchMove', [195, at + 140, 0], [300, at + 310, 1]);
+      await send('touchEnd');
+      await page.waitForTimeout(450);
+      assert.equal(await top(), at, 'back in its place');
+      await finger(page, line(195, at + 12, at + 480, 12), { rest: 200 });
+      await gone(comments);
+      await page.context().close();
+    }
+  });
 } finally {
   await browser.close();
   cleanUp(people);
