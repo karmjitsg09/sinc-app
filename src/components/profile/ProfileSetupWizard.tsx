@@ -902,6 +902,8 @@ export default function ProfileSetupWizard({
         overflow: 'hidden'
       }}
     >
+      {avatarUpload.editor}
+      {professionalUpload.editor}
       <div className="profile-setup-wizard-card" style={cardStyle}>
         {/* PROGRESS HEADER */}
         <div
@@ -1149,6 +1151,12 @@ export default function ProfileSetupWizard({
                     Upload Photo
                   </button>
                   {avatarUrl && (
+                    <button type="button" disabled={uploading} onClick={() => avatarUpload.editExisting(avatarUrl)}
+                      style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--brand-border)', background: 'var(--sinc-brand-surface)', color: 'var(--text-link)', cursor: 'pointer', fontWeight: 700 }}>
+                      Edit Photo
+                    </button>
+                  )}
+                  {avatarUrl && (
                     <button
                       type="button"
                       onClick={() => setAvatarUrl('')}
@@ -1234,6 +1242,12 @@ export default function ProfileSetupWizard({
                   >
                     Upload Professional Photo
                   </button>
+                  {professionalPhotoUrl && (
+                    <button type="button" disabled={uploading} onClick={() => professionalUpload.editExisting(professionalPhotoUrl)}
+                      style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--brand-border)', background: 'var(--sinc-brand-surface)', color: 'var(--text-link)', cursor: 'pointer', fontWeight: 700 }}>
+                      Edit Photo
+                    </button>
+                  )}
                   {professionalPhotoUrl && (
                     <button
                       type="button"

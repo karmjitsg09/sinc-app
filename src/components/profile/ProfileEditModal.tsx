@@ -262,6 +262,8 @@ export default function ProfileEditModal({
       }}
       onClick={onClose}
     >
+      {avatarUpload.editor}
+      {professionalUpload.editor}
       <div
         style={{
           backgroundColor: 'var(--bg-card)',
@@ -353,6 +355,7 @@ export default function ProfileEditModal({
                     <button type="button" onClick={() => fileInputRef.current?.click()} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--brand-border)', backgroundColor: 'var(--sinc-brand-surface)', color: 'var(--text-link)', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' }}>
                       Upload New
                     </button>
+                    {avatarUrl && <button type="button" disabled={uploading} onClick={() => avatarUpload.editExisting(avatarUrl)} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid var(--brand-border)', background: 'var(--sinc-brand-surface)', color: 'var(--text-link)', cursor: 'pointer' }}>Edit Photo</button>}
                     {avatarUrl && (
                       <button type="button" onClick={() => setAvatarUrl('')} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--danger-border)', backgroundColor: 'var(--sinc-danger-surface)', color: 'var(--sinc-danger)', fontSize: '12.5px', cursor: 'pointer' }}>
                         Remove
@@ -417,6 +420,7 @@ export default function ProfileEditModal({
                     <button type="button" onClick={() => professionalPhotoInputRef.current?.click()} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--brand-border)', backgroundColor: 'var(--sinc-brand-surface)', color: 'var(--text-link)', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' }}>
                       Upload Professional
                     </button>
+                    {professionalPhotoUrl && <button type="button" disabled={uploading} onClick={() => professionalUpload.editExisting(professionalPhotoUrl)} style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid var(--brand-border)', background: 'var(--sinc-brand-surface)', color: 'var(--text-link)', cursor: 'pointer' }}>Edit Photo</button>}
                     {professionalPhotoUrl && (
                       <button type="button" onClick={() => setProfessionalPhotoUrl('')} style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--danger-border)', backgroundColor: 'var(--sinc-danger-surface)', color: 'var(--sinc-danger)', fontSize: '12.5px', cursor: 'pointer' }}>
                         Remove
