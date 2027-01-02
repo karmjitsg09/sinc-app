@@ -73,6 +73,7 @@ export default function WhoToFollowWidget({ onNavigateToProfile }: WhoToFollowWi
         toast.error(res?.error || 'Could not update follow status. Please try again.');
       }
     } else {
+      show(targetUser.is_private ? 'pending_sent' : 'accepted');
       const res = await sendFollowRequest(currentUserId, targetUser.id);
       if (!res?.success) {
         show(previous);
