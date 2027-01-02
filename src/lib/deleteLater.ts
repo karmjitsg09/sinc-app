@@ -11,7 +11,7 @@ interface Deletion {
   message: string;
   /** Really deletes it, once it can no longer be undone. */
   run: () => Promise<unknown>;
-  /** The same as plain requests, for when the page is left before that: [path, body]. The first one decides whether it worked. */
+  /** The same as plain requests, for when the page is left before that: [path, body]. The others, for what belongs to it, are only sent once the first one worked. */
   requests: [path: string, body?: unknown][];
   onUndo?: () => void;
   onDone?: () => void;
@@ -89,18 +89,20 @@ function listenForLeaving() {
   const leaving = () => {
     if (document.visibilityState !== 'hidden' || !token) return;
     for (const item of [...waiting.values()]) {
-      const sent = item.requests.map(([path, body]) =>
+      const send = ([path, body]: [path: string, body?: unknown]) =>
         fetch(supabaseProjectUrl + path, {
           method: 'DELETE',
           keepalive: true,
           headers: { apikey: supabasePublishableKey, authorization: `Bearer ${token}`, 'content-type': 'application/json', prefer: 'return=representation' },
           body: body ? JSON.stringify(body) : undefined,
-        }),
-      );
+        });
+      const [first, ...rest] = item.requests;
+      const sent = send(first);
       void finish(item, async () => {
-        const answer = await sent[0];
+        const answer = await sent;
         if (!answer.ok || !(await answer.json()).length) throw new Error(`The server answered ${answer.status}.`);
-        await Promise.allSettled(sent);
+        // Should the page end before this, files nobody can open stay behind. A post without its photos would be worse.
+        await Promise.allSettled(rest.map(send));
       });
     }
   };
