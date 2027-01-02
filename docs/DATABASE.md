@@ -49,7 +49,7 @@ migrate and push scripts are deliberately disabled.
 | `20270103000001_admin_website_only.sql` | Applied to the hosted project on 2 January 2027. **Security.** The admin area opens only through the website. See [ADMIN-CONSOLE.md](ADMIN-CONSOLE.md#only-on-the-website). |
 | `20270103000002_admin_live.sql` | Applied to the hosted project on 2 January 2027. The team's lists refresh when something changed. Adds only. |
 | `20270104000001_post_settings.sql` | Applied to the hosted project on 2 January 2027. What an author decides about a post (only me, who may comment, hidden like count, sharing, downloads, place, picture descriptions, video cover), @mentions, and notifications that know their comment. Adds only; existing posts stay as they are. |
-| `20270105000001_post_media_hash.sql` | **Not applied to the hosted project yet; apply it before the website that uses it.** `posts.media_hash`: one very small blurred version per photo (ThumbHash), shown until the photo is there. Adds one column; older posts keep the plain placeholder. |
+| `20270105000001_post_media_hash.sql` | Applied to the hosted project on 2 January 2027. `posts.media_hash`: one very small blurred version per photo (ThumbHash), shown until the photo is there. Adds one column; older posts keep the plain placeholder. |
 
 ## Hosted project
 

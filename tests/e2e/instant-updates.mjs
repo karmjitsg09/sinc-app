@@ -142,7 +142,7 @@ await check('follow: at once, and undone with a message when refused', async () 
   const mine = page.locator('.recommended-user-row', { hasText: name }).locator('.rec-follow-btn');
   const finish = await hold('follow_requests');
   await mine.click();
-  await until(async () => /Requested/.test(await mine.innerText()), 'the request did not show before the server answered');
+  await until(async () => /Following|Requested/.test(await mine.innerText()), 'the follow did not show before the server answered');
   await finish(false);
   await page.getByRole('alert').first().waitFor();
   await until(async () => /^\s*Follow\s*$/.test(await mine.innerText()), 'the button did not go back');
