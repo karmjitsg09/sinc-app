@@ -2,7 +2,7 @@ import { searchTerm } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
 import { checkBlockStatus, checkBlockStatuses, isBlockedSync } from './blockService';
-import { resolveFollowStatus, FollowStatus } from './followStatus';
+import { classifyFollowRealtimeEvent, resolveFollowStatus, FollowStatus } from './followStatus';
 import { forgetProfiles, rememberVerified } from './cachedRead';
 
 // In-memory reactive state for mock mode & fallback state
@@ -24,11 +24,13 @@ export const subscribeToLocalState = (fn: () => void): (() => boolean) => {
 };
 
 // Keep other open views and the suggestions cache current across devices.
-export function watchFollowChanges(view: string, refresh: () => void) {
+export function watchFollowChanges(view: string, refresh: () => void, profileId?: string) {
   const unsubscribe = subscribeToLocalState(refresh);
   const channel = isSupabaseConfigured
     ? supabase.channel('follow-changes:' + view)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'follow_requests' }, refresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'follow_requests' }, (payload) => {
+          if (!profileId || classifyFollowRealtimeEvent(payload, profileId).touchesProfile) refresh();
+        })
         .subscribe((status) => {
           if (status === 'SUBSCRIBED') refresh();
         })

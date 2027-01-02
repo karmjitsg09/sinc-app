@@ -164,6 +164,23 @@ export const getNotifications = async (recipientId: string | null): Promise<Noti
   const notifications: any[] = notifs.data || [];
   const followRequests: any[] = requests.data || [];
 
+  // Recent notifications and recently updated relationships have different windows.
+  // Fetch referenced rows outside the window before treating them as cancelled.
+  const loaded = new Set(followRequests.map((row) => row.id));
+  const missing = [...new Set(notifications
+    .filter((n) => n.type === 'follow_request' && !loaded.has(n.entity_id))
+    .map((n) => n.entity_id)
+    .filter((id) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)))];
+  if (missing.length) {
+    const { data, error } = await supabase
+      .from('follow_requests')
+      .select('id, follower_user_id, status, created_at')
+      .eq('following_user_id', recipientId)
+      .in('id', missing);
+    if (error) throw error;
+    followRequests.push(...(data ?? []));
+  }
+
   // 2. Everyone who did something, in one read
   const actorIds = [
     ...new Set([...notifications.map((n) => n.actor_id), ...followRequests.map((fr) => fr.follower_user_id)].filter(Boolean))

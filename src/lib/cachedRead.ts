@@ -38,10 +38,16 @@ export function rememberVerified(people: ({ id: string; is_verified?: boolean | 
 /** The suggestions on the home page; their buttons show who is followed already. */
 export const WHO_TO_FOLLOW = ['who-to-follow'];
 
+const profileReads: CachedName[] = ['profile', 'projects', 'experience', 'education', 'certifications', 'achievements'];
+
+export function forgetProfileSections(id: string): void {
+  for (const name of profileReads) queryClient.removeQueries({ queryKey: [ROOT, name, id] });
+}
+
 /** What a member can see of others changes with follows and blocks. */
 export function forgetProfiles(): void {
   void queryClient.invalidateQueries({ queryKey: WHO_TO_FOLLOW });
-  forget('profile', 'projects', 'experience', 'education', 'certifications', 'achievements');
+  forget(...profileReads);
 }
 
 // Something may have been edited in the app or another tab in the meantime.
