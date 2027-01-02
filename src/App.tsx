@@ -11,6 +11,9 @@ import BrandLogo from './components/brand/BrandLogo';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
 import LinkedStory from './components/LinkedStory';
+import { type AppLink, onAppLink } from './lib/appLinks';
+import { forgetFeed } from './lib/feedMemory';
+import type { FormattedPost } from './lib/postService';
 import MemberNotices from './components/moderation/MemberNotices';
 
 // Each screen's code loads when it is needed; the one in the address starts loading at once (see startView below).
@@ -24,6 +27,7 @@ const Search = lazyView(() => import('./views/Search'));
 const Profile = lazyView(() => import('./views/Profile'));
 const Notifications = lazyView(() => import('./views/Notifications'));
 const ConfirmTerms = lazyView(() => import('./views/ConfirmTerms'));
+const ReelsView = lazy(() => import('./views/ReelsView'));
 const Settings = lazy(() => import('./views/Settings'));
 const ProfileDetails = lazy(() => import('./views/ProfileDetails'));
 const ProfileMenu = lazy(() => import('./views/ProfileMenu'));
@@ -70,7 +74,7 @@ function PageLoadingFallback() {
   );
 }
 
-import { updateBasicProfile } from './lib/profileService';
+import { getProfileByUsername, updateBasicProfile } from './lib/profileService';
 
 import { useConversations } from './messaging/hooks/useConversations';
 import { useLiveNotifications, useNotifications } from './notifications/hooks/useNotifications';
@@ -116,6 +120,12 @@ function isUuid(str: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 }
 
+/** Opens the @names, #tags and videos pressed anywhere in the app. */
+function AppLinks({ onLink }: { onLink: (link: AppLink) => void }) {
+  useEffect(() => onAppLink(onLink), [onLink]);
+  return null;
+}
+
 function AppContent() {
   const { user, isAuthenticated, isResettingPassword, authRoute, loadingSession, logout, updateProfile: updateAuthProfile } = useAuth();
   const toast = useToast();
@@ -139,6 +149,18 @@ function AppContent() {
   const [searchFor, setSearchFor] = useState({ query: '', number: 0 });
   const [linkedStoryId, setLinkedStoryId] = useState(initialRoute.activeStoryId ?? null);
 
+  // The videos lie over the screen they were opened from, which stays as it is. `over`: that screen is one step back.
+  const [reels, setReels] = useState<{ id: string | null; post?: FormattedPost; over?: boolean } | null>(initialRoute.reels ? { id: initialRoute.activeReelId ?? null } : null);
+  const openReels = (post?: FormattedPost) => {
+    setReels({ id: post?.id ?? null, post, over: true });
+    pushRoute({ reels: true, activeReelId: post?.id });
+  };
+  const closeReels = () => {
+    if (reels?.over) return window.history.back(); // the address decides, see handlePopState
+    setReels(null);
+    replaceRoute({ tab: 'home' });
+  };
+
   const handleNavigateToReturnUrl = useCallback((url: string) => {
     // The admin area is not part of this app; it loads as its own page.
     if (/^\/admin(\/|\?|$)/.test(url)) {
@@ -148,6 +170,8 @@ function AppContent() {
     const [path, search = ''] = url.split('?');
     const parsed = parseRoute(path, undefined, search && `?${search}`);
     setLinkedStoryId(parsed.activeStoryId ?? null);
+    setReels(parsed.reels ? { id: parsed.activeReelId ?? null } : null);
+    setActiveCommentId(parsed.activeCommentId ?? null);
     if (parsed.tab === 'post-view' && parsed.activePostId) {
       setActivePostId(parsed.activePostId);
       setActiveTab('post-view');
@@ -214,6 +238,7 @@ function AppContent() {
 
   // Dedicated Post View navigation state
   const [activePostId, setActivePostId] = useState<string | null>(initialRoute.activePostId || null);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(initialRoute.activeCommentId ?? null);
   const [activePostInitialData, setActivePostInitialData] = useState<any>(null);
   const [postViewReturnState, setPostViewReturnState] = useState<any>(null);
 
@@ -344,6 +369,8 @@ function AppContent() {
     const handlePopState = () => {
       const parsed = parseRoute(window.location.pathname, window.location.hash, window.location.search);
       setLinkedStoryId(parsed.activeStoryId ?? null);
+      setReels(parsed.reels ? { id: parsed.activeReelId ?? null } : null);
+      setActiveCommentId(parsed.activeCommentId ?? null);
 
       if (parsed.tab === 'post-view' && parsed.activePostId) {
         setActivePostId(parsed.activePostId);
@@ -589,9 +616,10 @@ function AppContent() {
     }
     setPostViewReturnState(ctx);
     setActivePostId(postId);
+    setActiveCommentId(returnContext?.commentId ?? null);
     setActiveTab('post-view');
 
-    pushRoute({ tab: 'post-view', activePostId: postId });
+    pushRoute({ tab: 'post-view', activePostId: postId }, returnContext?.commentId ? `?comment=${returnContext.commentId}` : '');
   };
 
   const handleBackFromPostView = () => {
@@ -689,6 +717,7 @@ function AppContent() {
   };
 
   const handleTabChange = (tabId: string) => {
+    if (tabId === 'reels') return openReels();
     setActiveTab(tabId);
     if (tabId !== 'home') {
       setTargetPostId(null);
@@ -829,6 +858,25 @@ function AppContent() {
     pushRoute({ tab: 'home' });
   };
 
+  const handleAppLink = async (link: AppLink) => {
+    if ('reel' in link) return openReels(link.reel);
+    if ('tag' in link) {
+      setReels(null);
+      handleTabChange('search');
+      setSearchFor((last) => ({ query: `#${link.tag}`, number: last.number + 1 }));
+      return;
+    }
+    try {
+      const person = await getProfileByUsername(link.member);
+      if (!person) return void toast.info(`There is no member called @${link.member}.`);
+      setReels(null);
+      handleSelectProfileFromSearch(person, activeTab);
+    } catch (err) {
+      console.error('[App] Could not look up a member:', err);
+      toast.error('This profile could not be opened. Please try again.');
+    }
+  };
+
   const handleOpenStoryViewer = (group: any, groups: any[]) => {
     setStoryViewerGroup(group);
     setStoryViewerGroups(groups);
@@ -857,7 +905,7 @@ function AppContent() {
       setMessagesSubView('detail');
       pushRoute({ tab: 'messages', messagesSubView: 'detail', conversationId: conv.id });
     } else if (notif.entity_type === 'post') {
-      handleNavigateToPostView(notif.entity_id, { activeTab: 'notifications' });
+      handleNavigateToPostView(notif.entity_id, { activeTab: 'notifications', commentId: notif.comment_id });
     }
   };
 
@@ -942,6 +990,7 @@ function AppContent() {
           <PostView
             postId={activePostId}
             initialPost={activePostInitialData}
+            focusCommentId={activeCommentId}
             onBack={handleBackFromPostView}
             onSelectTopic={handleOpenTopic}
             onNavigateToProfile={handleSelectProfileFromSearch}
@@ -973,6 +1022,7 @@ function AppContent() {
                 pushRoute({ tab: 'profile', profileSubView: 'view', targetUserId: selectedProfileUser?.id });
               }}
               onPostCreated={() => {
+              forgetFeed(); // it starts with the new post
                 setProfileSubView('view');
                 pushRoute({ tab: 'profile', profileSubView: 'view', targetUserId: selectedProfileUser?.id });
               }}
@@ -1190,6 +1240,7 @@ function AppContent() {
               pushRoute({ tab: 'home' });
             }}
             onPostCreated={() => {
+              forgetFeed(); // it starts with the new post
               setActiveTab('home');
               pushRoute({ tab: 'home' });
             }}
@@ -1248,6 +1299,22 @@ function AppContent() {
       />
 
       {linkedStoryId && <LinkedStory id={linkedStoryId} onClose={() => { setLinkedStoryId(null); replaceRoute({ tab: 'home' }); }} />}
+
+      <AppLinks onLink={handleAppLink} />
+      {reels && (
+        <Suspense fallback={null}>
+          <ReelsView
+            startId={reels.id}
+            startPost={reels.post}
+            onClose={closeReels}
+            onShow={(postId) => replaceRoute({ reels: true, activeReelId: postId })}
+            onNavigateToProfile={(person) => {
+              setReels(null);
+              handleSelectProfileFromSearch(person, activeTab);
+            }}
+          />
+        </Suspense>
+      )}
 
       <CommandPalette
         open={isCommandPaletteOpen}

@@ -140,6 +140,7 @@ try {
     const video = card(page, `Video ${mark}`).locator('video');
     await video.waitFor();
     await until(() => video.evaluate((v) => v.videoWidth), 320);
+    assert.equal(await page.locator('video[controls]').count(), 0);
   });
   await check('a topic leads to its posts: from the post, in the feed and in search', async () => {
     const p = await open(reader, desktop, `/post/${id('First')}`);
@@ -274,29 +275,30 @@ try {
   });
 
   const comments = () => sql(`select count(*) from public.post_comments where post_id = '${post()}'`);
-  const row = (p, text) => card(p, first).locator('.comment').filter({ has: p.locator('> .comment-main > .comment-text', { hasText: text }) });
+  const panel = (p) => p.getByRole('dialog', { name: 'Comments' });
+  const row = (p, text) => panel(p).locator('.comment').filter({ has: p.locator('> .comment-main > .comment-text', { hasText: text }) });
   await check('comment, reply, and a live count for the writer', async () => {
     const mine = card(other, first);
     await mine.getByRole('button', { name: 'Comment', exact: true }).click();
-    await mine.getByLabel('Write a comment').fill('Lovely colours');
+    await panel(other).getByLabel('Write a comment').fill('Lovely colours');
     await other.keyboard.press('Enter');
     await until(comments, 1);
-    await mine.getByRole('button', { name: '1 comment', exact: true }).waitFor();
+    await panel(other).getByRole('heading', { name: 'Comments 1' }).waitFor();
     await card(page, first).getByRole('button', { name: '1 comment', exact: true }).click();
     await row(page, 'Lovely colours').getByRole('button', { name: 'Reply', exact: true }).click();
-    await card(page, first).getByLabel('Reply to Oskar Lind').fill('Thank you');
-    await card(page, first).getByLabel('Reply to Oskar Lind').press('Enter');
+    await panel(page).getByLabel('Reply to Oskar Lind').fill('Thank you');
+    await panel(page).getByLabel('Reply to Oskar Lind').press('Enter');
     await row(page, 'Thank you').waitFor();
     await until(comments, 2);
-    await mine.getByRole('button', { name: '2 comments' }).waitFor();
-    await mine.getByRole('button', { name: 'View 1 reply' }).click();
+    await panel(other).getByRole('heading', { name: 'Comments 2' }).waitFor();
+    await panel(other).getByRole('button', { name: 'View 1 reply' }).click();
     await row(other, 'Thank you').waitFor();
     await until(() => sql(`select count(*) from public.notifications where recipient_id = '${reader.id}' and type = 'comment_reply' and entity_id = '${post()}'`), 1);
     await shot(other, 'feed-comments');
   });
   await check('a reply to a reply stays in the thread and names the person', async () => {
     await row(other, 'Thank you').getByRole('button', { name: 'Reply', exact: true }).click();
-    const box = card(other, first).getByLabel('Reply to Nadia Voss');
+    const box = panel(other).getByLabel('Reply to Nadia Voss');
     assert.match(await box.inputValue(), /^@qa_feed_writer /);
     await box.press('End');
     await box.pressSequentially('any time');
@@ -310,14 +312,15 @@ try {
     await until(() => sql(`select count(*) from public.comment_likes`), 1);
     await top.getByRole('button', { name: 'More for the comment by Oskar Lind' }).first().click();
     await other.getByRole('menuitem', { name: 'Edit' }).click();
-    await card(other, first).getByLabel('Edit your comment').fill('Lovely, calm colours');
-    await card(other, first).getByLabel('Edit your comment').press('Enter');
+    await panel(other).getByLabel('Edit your comment').fill('Lovely, calm colours');
+    await panel(other).getByLabel('Edit your comment').press('Enter');
     await row(other, 'Lovely, calm colours').getByText('Edited').waitFor();
     await row(other, 'Lovely, calm colours').getByRole('button', { name: 'More for the comment by Oskar Lind' }).first().click();
     await other.getByRole('menuitem', { name: 'Delete' }).click();
     await other.getByText(/together with its 2 replies/).waitFor();
     await other.getByRole('button', { name: 'Delete comment' }).click();
     await until(comments, 0);
+    await panel(other).getByRole('button', { name: 'Close comments' }).click();
     await card(other, first).getByRole('button', { name: 'Comment', exact: true }).waitFor();
     // A live event for a deleted row does not say which post it was on, so others see it at their next visit.
     await page.reload();
@@ -430,6 +433,7 @@ try {
     assert.deepEqual(await tooWide(phone), []);
     await card(phone, `Pictures ${mark}`).getByRole('button', { name: 'Comment', exact: true }).click();
     await shot(phone, 'feed-phone');
+    await panel(phone).getByRole('button', { name: 'Close comments' }).click();
     await phone.getByRole('button', { name: "What's on your mind?" }).click();
     await phone.getByRole('heading', { name: 'Create post' }).waitFor();
     await phone.getByLabel('Post text').fill('From a phone');

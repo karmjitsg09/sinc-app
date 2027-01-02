@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Clapperboard, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
 import BrandLogo from './brand/BrandLogo';
 
@@ -66,8 +66,9 @@ export default function TopHeader({
         </button>
       </div>
 
-      {/* Right: search on small screens. Notifications, profile and sign out are in the side menu. */}
+      {/* Right: videos and search on small screens. Notifications, profile and sign out are in the side menu. */}
       <div className="top-header-right">
+        <button type="button" className="header-action-btn header-search-mobile" onClick={() => onSelectTab('reels')} aria-label="Reels"><Clapperboard size={18} aria-hidden="true" /></button>
         <button
           type="button"
           className="header-action-btn header-search-mobile"

@@ -5,8 +5,9 @@ import { ChevronLeft, ChevronRight, Code, GalleryHorizontal, Image as ImageIcon,
 import { POST_MAX_LENGTH } from '@sinc/shared';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { createPost, type FormattedPost } from '../../lib/postService';
+import { createPost, DEFAULT_SETTINGS, type FormattedPost } from '../../lib/postService';
 import { measureFile } from '../../lib/mediaRatio';
+import { firstFrame } from '../../lib/videoCover';
 import EmojiPicker from '../../messaging/components/EmojiPicker';
 import { anchorBelow, type MenuAnchor } from '../../messaging/components/ActionMenu';
 import ChatAvatar from '../../messaging/components/ChatAvatar';
@@ -17,7 +18,8 @@ import Dialog from '../moderation/Dialog';
 import { useCommunityTermsGate } from '../moderation/useCommunityTermsGate';
 import PostMedia from '../PostMedia';
 import TopicPicker, { TOPIC_NEEDED } from '../topics/TopicPicker';
-import { AudienceSelect } from './PostSelects';
+import PostSettings, { AudienceSelect, AUDIENCES, useCover } from './PostSettings';
+import { useMentions } from './useMentions';
 
 const MAX_PHOTOS = 5;
 const MB = 1024 * 1024;
@@ -30,6 +32,8 @@ interface Attachment {
   url: string;
   width?: number;
   height?: number;
+  /** What the picture shows. Stays with it when the pictures change places. */
+  alt?: string;
 }
 
 export interface PostComposerProps {
@@ -49,7 +53,8 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
   // Empty until the member chooses: a topic is never filled in for them.
   const [topic, setTopic] = useState('');
   const [topicOpen, setTopicOpen] = useState(false);
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [cover, setCover] = useCover();
   const [files, setFiles] = useState<Attachment[]>([]);
   const [layout, setLayout] = useState<'collage' | 'carousel'>('collage');
   const [link, setLink] = useState<string | null>(initialMediaType === 'link' ? '' : null);
@@ -68,6 +73,7 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
   const photoPicker = useRef<HTMLInputElement>(null);
   const videoPicker = useRef<HTMLInputElement>(null);
   const upload = useRef<AbortController | null>(null);
+  const mentions = useMentions(input, setText);
 
   const busy = progress !== null;
   const left = POST_MAX_LENGTH - text.trim().length;
@@ -118,6 +124,7 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
       const url = URL.createObjectURL(video);
       const size = await measureFile(url, 'video');
       files.forEach((f) => URL.revokeObjectURL(f.url));
+      setCover(null);
       if (!topic) setTopicOpen(true);
       return setFiles([{ file: video, type: 'video', url, ...size }]);
     }
@@ -184,6 +191,8 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
     setProgress(0);
     upload.current = new AbortController();
     try {
+      // Without a chosen cover the post shows its first moment while the video loads.
+      const first = files[0]?.type === 'video' && !cover ? await firstFrame(files[0].url) : null;
       const post = await createPost({
         domain: topic,
         content: text,
@@ -192,7 +201,8 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
         linkUrl: link,
         codeSnippet: code,
         codeLanguage: language,
-        is_private: isPrivate,
+        settings: { ...settings, alts: files.map((f) => f.alt ?? '') },
+        cover: cover ?? (first && { ...first, type: 'image' }),
         onProgress: setProgress,
         signal: upload.current.signal,
       });
@@ -240,29 +250,35 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
         <div>
           <strong className="composer-name">{user?.name}</strong>
           <div className="composer-selects">
-            <AudienceSelect isPrivate={isPrivate} onChange={setIsPrivate} disabled={busy} />
+            <AudienceSelect value={settings.audience} onChange={(audience) => setSettings({ ...settings, audience })} disabled={busy} />
+            <span className="composer-audience-hint">{AUDIENCES[settings.audience].hint}</span>
           </div>
         </div>
       </div>
 
-      <textarea
-        ref={input}
-        className="composer-text"
-        rows={3}
-        value={text}
-        disabled={busy}
-        placeholder="What's on your mind?"
-        aria-label="Post text"
-        aria-invalid={!!textError || left < 0}
-        aria-describedby={textError ? 'post-content-error' : undefined}
-        onChange={(e) => {
-          setText(e.target.value);
-          setTextError('');
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
-        }}
-      />
+      <div className="mention-field">
+        <textarea
+          ref={input}
+          {...mentions.field}
+          className="composer-text"
+          rows={3}
+          value={text}
+          disabled={busy}
+          placeholder="What's on your mind?"
+          aria-label="Post text"
+          aria-invalid={!!textError || left < 0}
+          aria-describedby={textError ? 'post-content-error' : undefined}
+          onChange={(e) => {
+            setText(e.target.value);
+            setTextError('');
+          }}
+          onKeyDown={(e) => {
+            if (mentions.keyDown(e)) return;
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+          }}
+        />
+        {mentions.list}
+      </div>
       <FieldError id="post-content-error" message={textError} />
 
       {files.length > 0 && (
@@ -270,6 +286,7 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
           <PostMedia
             key={files.map((f) => f.url).join()}
             layout={files.length > 1 ? layout : 'single'}
+            cover={cover?.url}
             media={files.map((f, i) => ({ media_url: f.url, media_type: f.type, display_order: i, ratio: f.width && f.height ? f.width / f.height : null }))}
           />
           <ul className="composer-files" aria-label="Attached files">
@@ -323,6 +340,18 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
         onOpenChange={setTopicOpen}
         disabled={busy}
         error={topicError}
+      />
+      <PostSettings
+        value={{ ...settings, alts: files.map((f) => f.alt ?? '') }}
+        onChange={({ alts, ...change }) => {
+          if (alts) setFiles((now) => now.map((f, i) => ({ ...f, alt: alts[i] })));
+          setSettings((now) => ({ ...now, ...change }));
+        }}
+        disabled={busy}
+        photos={files.filter((f) => f.type === 'image').map((f) => f.url)}
+        video={files.find((f) => f.type === 'video')?.url}
+        cover={cover?.url}
+        onCover={setCover}
       />
 
       {busy && (

@@ -18,10 +18,10 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 const isVideo = (m: PostMediaItem) => m.media_type === 'video';
 
 /** Every picture and video of the post on the whole screen. Their addresses are only asked for now. */
-function Gallery({ items, author, play, onClose }: { items: PostMediaItem[]; author: string; play: boolean; onClose: () => void }) {
+function Gallery({ items, author, onClose }: { items: PostMediaItem[]; author: string; onClose: () => void }) {
   const { resolve } = usePostMediaUrls(items.map((m) => m.media_url));
   const alt = (m: PostMediaItem, i: number) => `${isVideo(m) ? 'Video' : 'Photo'}${items.length > 1 ? ` ${i + 1} of ${items.length}` : ''} posted by ${author}`;
-  return <MediaViewer items={items.map((m, i) => ({ url: resolve(m.media_url), video: isVideo(m), alt: alt(m, i) }))} index={0} play={play} onClose={onClose} />;
+  return <MediaViewer items={items.map((m, i) => ({ url: resolve(m.media_url), video: isVideo(m), alt: alt(m, i) }))} index={0} onClose={onClose} />;
 }
 
 function typeOf(post: FormattedPost, items: PostMediaItem[], hasItem: boolean, reel: boolean): string {
@@ -82,7 +82,7 @@ function PostCard({ post, place }: { post: FormattedPost; place: ChatPlace }) {
       {!first && post.code_snippet && <pre className="share-card-code" aria-hidden="true">{post.code_snippet.split('\n').slice(0, 6).join('\n')}</pre>}
       {!first && !post.code_snippet && post.link_url && <span className="share-card-site"><Link2 size={15} aria-hidden="true" /><span>{post.link_url.replace(/^https?:\/\/(www\.)?/i, '')}</span></span>}
       <Details text={caption} action="View post" type={type} onOpen={open} />
-      {viewing && <Gallery items={items} author={post.author} play={video} onClose={() => setViewing(false)} />}
+      {viewing && <Gallery items={items} author={post.author} onClose={() => setViewing(false)} />}
     </article>
   );
 }

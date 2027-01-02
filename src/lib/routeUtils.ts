@@ -10,6 +10,11 @@ export interface ParsedRoute {
   search: string;
   activePostId?: string | null;
   activeStoryId?: string | null;
+  /** The comment a link to a post leads to. */
+  activeCommentId?: string | null;
+  /** The videos over the page, and the one they start with. */
+  reels?: boolean;
+  activeReelId?: string | null;
   messagesSubView?: 'list' | 'detail';
   conversationId?: string | null;
   domainSubView?: 'list' | 'domain' | 'chat';
@@ -37,12 +42,17 @@ export function parseRoute(
   }
   if (lowerPath.startsWith('/post/')) {
     const postId = path.replace(/^\/post\//i, '').split('/')[0];
-    return { tab: 'post-view', activePostId: postId, url: path, search: searchStr };
+    const commentId = new URLSearchParams(searchStr).get('comment');
+    return { tab: 'post-view', activePostId: postId, activeCommentId: commentId && /^[0-9a-f-]{36}$/i.test(commentId) ? commentId : null, url: path, search: searchStr };
   }
 
   // An update is shown on top of the feed. Older links say /story/.
   const storyId = path.match(/^\/(?:update|story)\/([0-9a-f-]{36})\/?$/i)?.[1];
   if (storyId) return { tab: 'home', activeStoryId: storyId, url: path, search: '' };
+
+  // So are the videos.
+  const reel = path.match(/^\/reels(?:\/([0-9a-f-]{36}))?\/?$/i);
+  if (reel) return { tab: 'home', reels: true, activeReelId: reel[1] ?? null, url: path, search: '' };
 
   // 1.1 Hash-based tab shortcuts for legacy links
   if (cleanHash === 'search') return { tab: 'search', url: '/search', search: searchStr };
@@ -182,6 +192,8 @@ export function getRouteUrl(state: Partial<ParsedRoute>): string {
     path = `/post/${state.activePostId}`;
   } else if (state.activeStoryId) {
     path = `/update/${state.activeStoryId}`;
+  } else if (state.reels) {
+    path = state.activeReelId ? `/reels/${state.activeReelId}` : '/reels';
   } else if (state.tab === 'notifications') {
     path = '/notifications';
   } else if (state.tab === 'settings') {

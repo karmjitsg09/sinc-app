@@ -68,9 +68,14 @@ node tests/e2e/messaging.mjs
 node tests/e2e/messaging-mobile.mjs
 node tests/e2e/hub-channels.mjs       # who may write in a hub, website and app
 node tests/e2e/posts.mjs              # posts, and who can open their pictures
+node tests/e2e/feed.mjs               # writing, likes, comments, replies, sharing
+node tests/e2e/reels.mjs              # videos in the feed and the Reels view, on a computer, tablet and phones
+node tests/e2e/post-settings.mjs      # who sees, comments, likes and shares a post; @names; links to a comment
 node tests/e2e/realtime.mjs           # posts, likes, follows, hubs: live, and after a lost connection
 node tests/e2e/admin-access.mjs       # who gets into the admin area, on the website and in the app
 ```
+`feed`, `post-settings`, `chat-sharing` and `realtime` publish posts and watch for new ones, and the `admin-*` suites share one team: run these one after the other.
+
 `push-delivery.mjs` sends a real push message to Chrome. It needs the internet and a pair of test keys; see the top of the file.
 
 ### C. Sidebar & Bottom Navigation Verification

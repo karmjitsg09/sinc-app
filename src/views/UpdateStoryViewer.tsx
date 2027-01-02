@@ -77,13 +77,17 @@ function PageMedia({ page, src, active, paused, muted, onPaused, onRetry }: Medi
     setWide(width > height * 1.1);
     setState('ready');
   };
+  const retry = () => {
+    setState('loading'); // a link made in the same second is the same one, so `src` may not change
+    onRetry();
+  };
   const label = `${update.content ? `Update: ${update.content}` : `Update by ${nameOf(page.user)}`}${parts > 1 ? ` (photo ${part + 1} of ${parts})` : ''}`;
   return (
     <div className={`story-viewer-frame${wide ? ' is-wide' : ''}`} aria-busy={state === 'loading' && !failed}>
       {failed ? (
         <div className="story-viewer-unavailable">
           <p>{isImage ? 'This photo' : 'This video'} could not be loaded.</p>
-          <button type="button" className="sinc-btn sinc-btn-secondary" onClick={onRetry}><RefreshCw size={16} aria-hidden="true" /> Try again</button>
+          <button type="button" className="sinc-btn sinc-btn-secondary" onClick={retry}><RefreshCw size={16} aria-hidden="true" /> Try again</button>
         </div>
       ) : (
         <>

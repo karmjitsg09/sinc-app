@@ -48,6 +48,7 @@ migrate and push scripts are deliberately disabled.
 | `20270102000003_activity_status_privacy.sql` | Applied to the hosted project on 2 January 2027. `user_private_details.show_online_status`, `show_last_seen`; presence hides what a member switched off. Adds two columns. |
 | `20270103000001_admin_website_only.sql` | Applied to the hosted project on 2 January 2027. **Security.** The admin area opens only through the website. See [ADMIN-CONSOLE.md](ADMIN-CONSOLE.md#only-on-the-website). |
 | `20270103000002_admin_live.sql` | Applied to the hosted project on 2 January 2027. The team's lists refresh when something changed. Adds only. |
+| `20270104000001_post_settings.sql` | Applied to the hosted project on 2 January 2027. What an author decides about a post (only me, who may comment, hidden like count, sharing, downloads, place, picture descriptions, video cover), @mentions, and notifications that know their comment. Adds only; existing posts stay as they are. |
 
 ## Hosted project
 
@@ -118,6 +119,7 @@ All SECURITY DEFINER functions set `search_path`. Execute rights are revoked fro
 
 - **Profiles:** visible to signed-in users unless blocked. Content of private profiles is visible only to accepted followers.
 - **Posts and comments:** gated by `can_view_post`. Writes are bound to `auth.uid()`.
+- **Post settings:** `posts.only_me` hides a post from everyone but its author and wins over `is_private` (followers only). `can_comment_on_post`, `can_see_post_likes` and `can_share_post` hold the other rules inside the policies of `post_comments`, `post_likes` and `post_shares`; a trigger refuses a chat message with the link of a post whose author turned sharing off. `allow_download` only decides whether the app offers a download: whoever can watch a file can also keep it.
 - **Messages:** visible only to conversation members, hiding senders the viewer blocked.
 - **Notifications:** visible to and updatable by the recipient only. Inserts require a valid event.
 - **Push tables:** owner rows for subscriptions; idempotency keys are service-role only.

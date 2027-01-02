@@ -10,15 +10,21 @@ export interface PostInteractionSummary {
   saveCount: number;
   likedByMe: boolean;
   savedByMe: boolean;
+  /** Whether this member may write a comment: the author decides who can. */
+  canComment: boolean;
+  /** The author hid how many like the post; likeCount is 0 for everybody else. */
+  likesHidden: boolean;
 }
 
-const EMPTY_SUMMARY: PostInteractionSummary = {
+export const EMPTY_SUMMARY: PostInteractionSummary = {
   likeCount: 0,
   commentCount: 0,
   shareCount: 0,
   saveCount: 0,
   likedByMe: false,
-  savedByMe: false
+  savedByMe: false,
+  canComment: true,
+  likesHidden: false
 };
 
 // Keeps the list of ids inside the length a request address may have.
@@ -46,7 +52,7 @@ export const getBatchPostInteractionSummaries = async (
       const [counts, likes, saves] = await Promise.all([
         supabase
           .from('posts')
-          .select('id, post_likes(count), post_comments(count), post_shares(count), post_saves(count)')
+          .select('id, user_id, hide_like_count, may_comment, post_likes(count), post_comments(count), post_shares(count), post_saves(count)')
           .in('id', batch),
         currentUserId ? supabase.from('post_likes').select('post_id').eq('user_id', currentUserId).in('post_id', batch) : null,
         currentUserId ? supabase.from('post_saves').select('post_id').eq('user_id', currentUserId).in('post_id', batch) : null
@@ -56,7 +62,9 @@ export const getBatchPostInteractionSummaries = async (
 
       (counts.data || []).forEach((row: any) => {
         const summary = summaryMap[row.id];
-        summary.likeCount = row.post_likes[0]?.count ?? 0;
+        summary.likesHidden = row.hide_like_count && row.user_id !== currentUserId;
+        summary.likeCount = summary.likesHidden ? 0 : row.post_likes[0]?.count ?? 0;
+        summary.canComment = row.may_comment !== false;
         summary.commentCount = row.post_comments[0]?.count ?? 0;
         summary.shareCount = row.post_shares[0]?.count ?? 0;
         summary.saveCount = row.post_saves[0]?.count ?? 0;

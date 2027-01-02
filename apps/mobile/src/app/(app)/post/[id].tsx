@@ -1,6 +1,7 @@
 import React from 'react';
 import { FlatList, KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COMMENT_MAX_LENGTH, relativeTime } from '@sinc/shared';
@@ -23,6 +24,7 @@ export default function PostDetail() {
   const moderation = useModeration();
   const qc = useQueryClient();
   const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
   const { toggleLike, toggleSave } = usePostMutations();
   const post = useQuery({ queryKey: ['posts', 'detail', id], queryFn: () => fetchPost(id, user!.id), enabled: !!user });
   const comments = useQuery({ queryKey: ['comments', id], queryFn: () => fetchComments(id) });
@@ -82,10 +84,14 @@ export default function PostDetail() {
           </Pressable>
           );
         }}
-        ListEmptyComponent={comments.isPending ? <LoadingState label="Loading comments" /> : comments.isError ? <ErrorState message={friendlyError(comments.error)} onRetry={() => comments.refetch()} /> : <EmptyState icon="chatbubbles-outline" title="No comments yet" body="Start the discussion in the box below. Long-press a comment to report it, or to delete your own." />}
+        ListEmptyComponent={comments.isPending ? <LoadingState label="Loading comments" /> : comments.isError ? <ErrorState message={friendlyError(comments.error)} onRetry={() => comments.refetch()} /> : <EmptyState icon="chatbubbles-outline" title="No comments yet" body={post.data.may_comment === false ? undefined : "Start the discussion in the box below. Long-press a comment to report it, or to delete your own."} />}
       />
       {add.isError ? <AppText tone="danger" variant="footnote" style={{ paddingHorizontal: t.space[4] }}>{friendlyError(add.error)}</AppText> : null}
-      <Composer placeholder="Add a comment" maxLength={COMMENT_MAX_LENGTH} onSend={(c) => add.mutateAsync(c)} sending={add.isPending} />
+      {post.data.may_comment === false ? (
+        <AppText variant="footnote" tone="muted" style={{ padding: t.space[4], paddingBottom: Math.max(insets.bottom, t.space[4]), textAlign: 'center' }}>You cannot comment on this post.</AppText>
+      ) : (
+        <Composer placeholder="Add a comment" maxLength={COMMENT_MAX_LENGTH} onSend={(c) => add.mutateAsync(c)} sending={add.isPending} />
+      )}
     </KeyboardAvoidingView>
   );
 }

@@ -11,6 +11,8 @@ export interface NotificationItem {
   message: string;
   entity_type: string;
   entity_id: string;
+  /** The comment it is about, which its page then shows first. */
+  comment_id?: string | null;
   is_read: boolean;
   created_at: string;
   actor?: {
@@ -186,10 +188,10 @@ export const getNotifications = async (recipientId: string | null): Promise<Noti
   }
   const actorOf = (id: string) => actors.get(id) || { id, ...UNKNOWN_ACTOR };
 
-  // 3. One entry for each post or request, newest first
+  // 3. One entry for each comment, post or request, newest first
   const merged = new Map<string, NotificationItem>();
   const add = (n: NotificationItem) => {
-    const key = n.entity_id || n.id;
+    const key = n.comment_id || n.entity_id || n.id;
     if (!merged.has(key)) merged.set(key, n);
   };
 

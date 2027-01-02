@@ -141,7 +141,7 @@ export const PostCard = memo(function PostCard({ post, onToggleLike, onToggleSav
         <Action
           icon={post.liked_by_me ? 'heart' : 'heart-outline'}
           label={post.liked_by_me ? 'Unlike' : 'Like'}
-          count={post.like_count}
+          count={post.hide_like_count && !isMine ? undefined : post.like_count}
           active={post.liked_by_me}
           pop
           color={post.liked_by_me ? t.c.danger : t.c.textSecondary}
@@ -151,7 +151,7 @@ export const PostCard = memo(function PostCard({ post, onToggleLike, onToggleSav
           }}
         />
         <Action icon="chatbubble-outline" label="Comments" count={post.comment_count} color={t.c.textSecondary} onPress={openPost} />
-        <Action icon="arrow-redo-outline" label="Share" color={t.c.textSecondary} onPress={share} />
+        {!post.only_me && (post.allow_sharing || isMine) ? <Action icon="arrow-redo-outline" label="Share" color={t.c.textSecondary} onPress={share} /> : null}
         <View style={{ flex: 1 }} />
         <Action
           icon={post.saved_by_me ? 'bookmark' : 'bookmark-outline'}
