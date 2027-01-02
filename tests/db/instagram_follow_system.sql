@@ -152,6 +152,17 @@ begin
   assert b_counts.followers = 1, 'switching public->private preserves existing accepted follower A';
 end $$;
 
+-- A delayed client insert must not recreate a notification B already read.
+update public.notifications set is_read = true where actor_id = pg_temp.u('a1') and type = 'new_follower';
+select pg_temp.be('a1');
+insert into public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)
+values (pg_temp.u('b2'), pg_temp.u('a1'), 'new_follower', 'New Follower', 'retry', 'user', pg_temp.u('a1')::text);
+select pg_temp.be('b2');
+do $$ begin
+  assert (select count(*) from public.notifications where actor_id = pg_temp.u('a1') and type = 'new_follower') = 1,
+    'late client replay must not duplicate a read event';
+end $$;
+
 -- C requests B while B is private (stays pending), creates unread notification, then B switches private->public (C auto-promoted!).
 select pg_temp.be('c3');
 insert into public.follow_requests (follower_user_id, following_user_id, status)
@@ -183,6 +194,11 @@ begin
 end $$;
 select pg_temp.be('c3');
 do $$ begin
+  assert pg_temp.try(format($q$
+    insert into public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)
+    select following_user_id, follower_user_id, 'follow_request', 'Request', 'stale', 'follow_request', id::text
+      from public.follow_requests where follower_user_id = %L and following_user_id = %L
+  $q$, pg_temp.u('c3'), pg_temp.u('b2'))) = '42501', 'stale request after promotion must still fail RLS';
   assert exists (
     select 1 from public.notifications
     where recipient_id = pg_temp.u('c3') and actor_id = pg_temp.u('b2') and type = 'follow_accepted'
@@ -249,6 +265,8 @@ set local role authenticated;
 select pg_temp.be('d4');
 do $$
 begin
+  assert pg_temp.try(format('insert into public.follow_requests(follower_user_id,following_user_id,status) values (%L,%L,''pending'')',
+    pg_temp.u('d4'), pg_temp.u('b2'))) = '42501', 'another member suspension stays private';
   assert pg_temp.try(format('insert into public.follow_requests(follower_user_id,following_user_id,status) values (%L,%L,''pending'')',
     pg_temp.u('d4'), pg_temp.u('a1'))) = '42501', 'blocked follow refused';
 end $$;

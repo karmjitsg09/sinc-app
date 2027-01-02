@@ -68,9 +68,11 @@ BEGIN
   END IF;
 
   IF NEW.status <> 'rejected' THEN
-    PERFORM admin_private.suspension_error(NEW.follower_user_id);
-    PERFORM admin_private.suspension_error(NEW.following_user_id);
-    IF app_private.blocked(NEW.follower_user_id, NEW.following_user_id) THEN
+    -- Only the caller may receive the detailed suspension message and expiry.
+    PERFORM admin_private.suspension_error(auth.uid());
+    IF public.is_suspended(NEW.follower_user_id)
+       OR public.is_suspended(NEW.following_user_id)
+       OR app_private.blocked(NEW.follower_user_id, NEW.following_user_id) THEN
       RAISE EXCEPTION 'Follow unavailable' USING ERRCODE = '42501';
     END IF;
   END IF;
@@ -195,6 +197,31 @@ $$;
 CREATE TRIGGER follow_requests_notify_change
   AFTER INSERT OR UPDATE OF status ON public.follow_requests
   FOR EACH ROW EXECUTE FUNCTION app_private.notify_follow_change();
+
+-- Older clients replay the event in a separate transaction to send push.
+-- Ignore an exact replay even if the recipient already opened it. Nested
+-- inserts from notify_follow_change still record a genuine new follow.
+CREATE FUNCTION app_private.skip_follow_notification_replay()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.actor_id = auth.uid()
+     AND public.is_valid_notification_event(NEW.actor_id, NEW.recipient_id, NEW.type, NEW.entity_type, NEW.entity_id)
+     AND EXISTS (
+    SELECT 1 FROM public.notifications n
+     WHERE n.recipient_id = NEW.recipient_id AND n.actor_id = NEW.actor_id
+       AND n.type = NEW.type AND n.entity_type = NEW.entity_type
+       AND n.entity_id = NEW.entity_id
+  ) THEN
+    RETURN NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER notifications_skip_follow_replay
+  BEFORE INSERT ON public.notifications
+  FOR EACH ROW WHEN (pg_trigger_depth() = 0 AND NEW.type IN ('follow_request', 'follow_accepted', 'new_follower'))
+  EXECUTE FUNCTION app_private.skip_follow_notification_replay();
 
 -- Promote any existing pending rows targeting currently public accounts (skipping blocked pairs)
 -- and mark their corresponding unread follow_request notifications as read.
