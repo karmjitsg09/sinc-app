@@ -548,12 +548,19 @@
 .cmdk-enter { color: var(--sinc-text-muted); flex-shrink: 0; }
 .cmdk-footer { display: flex; gap: 18px; padding: 10px 16px; border-top: 1px solid var(--sinc-border-subtle); color: var(--sinc-text-muted); font: 500 12px/1 var(--sinc-font-sans); }
 .cmdk-footer kbd { margin-right: 4px; }
+.cmdk-anywhere { margin-left: auto; }
 @media (max-width: 600px) {
   .cmdk-overlay { padding: 12px; align-items: flex-start; }
   .cmdk-panel { max-height: 86vh; border-radius: 16px; }
   .cmdk-footer { display: none; }
   .cmdk-item-hint { display: none; }
 }
+
+/* A message with a button */
+.toast-action { flex-shrink: 0; min-height: 36px; margin: -6px 0; padding: 0 14px; border: 1px solid var(--sinc-border-strong); border-radius: var(--sinc-radius-full); background: transparent; color: var(--text-link); font: 700 13px/1 var(--sinc-font-sans); cursor: pointer; }
+.toast-action:hover { background: var(--sinc-bg-surface-hover); }
+.toast-action, .toast-close { position: relative; }
+.toast-action::after, .toast-close::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
 
 /* 9. Shared components ---------------------------------------------------------------- */
 .sinc-app-shell button:not(:disabled):active { transition-duration: 60ms; }

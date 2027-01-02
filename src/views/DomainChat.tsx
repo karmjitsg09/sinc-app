@@ -192,9 +192,7 @@ export default function DomainChat({ onBack, domain, channel, channelTitle }: Do
 
         <div className="chat-messages-area" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px 0' }}>
           {loading ? (
-            <div style={{ padding: '20px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center' }}>
-              Loading messages...
-            </div>
+            <div className="chat-stream-skeleton" role="status" aria-label="Loading messages">{[56, 38, 64, 30].map((w) => <span key={w} className="chat-skeleton" style={{ width: `${w}%` }} />)}</div>
           ) : loadFailed ? (
             <div role="alert" style={{ padding: '24px', color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center' }}>
               The messages could not be loaded.{' '}

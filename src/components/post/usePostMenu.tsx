@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { blockUser } from '../../lib/blockService';
 import { copyPostLink } from '../../lib/postLink';
-import { deletePost, downloadPostMedia, type FormattedPost } from '../../lib/postService';
+import { deleteLater } from '../../lib/deleteLater';
+import { deletePost, deletePostRequests, downloadPostMedia, type FormattedPost, notifyListeners } from '../../lib/postService';
 import type { usePostInteractions } from '../../lib/usePostInteractions';
 import ActionMenu, { anchorBelow, type MenuAction, type MenuAnchor } from '../../messaging/components/ActionMenu';
 import Dialog from '../moderation/Dialog';
@@ -22,16 +23,17 @@ interface Options {
   onChanged?: (post: FormattedPost) => void;
   /** Called with a test for the posts that are gone: this one after deleting it, all by its author after blocking them. */
   onGone?: (gone: (post: { id: string; user_id: string }) => boolean) => void;
+  /** Called at once when this post is being deleted, for a page that shows nothing else. */
+  onDelete?: () => void;
 }
 
 /** What can be done with a post, and the windows for it. The same under a post in a list and next to a video on the whole screen. */
-export function usePostMenu(post: FormattedPost, { interactions, onNavigateToProfile, onChanged, onGone }: Options) {
+export function usePostMenu(post: FormattedPost, { interactions, onNavigateToProfile, onChanged, onGone, onDelete }: Options) {
   const { counts, toggleSave, addShare } = interactions;
   const { user } = useAuth();
   const toast = useToast();
   const [menuAt, setMenuAt] = useState<MenuAnchor | null>(null);
   const [dialog, setDialog] = useState<'share' | 'likers' | 'insights' | 'edit' | 'delete' | 'report' | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const close = () => setDialog(null);
 
   const mine = !!user?.id && post.user_id === user.id;
@@ -68,19 +70,20 @@ export function usePostMenu(post: FormattedPost, { interactions, onNavigateToPro
         : []),
   ];
 
-  const remove = async () => {
-    setDeleting(true);
-    try {
-      await deletePost(post.id, user?.id);
-      toast.success('Post deleted');
-      onGone?.((p) => p.id === post.id);
-    } catch (err) {
-      console.error('[usePostMenu] Delete error:', err);
-      toast.error('Unable to delete post. Please try again.');
-    } finally {
-      setDeleting(false);
-      close();
-    }
+  const remove = () => {
+    close();
+    onDelete?.();
+    deleteLater({
+      id: post.id,
+      message: 'Post deleted',
+      run: () => deletePost(post.id, post.user_id),
+      requests: deletePostRequests(post),
+      onDone: () => {
+        notifyListeners();
+        if (!onDelete) onGone?.((p) => p.id === post.id);
+      },
+      failed: 'The post could not be deleted, so it is back. Please try again.',
+    });
   };
 
   const block = async () => {
@@ -101,14 +104,14 @@ export function usePostMenu(post: FormattedPost, { interactions, onNavigateToPro
       {dialog === 'report' && <ReportDialog open targetType="post" targetId={post.id} authorName={post.author} onClose={close} onBlockAuthor={() => void block()} />}
       <Dialog
         open={dialog === 'delete'}
-        onClose={deleting ? undefined : close}
+        onClose={close}
         tone="danger"
         title="Delete this post?"
-        description="Its likes, comments and pictures are deleted too. You cannot undo this."
+        description="Its likes, comments and pictures are deleted too. You can undo this for a few seconds."
         footer={
           <>
-            <button type="button" className="sinc-btn sinc-btn-secondary" onClick={close} disabled={deleting}>Cancel</button>
-            <button type="button" className="sinc-btn sinc-btn-danger" onClick={() => void remove()} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete post'}</button>
+            <button type="button" className="sinc-btn sinc-btn-secondary" onClick={close}>Cancel</button>
+            <button type="button" className="sinc-btn sinc-btn-danger" onClick={remove}>Delete post</button>
           </>
         }
       >

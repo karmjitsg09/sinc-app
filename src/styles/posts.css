@@ -84,6 +84,9 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
 .post-picture.is-contain img { object-fit: contain; }
 .post-picture.is-cover img { object-fit: cover; transition: opacity var(--sinc-duration-normal) ease-out, scale var(--sinc-duration-slow) var(--sinc-ease-out); }
 .post-picture.is-loading { background: linear-gradient(90deg, var(--sinc-bg-surface-secondary), var(--sinc-bg-card-hover), var(--sinc-bg-surface-secondary)) 0 0 / 200% 100%; animation: sinc-shimmer 1.4s ease-in-out infinite; }
+.post-picture.has-hash { background: none; animation: none; }
+.post-picture-hash { position: absolute; inset: 0; background: center / cover; transition: opacity var(--sinc-duration-normal) ease-out var(--sinc-duration-normal); }
+.post-picture.is-ready .post-picture-hash { opacity: 0; }
 .post-picture-backdrop { position: absolute; inset: -32px; background-position: center; background-size: cover; filter: blur(24px) saturate(1.15); opacity: 0.55; }
 .post-media-missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; color: var(--sinc-text-muted); font: var(--sinc-text-footnote); }
 .post-media-skeleton { height: auto; aspect-ratio: 16 / 9; border-radius: var(--sinc-radius-lg); }
@@ -115,6 +118,12 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
 
 .media-viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: #000; color: #fff; animation: sinc-fade-in var(--sinc-duration-fast) ease-out; }
 .media-viewer::backdrop { background: none; }
+/* A photo grows out of its card and back (lib/morph). */
+.media-viewer.is-morphing { animation: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; animation-timing-function: var(--sinc-ease-out); }
+::view-transition-group(opened-photo) { overflow: hidden; }
+::view-transition-old(opened-photo), ::view-transition-new(opened-photo) { width: 100%; height: 100%; object-fit: cover; }
 .media-viewer .post-carousel { width: 100%; height: 100%; }
 .media-viewer .post-carousel-slide { display: grid; place-items: center; box-sizing: border-box; height: 100%; padding: calc(64px + env(safe-area-inset-top)) 12px calc(44px + env(safe-area-inset-bottom)); }
 .media-viewer :is(img, video) { max-width: 100%; max-height: calc(100dvh - 108px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); object-fit: contain; border-radius: var(--sinc-radius-xs); }
@@ -283,6 +292,8 @@ button.post-topic:hover { background: var(--sinc-brand-surface-strong); }
 .composer-submit { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .composer-submit .sinc-btn { border-radius: var(--sinc-radius-full); }
 .composer-submit .sinc-btn-primary { min-width: 92px; }
+.composer-key { margin-left: 8px; font: 600 11px/1 var(--sinc-font-sans); opacity: 0.8; }
+@media (hover: none), (max-width: 600px) { .composer-key { display: none; } }
 .composer-count { color: var(--sinc-text-muted); font: var(--sinc-text-caption); font-variant-numeric: tabular-nums; }
 .composer-drop { position: absolute; inset: -8px; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 10px; border: 2px dashed var(--sinc-brand); border-radius: var(--sinc-radius-lg); background: color-mix(in srgb, var(--sinc-brand-surface) 94%, transparent); color: var(--text-link); font: var(--sinc-text-body-strong); pointer-events: none; }
 

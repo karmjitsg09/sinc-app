@@ -313,7 +313,7 @@ form .adm-wide { margin-top: 16px; }
   .adm-bars li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .adm-day-hours { gap: 2px; }
   .adm { display: block; padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-  .adm-side { position: static; height: auto; flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--sinc-border-subtle); }
+  .adm-side { position: static; height: auto; flex-direction: row; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-right: 0; border-bottom: 1px solid var(--sinc-border-subtle); }
   .adm-me { padding: 0; border: 0; }
   .adm-me .adm-person { display: none; }
   .adm-me .sinc-icon-btn { width: 44px; height: 44px; }

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModal } from '../../lib/useModal';
+import { useSwipeToClose } from '../../lib/useSwipeToClose';
 import Comments, { type CommentsProps } from './Comments';
 
 type Props = Omit<CommentsProps, 'id' | 'panel' | 'autoFocus'> & { count: number; onClose: () => void };
@@ -23,6 +24,7 @@ export default function CommentsPanel({ count, onClose, ...comments }: Props) {
   // On a phone the cursor in the box would bring up the keyboard, over the comments.
   const touch = useMediaQuery('(hover: none) and (pointer: coarse)');
   useModal(true, panel, onClose);
+  useSwipeToClose(panel, onClose);
   return createPortal(
     // React passes events on to the card this was opened from, which would then open the post.
     <div className="comments-panel-layer" onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

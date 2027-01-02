@@ -115,7 +115,7 @@ export async function createAchievement(arg1: any, arg2?: any): Promise<any> {
   if (!userId) throw new Error('User ID is required to create an achievement');
 
   const newEntry = {
-    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ach_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+    id: achData.id || crypto.randomUUID(),
     user_id: userId,
     title: achData.title?.trim() || 'Untitled Achievement',
     organization: achData.organization?.trim() || '',
@@ -144,7 +144,7 @@ export async function createAchievement(arg1: any, arg2?: any): Promise<any> {
 
   if (error || !data) {
     console.error('[AchievementService] Supabase create achievement error:', error?.message);
-    throw new Error(error?.message || 'Failed to create achievement in database.');
+    throw Object.assign(new Error(error?.message || 'Failed to create achievement in database.'), { code: error?.code });
   }
 
   const list = getLocalAchievements(userId);

@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
+import { useSwipeToClose } from '../../lib/useSwipeToClose';
 
 export interface MenuAction {
   label: string;
@@ -36,6 +37,7 @@ export default function ActionMenu({ anchor, label, actions, onClose, header }: 
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const close = useRef(onClose);
   const pressed = useRef(false);
+  useSwipeToClose(ref, onClose);
   useEffect(() => {
     close.current = onClose;
   });

@@ -25,6 +25,8 @@ export interface Project {
 export type ProjectItem = Project;
 
 export interface ProjectInput {
+  /** Made by the form, so the same entry is never stored twice (see useProfileSection). */
+  id?: string;
   title: string;
   description?: string;
   image_url?: string | null;
@@ -122,8 +124,6 @@ export const createProject = async (userId: string, projectData: ProjectInput): 
     throw new Error('Title and authenticated User ID are required.');
   }
 
-  const newId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined;
-
   // Normalize technologies array into skills array for profile_projects schema
   let techArray: string[] = [];
   if (Array.isArray(projectData.technologies)) {
@@ -133,13 +133,13 @@ export const createProject = async (userId: string, projectData: ProjectInput): 
   }
 
   const dbRecord: Record<string, any> = {
+    id: projectData.id || crypto.randomUUID(),
     user_id: userId,
     title: projectData.title.trim(),
     description: projectData.description?.trim() || null,
     project_url: projectData.project_url || projectData.projectUrl || null,
     skills: techArray
   };
-  if (newId) dbRecord.id = newId;
 
   // Try Supabase insert
   if (!isSupabaseConfigured) {
@@ -154,7 +154,7 @@ export const createProject = async (userId: string, projectData: ProjectInput): 
 
   if (error || !data) {
     console.error('[ProjectService] Supabase insert error:', error?.message);
-    throw new Error(error?.message || 'Failed to create project in database.');
+    throw Object.assign(new Error(error?.message || 'Failed to create project in database.'), { code: error?.code });
   }
 
   const result: Project = {

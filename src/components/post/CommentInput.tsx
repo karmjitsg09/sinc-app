@@ -7,6 +7,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useMentions } from './useMentions';
 import EmojiPicker from '../../messaging/components/EmojiPicker';
 import { anchorBelow, type MenuAnchor } from '../../messaging/components/ActionMenu';
+import { withKey } from '../../lib/shortcuts';
 
 interface Props {
   label: string;
@@ -93,7 +94,7 @@ export default function CommentInput({ label, initial = '', unchanged = initial,
           }}
         />
         <button type="button" className="comment-tool" onClick={(e) => setEmojiAt(anchorBelow(e.currentTarget))} aria-label="Add an emoji" aria-haspopup="menu"><Smile size={19} /></button>
-        <button type="submit" className="comment-send" disabled={!ready} aria-label={submitLabel}><SendHorizontal size={18} /></button>
+        <button type="submit" className="comment-send" disabled={!ready} aria-label={submitLabel} title={touch ? undefined : withKey(submitLabel, 'Enter')}><SendHorizontal size={18} /></button>
         {mentions.list}
       </div>
       {(left < 100 || onCancel) && (

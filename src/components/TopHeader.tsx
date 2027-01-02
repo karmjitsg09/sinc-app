@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Clapperboard, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
 import BrandLogo from './brand/BrandLogo';
+import { useModKey } from '../lib/shortcuts';
 
 export interface TopHeaderProps {
   onSelectTab?: (tabId: string) => void;
@@ -22,10 +23,7 @@ export default function TopHeader({
   isSidebarOpen = false,
   onOpenCommandPalette
 }: TopHeaderProps) {
-  const [isMac, setIsMac] = useState(false);
-  useEffect(() => {
-    setIsMac(typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
-  }, []);
+  const mod = useModKey();
 
   return (
     <header className="top-header" role="banner">
@@ -62,7 +60,7 @@ export default function TopHeader({
         >
           <Search size={16} className="global-search-icon" aria-hidden="true" />
           <span className="global-search-placeholder">Search people, domains, or jump to…</span>
-          <kbd className="global-search-shortcut">{isMac ? '⌘' : 'Ctrl'} K</kbd>
+          <kbd className="global-search-shortcut">{mod} K</kbd>
         </button>
       </div>
 

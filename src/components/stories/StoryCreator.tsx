@@ -16,6 +16,7 @@ import { useCommunityTermsGate } from '../moderation/useCommunityTermsGate';
 import TopicPicker, { TOPIC_NEEDED } from '../topics/TopicPicker';
 import PhotoTools, { type Tool } from './PhotoTools';
 import StoryStage from './StoryStage';
+import { mayBeStored, useSaveId } from '../../lib/saveOnce';
 
 const ACCEPT = [...STORY_IMAGE_TYPES, ...STORY_VIDEO_TYPES].join(',');
 
@@ -86,6 +87,7 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
   const publishing = useRef(false);
   const upload = useRef<AbortController | null>(null);
   const replacing = useRef(false);
+  const saveId = useSaveId();
 
   const photos = media?.kind === 'photo' ? media.photos : [];
   const current = photos[shown] as Photo | undefined;
@@ -223,10 +225,10 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
     const stop = new AbortController();
     upload.current = stop;
     const paths: string[] = [];
+    const id = saveId.for([media, caption, topic]);
     try {
       if (!(await terms.ensureAccepted(user.id))) return;
       setProgress(0);
-      const id = crypto.randomUUID();
       if (media.kind !== 'text') {
         const total = photos.length || 1;
         for (let i = 0; i < total; i++) {
@@ -248,11 +250,13 @@ export default function StoryCreator({ onClose, onPosted }: { onClose: () => voi
         mediaType: { photo: 'image', video: 'video', text: 'none' }[media.kind],
       });
       if (failed) throw failed;
+      saveId.done();
       toast.success('Your update is published');
       onPosted();
       onClose();
     } catch (err: any) {
-      if (paths.length) await removeUpdateMedia(paths, user.id);
+      // An update that did arrive needs its files; the next try finds them where they are.
+      if (paths.length && !mayBeStored(id)) await removeUpdateMedia(paths, user.id);
       if (err?.name === 'AbortError') return;
       console.error('[StoryCreator] Publish error:', err);
       const type = classifyUpdateError(err);

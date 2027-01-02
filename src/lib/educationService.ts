@@ -121,7 +121,7 @@ export async function createEducation(arg1: any, arg2?: any): Promise<any> {
   if (!userId) throw new Error('User ID is required to create education entry');
 
   const newEntry = {
-    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `edu_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+    id: eduData.id || crypto.randomUUID(),
     user_id: userId,
     institution: eduData.institution?.trim() || 'Institution',
     degree: eduData.degree?.trim() || '',
@@ -152,7 +152,7 @@ export async function createEducation(arg1: any, arg2?: any): Promise<any> {
 
   if (error || !data) {
     console.error('[EducationService] Supabase create education error:', error?.message);
-    throw new Error(error?.message || 'Failed to create education in database.');
+    throw Object.assign(new Error(error?.message || 'Failed to create education in database.'), { code: error?.code });
   }
 
   const list = getLocalEducation(userId);

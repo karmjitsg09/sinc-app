@@ -41,6 +41,8 @@ export interface Experience {
 export type ExperienceItem = Experience;
 
 export interface ExperienceInput {
+  /** Made by the form, so the same entry is never stored twice (see useProfileSection). */
+  id?: string;
   job_title?: string;
   company?: string;
   employment_type?: string;
@@ -133,7 +135,7 @@ export async function createExperience(userId: string, experienceData: Experienc
   if (!userId) throw new Error('User ID is required to create an experience');
 
   const newEntry: Experience = {
-    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `exp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: experienceData.id || crypto.randomUUID(),
     user_id: userId,
     job_title: experienceData.job_title?.trim() || 'Untitled Role',
     company: experienceData.company?.trim() || 'Company',
@@ -165,7 +167,7 @@ export async function createExperience(userId: string, experienceData: Experienc
 
   if (error || !data) {
     console.error('[ExperienceService] Supabase experience insert error:', error?.message);
-    throw new Error(error?.message || 'Failed to create experience in database.');
+    throw Object.assign(new Error(error?.message || 'Failed to create experience in database.'), { code: error?.code });
   }
 
   forget('experience');

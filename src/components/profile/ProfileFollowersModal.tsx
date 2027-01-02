@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getProfileFollowers } from '../../lib/profileService';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
+import { PersonRowsLoading } from '../post/PersonRow';
 
 function getInitials(name?: string): string {
   if (!name) return 'U';
@@ -113,9 +114,7 @@ export default function ProfileFollowersModal({ userId, onClose, onSelectUser }:
           }}
         >
           {loading ? (
-            <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--text-muted)', fontSize: '13px' }}>
-              Loading followers...
-            </div>
+            <PersonRowsLoading />
           ) : followers.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '30px 10px', color: 'var(--text-muted)', fontSize: '13px' }}>
               No followers yet.

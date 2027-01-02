@@ -38,9 +38,14 @@ export function rememberVerified(people: ({ id: string; is_verified?: boolean | 
 /** The suggestions on the home page; their buttons show who is followed already. */
 export const WHO_TO_FOLLOW = ['who-to-follow'];
 
+/** Lists of posts that show again at once (useKeptPosts). */
+export const KEPT_POSTS = ['kept-posts'];
+
 /** What a member can see of others changes with follows and blocks. */
 export function forgetProfiles(): void {
   void queryClient.invalidateQueries({ queryKey: WHO_TO_FOLLOW });
+  queryClient.removeQueries({ queryKey: KEPT_POSTS, type: 'inactive' });
+  void queryClient.invalidateQueries({ queryKey: KEPT_POSTS });
   forget('profile', 'projects', 'experience', 'education', 'certifications', 'achievements');
 }
 

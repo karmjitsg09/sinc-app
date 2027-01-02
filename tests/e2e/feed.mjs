@@ -319,6 +319,7 @@ try {
     await other.getByRole('menuitem', { name: 'Delete' }).click();
     await other.getByText(/together with its 2 replies/).waitFor();
     await other.getByRole('button', { name: 'Delete comment' }).click();
+    await other.getByRole('button', { name: 'Close notification' }).last().click(); // no longer wanted back
     await until(comments, 0);
     await panel(other).getByRole('button', { name: 'Close comments' }).click();
     await card(other, first).getByRole('button', { name: 'Comment', exact: true }).waitFor();
@@ -406,6 +407,7 @@ try {
     await menu(page, 'and improved', 'Delete post');
     await page.getByRole('dialog', { name: 'Delete this post?' }).getByRole('button', { name: 'Delete post' }).click();
     await until(() => card(page, first).count(), 0);
+    await page.getByRole('button', { name: 'Close notification' }).last().click(); // no longer wanted back
     await until(() => card(other, first).count(), 0);
     assert.equal(sql(`select count(*) from public.posts where id = '${gone}'`), '0');
   });

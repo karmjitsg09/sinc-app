@@ -12,10 +12,12 @@ import {
   subscribeToExperienceState
 } from '../lib/experienceService';
 import { useProfileSection, type ProfileSection } from '../lib/useProfileSection';
+import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Experience',
   itemType: 'experience',
+  table: 'profile_experience',
   loadFailed: 'Unable to load experiences.',
   load: getExperiencesByUserId,
   subscribe: subscribeToExperienceState,
@@ -100,9 +102,7 @@ export default function ExperiencePage({ onBack, onViewAllUpdates, embedded = fa
         )}
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '14px', fontWeight: 600 }}>
-            Loading experience...
-          </div>
+          <EntryCardsLoading label="Loading experience" />
         ) : error ? (
           <div style={{ textAlign: 'center', padding: '30px', backgroundColor: 'var(--sinc-danger-surface)', borderRadius: '14px', border: '1px solid var(--danger-border)', color: 'var(--sinc-danger)' }}>
             {error}

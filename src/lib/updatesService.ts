@@ -3,6 +3,7 @@ import { uploadWithProgress } from './storageUpload';
 import { noteSearchChange } from './searchSync';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { onReconnect } from './onReconnect';
+import { saveOnce } from './saveOnce';
 
 /** Stories are called Updates in the product. Media lives in a private bucket (migration 20261211000008). */
 export const UPDATE_MEDIA_BUCKET = STORY_BUCKET;
@@ -114,7 +115,8 @@ export const getSharedStory = batchLoader<UpdateRecord>(async (ids) => {
 });
 
 export interface CreateUpdateParams {
-  id?: string;
+  /** Kept when the same update is sent again, so it is never stored twice (see saveOnce). */
+  id: string;
   userId: string;
   categoryId: string;
   content?: string;
@@ -136,21 +138,24 @@ export async function createUpdate({
   const authenticated = await getAuthenticatedUserId('create update', userId);
   if (authenticated.error) return { data: null, error: authenticated.error };
 
-  const updateId = id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `upd_${Date.now()}`);
-  const { data, error } = await supabase
-    .from('updates')
-    .insert({
-      id: updateId,
-      user_id: authenticated.userId,
-      category_id: categoryId,
-      content: content?.trim() || null,
-      media_url: media[0] ?? null,
-      more_media: media.slice(1),
-      media_type: mediaType,
-      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-    })
-    .select(UPDATE_COLUMNS)
-    .single();
+  const { data, error } = await saveOnce<any>(
+    id,
+    () => supabase
+      .from('updates')
+      .insert({
+        id,
+        user_id: authenticated.userId,
+        category_id: categoryId,
+        content: content?.trim() || null,
+        media_url: media[0] ?? null,
+        more_media: media.slice(1),
+        media_type: mediaType,
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      })
+      .select(UPDATE_COLUMNS)
+      .single(),
+    () => supabase.from('updates').select(UPDATE_COLUMNS).eq('id', id).eq('user_id', authenticated.userId).maybeSingle().retry(false)
+  );
 
   if (error) {
     logSupabaseError('create update', error);

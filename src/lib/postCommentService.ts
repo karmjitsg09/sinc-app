@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
+import { saveOnce } from './saveOnce';
 
 export interface PostComment {
   id: string;
@@ -89,6 +90,8 @@ export async function getCommentPage(postId: string, userId: string | null | und
 }
 
 export async function addComment(input: {
+  /** Kept when the same comment is sent again, so it is never stored twice (see saveOnce). */
+  id: string;
   postId: string;
   userId: string;
   content: string;
@@ -97,12 +100,12 @@ export async function addComment(input: {
   /** Who wrote the comment being answered. */
   replyToUserId?: string | null;
 }): Promise<PostComment> {
-  const { postId, userId, content, postAuthorId, parentId = null, replyToUserId = null } = input;
-  const { data, error } = await supabase
-    .from('post_comments')
-    .insert({ post_id: postId, user_id: userId, content: content.trim(), parent_id: parentId })
-    .select(COLUMNS)
-    .single();
+  const { id, postId, userId, content, postAuthorId, parentId = null, replyToUserId = null } = input;
+  const { data, error } = await saveOnce<any>(
+    id,
+    () => supabase.from('post_comments').insert({ id, post_id: postId, user_id: userId, content: content.trim(), parent_id: parentId }).select(COLUMNS).single(),
+    () => supabase.from('post_comments').select(COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle().retry(false)
+  );
   if (error) throw error;
 
   const tell = (recipientId: string, type: string) =>

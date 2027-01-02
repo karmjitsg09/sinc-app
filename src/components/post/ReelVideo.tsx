@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Play, RefreshCw, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import { rememberRatio } from '../../lib/mediaRatio';
 import { addPlayer, setMuted, togglePlayer, useMuted } from '../../lib/playback';
+import { hashUrl } from '../../lib/thumbHash';
 
 interface Props {
   source: string;
@@ -11,6 +12,8 @@ interface Props {
   url?: string;
   /** Shown until the video has a picture. */
   cover?: string;
+  /** What the cover looks like, blurred, until it is loaded (lib/thumbHash). */
+  hash?: string;
   label: string;
   /** 1 for a player in a window over the page; those go first. */
   layer?: number;
@@ -28,7 +31,7 @@ const WIDE = 0.7;
 const CONTROLS_MS = 2600;
 
 /** A video without the browser's player: it starts by itself when it is in view, a tap pauses it, and its buttons fade away. */
-export default function ReelVideo({ source, url, cover, label, layer = 0, preload, onExpired, bare, onOpen }: Props) {
+export default function ReelVideo({ source, url, cover, hash, label, layer = 0, preload, onExpired, bare, onOpen }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const backdrop = useRef<HTMLCanvasElement>(null);
@@ -97,6 +100,7 @@ export default function ReelVideo({ source, url, cover, label, layer = 0, preloa
         </div>
       ) : (
         <>
+          {hash && state !== 'ready' && <span className="reel-cover is-hash" style={{ backgroundImage: `url("${hashUrl(hash)}")` }} />}
           {cover && state !== 'ready' && <img className="reel-cover" src={cover} alt="" decoding="async" />}
           <canvas ref={backdrop} className="reel-backdrop" width={18} height={32} aria-hidden="true" />
           {load && (

@@ -13,6 +13,7 @@ import Dialog from '../components/moderation/Dialog';
 import ShareSheet from '../components/share/ShareSheet';
 import type { UpdateGroup, UpdateItem } from '../components/UpdatesStories';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
+import { withKey } from '../lib/shortcuts';
 
 export interface UpdateStoryViewerProps {
   initialGroup?: UpdateGroup | null;
@@ -296,10 +297,10 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
           <span className="story-viewer-actions">
             {isVideo ? (
               <>
-                <button type="button" className="story-viewer-icon" onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'}>
+                <button type="button" className="story-viewer-icon" onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'} title={withKey(paused ? 'Play' : 'Pause', 'Space')}>
                   {paused ? <Play size={18} /> : <Pause size={18} />}
                 </button>
-                <button type="button" className="story-viewer-icon" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'}>
+                <button type="button" className="story-viewer-icon" onClick={() => setMuted((m) => !m)} aria-label={muted ? 'Unmute' : 'Mute'} aria-keyshortcuts="M" title={withKey(muted ? 'Unmute' : 'Mute', 'M')}>
                   {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                 </button>
               </>
@@ -307,7 +308,7 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
             <button type="button" className="story-viewer-icon" onClick={() => setMenuOpen((o) => !o)} aria-label="Update options" aria-haspopup="menu" aria-expanded={menuOpen}>
               <MoreHorizontal size={18} />
             </button>
-            <button type="button" className="story-viewer-icon" onClick={onClose} aria-label="Close updates">
+            <button type="button" className="story-viewer-icon" onClick={onClose} aria-label="Close updates" title={withKey('Close', 'Esc')}>
               <X size={20} />
             </button>
           </span>
@@ -361,8 +362,8 @@ export default function UpdateStoryViewer({ initialGroup, groups, onClose }: Upd
 
       {pages.length > 1 ? (
         <div className="story-viewer-nav">
-          <button type="button" onClick={() => go(at - 1)} aria-label="Previous" disabled={at === 0}><ChevronUp size={22} /></button>
-          <button type="button" onClick={() => go(at + 1)} aria-label="Next" disabled={!next}><ChevronDown size={22} /></button>
+          <button type="button" onClick={() => go(at - 1)} aria-label="Previous" title={withKey('Previous', '↑')} disabled={at === 0}><ChevronUp size={22} /></button>
+          <button type="button" onClick={() => go(at + 1)} aria-label="Next" title={withKey('Next', '↓')} disabled={!next}><ChevronDown size={22} /></button>
         </div>
       ) : null}
       <p className="sr-only" role="status">{`Update by ${name}${page.parts > 1 ? `, photo ${page.part + 1} of ${page.parts}` : ''}`}</p>
