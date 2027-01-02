@@ -752,6 +752,66 @@ try {
       await page.context().close();
     }
   });
+
+  await check('undo: a profile entry takes its progress updates along, also when the page is left right away', async () => {
+    const page = await open(author, desktop);
+    const [gone, kept] = [randomUUID(), randomUUID()];
+    sql(`insert into public.profile_projects (id, user_id, title) values ('${gone}', '${author.id}', 'Goes ${mark}'), ('${kept}', '${author.id}', 'Stays ${mark}');
+      insert into public.profile_item_updates (user_id, item_type, item_id, content) values ('${author.id}', 'project', '${gone}', 'One'), ('${author.id}', 'project', '${kept}', 'Two')`);
+    const updates = (id) => sql(`select count(*) from public.profile_item_updates where item_id = '${id}'`);
+    await page.goto(`${WEB}/profile/projects`);
+    await page.getByText(`Goes ${mark}`).first().waitFor();
+    await page.getByRole('button', { name: new RegExp(`Delete.*Goes ${mark}`) }).first().click();
+    await page.getByRole('button', { name: 'Delete Project', exact: true }).last().click();
+    await toast(page, 'Project deleted').waitFor();
+    assert.equal(updates(gone), '1', 'it can still be undone');
+    await page.goto(`${WEB}/privacy-policy`);
+    await until(() => [exists('profile_projects', gone), updates(gone), updates(kept)], ['0', '0', '1']);
+    await page.context().close();
+  });
+
+  await check('progress updates: written, shown, edited and seen by another member', async () => {
+    const page = await open(author, desktop);
+    const entry = randomUUID();
+    sql(`insert into public.profile_projects (id, user_id, title) values ('${entry}', '${author.id}', 'Progress ${mark}')`);
+    const stored = () => sql(`select coalesce(string_agg(title || '/' || content || '/' || status || '/' || (updated_at > created_at), ';'), '') from public.profile_item_updates where item_id = '${entry}'`);
+    await page.goto(`${WEB}/profile/projects`);
+    const card = page.locator('div').filter({ hasText: `Progress ${mark}` }).filter({ hasText: 'No updates yet.' }).last();
+    await card.getByRole('button', { name: /Add.*Update/ }).first().click();
+    const form = page.locator('.modal-content');
+    await form.locator('input[type=text]').fill('First step');
+    await form.locator('textarea').fill('Plans are ready');
+    await form.locator('select').selectOption('Planned');
+    await form.getByRole('button', { name: 'Add Update' }).click();
+    await form.waitFor({ state: 'detached' });
+    assert.equal(stored(), 'First step/Plans are ready/Planned/false');
+    await page.getByText('First step').first().waitFor();
+
+    await page.getByRole('button', { name: 'View All Updates (1)' }).first().click();
+    const list = page.locator('.item-updates-page');
+    await list.getByText('Planned', { exact: true }).waitFor();
+    await list.getByRole('button', { name: /Edit/ }).click();
+    await form.locator('textarea').fill('It is finished');
+    await form.locator('select').selectOption('Completed');
+    await form.getByRole('button', { name: 'Save Changes' }).click();
+    await form.waitFor({ state: 'detached' });
+    await list.getByText('Completed', { exact: true }).waitFor();
+    await list.getByText('It is finished').waitFor();
+    assert.equal(stored(), 'First step/It is finished/Completed/true');
+    await page.context().close();
+
+    const visit = await open(friend, phone);
+    await visit.goto(`${WEB}/profile/${author.id}`);
+    await visit.getByRole('tab', { name: /Projects/ }).click();
+    await visit.getByRole('button', { name: 'View All Updates (1)' }).first().click();
+    const seen = visit.locator('.item-updates-page');
+    await seen.getByText('It is finished').waitFor();
+    await shot(visit, 'progress-friend');
+    assert.equal(await seen.getByRole('button', { name: /Edit|Delete|Add/ }).count(), 0, 'only its owner can change it');
+    assert.equal(await visit.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'fits the screen');
+    await visit.context().close();
+    sql(`delete from public.profile_projects where id = '${entry}'`);
+  });
 } finally {
   await browser.close();
   cleanUp(people);

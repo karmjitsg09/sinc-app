@@ -16,7 +16,6 @@ import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Education',
-  itemType: 'education',
   table: 'profile_education',
   loadFailed: 'Unable to load education.',
   load: getEducationByUserId,

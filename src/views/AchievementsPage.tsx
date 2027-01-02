@@ -16,7 +16,6 @@ import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Achievement',
-  itemType: 'achievement',
   table: 'profile_achievements',
   loadFailed: 'Unable to load achievements.',
   load: getAchievementsByUserId,

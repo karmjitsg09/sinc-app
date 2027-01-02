@@ -50,6 +50,8 @@ migrate and push scripts are deliberately disabled.
 | `20270103000002_admin_live.sql` | Applied to the hosted project on 2 January 2027. The team's lists refresh when something changed. Adds only. |
 | `20270104000001_post_settings.sql` | Applied to the hosted project on 2 January 2027. What an author decides about a post (only me, who may comment, hidden like count, sharing, downloads, place, picture descriptions, video cover), @mentions, and notifications that know their comment. Adds only; existing posts stay as they are. |
 | `20270105000001_post_media_hash.sql` | Applied to the hosted project on 2 January 2027. `posts.media_hash`: one very small blurred version per photo (ThumbHash), shown until the photo is there. Adds one column; older posts keep the plain placeholder. |
+| `20270106000001_updates_go_with_entry.sql` | Applied to the hosted project on 2 January 2027. Deleting a project, job, education, certificate or achievement deletes its progress updates (`profile_item_updates`) as well. Changes no existing row. |
+| `20270106000002_update_status.sql` | Applied to the hosted project on 2 January 2027. `profile_item_updates.status` (Planned, In Progress, Completed or Updated) and `updated_at`. The website always sent both, so without them no progress update can be saved. Changes no existing value. |
 
 ## Hosted project
 

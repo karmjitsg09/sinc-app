@@ -16,7 +16,6 @@ import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Certification',
-  itemType: 'certification',
   table: 'profile_certifications',
   loadFailed: 'Unable to load certifications.',
   load: getCertificationsByUserId,

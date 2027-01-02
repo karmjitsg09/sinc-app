@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../context/ToastContext';
-import { deleteUpdatesByItem } from './profileItemUpdateService';
 import { deleteLater, useDeleted } from './deleteLater';
 
 export interface ProfileSection<T> {
   /** Used in messages, such as "Project updated successfully." */
   name: string;
-  itemType: string;
   table: string;
   loadFailed: string;
   load: (userId: string) => Promise<T[]>;
@@ -96,11 +94,9 @@ export function useProfileSection<T extends { id: string }>(section: ProfileSect
     deleteLater({
       id,
       message: `${section.name} deleted`,
-      run: async () => {
-        await section.remove(userId, id);
-        await deleteUpdatesByItem(section.itemType, id);
-      },
-      requests: [[`/rest/v1/${section.table}?id=eq.${id}`], [`/rest/v1/profile_item_updates?item_type=eq.${section.itemType}&item_id=eq.${id}`]],
+      // The database deletes its progress updates with it.
+      run: () => section.remove(userId, id),
+      requests: [[`/rest/v1/${section.table}?id=eq.${id}`]],
       onDone: () => setItems((prev) => prev.filter((i) => i.id !== id)),
       failed: `The ${section.name.toLowerCase()} could not be deleted, so it is back. Please try again.`
     });
