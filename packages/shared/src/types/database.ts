@@ -615,14 +615,14 @@ isOneToOne: false
                   ]
                 },"profile_item_updates": {
                   Row: {
-                    "content": string | null,"created_at": string,"id": string,"image_url": string | null,"item_id": string,"item_type": string,"title": string | null,"user_id": string
+                    "content": string | null,"created_at": string,"id": string,"image_url": string | null,"item_id": string,"item_type": string,"status": string,"title": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content"?: string | null,"created_at"?: string,"id"?: string,"image_url"?: string | null,"item_id": string,"item_type": string,"title"?: string | null,"user_id": string
+                    "content"?: string | null,"created_at"?: string,"id"?: string,"image_url"?: string | null,"item_id": string,"item_type": string,"status"?: string,"title"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "content"?: string | null,"created_at"?: string,"id"?: string,"image_url"?: string | null,"item_id"?: string,"item_type"?: string,"title"?: string | null,"user_id"?: string
+                    "content"?: string | null,"created_at"?: string,"id"?: string,"image_url"?: string | null,"item_id"?: string,"item_type"?: string,"status"?: string,"title"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

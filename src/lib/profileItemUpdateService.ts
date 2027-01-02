@@ -201,24 +201,3 @@ export async function deleteUpdate(
   notifyListeners({ type: 'delete', updateId });
   return true;
 }
-
-/**
- * Delete all updates for a deleted profile item
- */
-export async function deleteUpdatesByItem(itemType: string, itemId: string): Promise<void> {
-  if (!itemType || !itemId) return;
-
-  if (isSupabaseConfigured) {
-    try {
-      await supabase
-        .from('profile_item_updates')
-        .delete()
-        .eq('item_type', itemType)
-        .eq('item_id', itemId);
-    } catch (err: any) {
-      console.warn('[ProfileItemUpdateService] Supabase deleteUpdatesByItem exception:', err?.message);
-    }
-  }
-
-  notifyListeners({ type: 'delete_all_for_item', itemType, itemId });
-}

@@ -16,7 +16,6 @@ import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Project',
-  itemType: 'project',
   table: 'profile_projects',
   loadFailed: 'Unable to load projects.',
   load: getUserProjects,

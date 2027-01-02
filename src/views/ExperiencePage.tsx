@@ -16,7 +16,6 @@ import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Experience',
-  itemType: 'experience',
   table: 'profile_experience',
   loadFailed: 'Unable to load experiences.',
   load: getExperiencesByUserId,
