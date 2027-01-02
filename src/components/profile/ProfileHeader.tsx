@@ -102,7 +102,8 @@ export default function ProfileHeader({
   const isPending = followStatus === 'pending_sent';
   const isFollowing = followStatus === 'accepted';
   const isBlocked = followInfo?.isBlocked || followStatus === 'blocked';
-  const hasIncomingRequest = followStatus === 'pending_received';
+  const hasIncomingRequest = followStatus === 'pending_received' || Boolean(followInfo?.incomingRequest);
+  const [hoveringFollow, setHoveringFollow] = React.useState(false);
   const activityLabel = !isSelf && !isBlocked && activityStatus ? lastSeenLabel(activityStatus) : '';
 
   const share = onShare && (
@@ -205,7 +206,7 @@ export default function ProfileHeader({
               </button>
             ) : (
               <>
-                {hasIncomingRequest ? (
+                {hasIncomingRequest && (
                   <div className="incoming-request-actions">
                     <span className="incoming-req-label">Requested to follow you:</span>
                     <button
@@ -227,34 +228,46 @@ export default function ProfileHeader({
                       <span>Decline</span>
                     </button>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    className={`profile-btn ${isFollowing ? 'profile-secondary-btn' : isPending ? 'profile-secondary-btn' : 'profile-primary-btn'}`}
-                    onClick={onFollow}
-                    disabled={loadingAction}
-                    title={isPending ? 'Cancel follow request' : undefined}
-                  >
-                    {loadingAction ? (
-                      <span className="btn-spinner" />
-                    ) : isFollowing ? (
+                )}
+
+                <button
+                  type="button"
+                  className={`profile-btn ${isFollowing || isPending ? 'profile-secondary-btn' : 'profile-primary-btn'}`}
+                  onClick={onFollow}
+                  onMouseEnter={() => setHoveringFollow(true)}
+                  onMouseLeave={() => setHoveringFollow(false)}
+                  onFocus={() => setHoveringFollow(true)}
+                  onBlur={() => setHoveringFollow(false)}
+                  disabled={loadingAction}
+                  title={isFollowing ? 'Unfollow' : isPending ? 'Cancel follow request' : 'Follow'}
+                  aria-label={isFollowing ? (hoveringFollow ? 'Unfollow' : 'Following — click to unfollow') : isPending ? 'Requested — click to cancel follow request' : 'Follow'}
+                >
+                  {loadingAction ? (
+                    <span className="btn-spinner" />
+                  ) : isFollowing ? (
+                    hoveringFollow ? (
+                      <>
+                        <X size={15} />
+                        <span>Unfollow</span>
+                      </>
+                    ) : (
                       <>
                         <UserCheck size={15} />
                         <span>Following</span>
                       </>
-                    ) : isPending ? (
-                      <>
-                        <Clock size={15} />
-                        <span>Requested</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus size={15} />
-                        <span>Follow</span>
-                      </>
-                    )}
-                  </button>
-                )}
+                    )
+                  ) : isPending ? (
+                    <>
+                      <Clock size={15} />
+                      <span>Requested</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus size={15} />
+                      <span>Follow</span>
+                    </>
+                  )}
+                </button>
 
                 <button
                   type="button"

@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getFollowStatus, sendFollowRequest, respondToFollowRequest, removeFollow, subscribeToLocalState } from '../lib/socialService';
+import { classifyFollowRealtimeEvent, createStatsRefreshTracker } from '../lib/followStatus';
 import { rejectAndBlockUser, unblockUser, blockUser, subscribeToBlockState } from '../lib/blockService';
 import ReportDialog from '../components/moderation/ReportDialog';
 import ShareSheet from '../components/share/ShareSheet';
@@ -187,6 +188,7 @@ export default function Profile({
 
       // Base profile, private details (owner-only) or shared location, and the numbers, all at the same time
       let userObj = isSelf ? currentUser : targetUser;
+      const statsToken = statsTrackerRef.current.begin(activeUserId);
       const [privRes, dbProfile, sharedPlace, statsData] = await Promise.all([
         isSelf ? getUserPrivateDetails(activeUserId) : null,
         isSupabaseConfigured
@@ -257,7 +259,7 @@ export default function Profile({
 
       if (isMountedRef?.current !== false) {
         if (userObj) setProfileData(userObj);
-        setStats(statsData);
+        if (statsTrackerRef.current.isCurrent(statsToken)) setStats(statsData);
         setLoadingProfile(false);
       }
     } catch (err) {
@@ -285,6 +287,27 @@ export default function Profile({
     }
   }, [activeUserId]);
 
+  // One per-profile stats refresh tracker so slower, older reads cannot overwrite newer counts.
+  const statsTrackerRef = useRef(createStatsRefreshTracker());
+  useEffect(() => {
+    statsTrackerRef.current.setProfile(activeUserId || '');
+  }, [activeUserId]);
+
+  const refreshProfileStats = useCallback(
+    (isAlive?: () => boolean) => {
+      if (!activeUserId) return;
+      const token = statsTrackerRef.current.begin(activeUserId);
+      getProfileStats(activeUserId)
+        .then((s) => {
+          if ((isAlive ? isAlive() : true) && statsTrackerRef.current.isCurrent(token)) {
+            setStats(s);
+          }
+        })
+        .catch(() => {});
+    },
+    [activeUserId]
+  );
+
   useEffect(() => {
     const isMounted = { current: true };
     fetchProfileDetails(isMounted);
@@ -293,9 +316,7 @@ export default function Profile({
     // Subscribe to post mutations
     const unsubPost = subscribeToPostState(() => {
       fetchUserPosts(isMounted);
-      getProfileStats(activeUserId).then((s) => {
-        if (isMounted.current) setStats(s);
-      });
+      refreshProfileStats(() => isMounted.current);
     });
 
     // Subscribe to profile mutations
@@ -305,18 +326,19 @@ export default function Profile({
 
     return () => {
       isMounted.current = false;
+      statsTrackerRef.current.invalidate();
       unsubPost();
       unsubProfile();
     };
-  }, [fetchProfileDetails, fetchUserPosts, activeUserId]);
+  }, [fetchProfileDetails, fetchUserPosts, refreshProfileStats, activeUserId]);
 
-  // 3. Fetch Follow Status for Other User
+  // 3. Fetch Follow Status & live follower/following counts (including own profile)
   useEffect(() => {
-    if (isSelf || !currentUser?.id || !activeUserId) return;
+    if (!activeUserId) return;
     let isSubscribed = true;
 
     async function checkStatus() {
-      if (!currentUser?.id || !activeUserId) return;
+      if (isSelf || !currentUser?.id || !activeUserId) return;
       try {
         const info = await getFollowStatus(currentUser.id, activeUserId);
         if (isSubscribed) setFollowInfo(info);
@@ -325,21 +347,27 @@ export default function Profile({
       }
     }
 
-    checkStatus();
+    const refreshStats = () => refreshProfileStats(() => isSubscribed);
+
+    if (!isSelf) checkStatus();
 
     // 1. Subscribe to local state updates
     const unsubLocal = subscribeToLocalState(() => {
-      if (isSubscribed) checkStatus();
+      if (!isSubscribed) return;
+      if (!isSelf) checkStatus();
+      refreshStats();
     });
 
     // 2. Subscribe to block state updates
     const unsubBlock = subscribeToBlockState(() => {
-      if (isSubscribed) checkStatus();
+      if (!isSubscribed) return;
+      if (!isSelf) checkStatus();
+      refreshStats();
     });
 
     // 3. Subscribe to Supabase Realtime changes for follow_requests
     let channel: any = null;
-    if (isSupabaseConfigured) {
+    if (isSupabaseConfigured && currentUser?.id) {
       channel = supabase
         .channel(`follow_status:${currentUser.id}_${activeUserId}`)
         .on(
@@ -350,17 +378,21 @@ export default function Profile({
             table: 'follow_requests'
           },
           (payload: any) => {
-            const row = payload.new || payload.old;
-            if (
-              row &&
-              ((row.follower_user_id === currentUser.id && row.following_user_id === activeUserId) ||
-               (row.follower_user_id === activeUserId && row.following_user_id === currentUser.id))
-            ) {
-              if (isSubscribed) checkStatus();
+            if (!isSubscribed) return;
+            const { touchesProfile, touchesPair } = classifyFollowRealtimeEvent(payload, activeUserId, currentUser.id);
+            if (touchesProfile) refreshStats();
+            if (!isSelf && touchesPair) {
+              checkStatus();
             }
           }
         )
-        .subscribe(onReconnect(() => isSubscribed && void checkStatus()));
+        .subscribe(
+          onReconnect(() => {
+            if (!isSubscribed) return;
+            if (!isSelf) void checkStatus();
+            refreshStats();
+          })
+        );
     }
 
     return () => {
@@ -371,7 +403,7 @@ export default function Profile({
         supabase.removeChannel(channel);
       }
     };
-  }, [isSelf, currentUser?.id, activeUserId]);
+  }, [isSelf, currentUser?.id, activeUserId, refreshProfileStats]);
 
   // 3b. Fetch & live-sync privacy-enforced activity status for another user's profile
   useEffect(() => {
@@ -436,66 +468,97 @@ export default function Profile({
     isChangingFollow.current = false;
   };
 
+  const syncProfileStats = () => refreshProfileStats();
+
   const handleFollow = async () => {
-    // If currently following or requested, clicking unfollows / cancels request
+    // If currently following or requested, clicking unfollows / cancels only our outgoing relationship.
     if (followInfo.status === 'accepted' || followInfo.status === 'pending_sent') {
       const wasAccepted = followInfo.status === 'accepted';
       return changeFollow(
-        { status: 'none', request: null },
+        {
+          ...followInfo,
+          status: followInfo.incomingRequest ? 'pending_received' : 'none',
+          request: followInfo.incomingRequest || null
+        },
         wasAccepted ? -1 : 0,
         () => removeFollow(currentUser!.id, activeUserId),
-        () => toast.success(wasAccepted ? 'Unfollowed successfully.' : 'Follow request cancelled.'),
+        () => {
+          toast.success(wasAccepted ? 'Unfollowed successfully.' : 'Follow request cancelled.');
+          syncProfileStats();
+        },
         'Failed to remove follow.'
       );
     }
+
+    const isTargetPrivate = Boolean(profileData?.is_private || profileData?.isPrivate);
+    const optimisticStatus = isTargetPrivate ? 'pending_sent' : 'accepted';
+    const optimisticDelta = isTargetPrivate ? 0 : 1;
+
     return changeFollow(
-      { ...followInfo, status: 'pending_sent' },
-      0,
+      { ...followInfo, status: optimisticStatus },
+      optimisticDelta,
       () => sendFollowRequest(currentUser!.id, activeUserId),
       (res) => {
+        const finalStatus = res.status === 'accepted' ? 'accepted' : 'pending_sent';
         setFollowInfo((prev: any) => ({
           ...prev,
-          status: res.status === 'accepted' ? 'accepted' : 'pending_sent',
+          status: finalStatus,
           request: res.request || prev.request
         }));
-        toast.success(res.status === 'accepted' ? 'Following user!' : 'Follow request sent!');
+        syncProfileStats();
+        toast.success(finalStatus === 'accepted' ? 'Following!' : 'Follow request sent!');
       },
       'Failed to send follow request.'
     );
   };
 
-  const handleAccept = () =>
-    changeFollow(
-      { ...followInfo, status: 'accepted' },
-      1,
-      () => respondToFollowRequest(followInfo.request?.id, currentUser!.id, activeUserId, 'accepted'),
-      () => toast.success('Follow request accepted.'),
+  const handleAccept = () => {
+    const requestId = followInfo.incomingRequest?.id || followInfo.request?.id;
+    const nextStatus = followInfo.status === 'pending_received' ? 'none' : followInfo.status;
+    return changeFollow(
+      { ...followInfo, status: nextStatus, followsMe: true, incomingRequest: null, request: nextStatus === 'none' ? null : followInfo.request },
+      0,
+      () => respondToFollowRequest(requestId, currentUser!.id, activeUserId, 'accepted'),
+      () => {
+        toast.success('Follow request accepted.');
+        syncProfileStats();
+      },
       'Failed to accept follow request.'
     );
+  };
 
   const handleReject = () => {
     if (!currentUser?.id || !activeUserId) return;
     setShowRejectModal(true);
   };
 
-  const BLOCKED = { status: 'blocked_by_me', isBlocked: true, blockedByMe: true, request: null };
+  const BLOCKED = { status: 'blocked_by_me', isBlocked: true, blockedByMe: true, request: null, followsMe: false, incomingRequest: null };
 
   const handleRejectOnly = () => {
+    const requestId = followInfo.incomingRequest?.id || followInfo.request?.id;
+    const nextStatus = followInfo.status === 'pending_received' ? 'none' : followInfo.status;
     void changeFollow(
-      { status: 'none', request: null },
+      { ...followInfo, status: nextStatus, incomingRequest: null, request: nextStatus === 'none' ? null : followInfo.request },
       0,
-      () => respondToFollowRequest(followInfo.request?.id, currentUser!.id, activeUserId, 'rejected'),
-      () => toast.info('Follow request declined.'),
+      () => respondToFollowRequest(requestId, currentUser!.id, activeUserId, 'rejected'),
+      () => {
+        toast.info('Follow request declined.');
+        syncProfileStats();
+      },
       'Failed to decline follow request.'
     );
   };
 
   const handleRejectAndBlock = () => {
+    const requestId = followInfo.incomingRequest?.id || followInfo.request?.id;
     void changeFollow(
       BLOCKED,
       0,
-      () => rejectAndBlockUser(activeUserId, followInfo.request?.id, currentUser!.id),
-      () => toast.success('User blocked.'),
+      () => rejectAndBlockUser(activeUserId, requestId, currentUser!.id),
+      () => {
+        toast.success('User blocked.');
+        syncProfileStats();
+      },
       'Failed to block user.'
     );
   };

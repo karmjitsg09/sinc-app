@@ -892,7 +892,7 @@ function AppContent() {
 
   const handleNotificationNavigate = (notif: any) => {
     if (!notif) return;
-    if (notif.entity_type === 'user' || notif.type === 'follow_request' || notif.type === 'follow_accepted' || notif.type === 'view_profile') {
+    if (notif.entity_type === 'user' || notif.type === 'follow_request' || notif.type === 'follow_accepted' || notif.type === 'new_follower' || notif.type === 'view_profile') {
       const targetUser = notif.actor || { id: notif.actor_id, name: 'User' };
       setSelectedProfileUser(targetUser);
       setActiveTab('profile');
