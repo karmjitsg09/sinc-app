@@ -1,4 +1,5 @@
 const OFFLINE = 'You appear to be offline. Check your connection and try again.';
+const NOT_SENT = 'We could not send the email right now. Please try again later.';
 
 /** Supabase Auth error codes, which stay the same when the wording of a message changes. */
 const BY_CODE: Record<string, string> = {
@@ -25,12 +26,24 @@ export function isRateLimited(error: unknown): boolean {
   return status === 429 || errorCode(error).startsWith('over_');
 }
 
+const messageOf = (error: unknown): string =>
+  typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
+
+/**
+ * This address was sent an email less than a minute ago, and that one is still valid.
+ * The server uses the same code when it has reached its limit for everyone. Then no email was sent at all.
+ */
+export function isEmailJustSent(error: unknown): boolean {
+  return errorCode(error) === 'over_email_send_rate_limit' && /only request this after/i.test(messageOf(error));
+}
+
 /** Turns Supabase / network errors into short, user-facing copy. */
 export function friendlyError(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  const message = messageOf(error);
+  const m = message.toLowerCase();
+  if (m.startsWith('error sending') || (errorCode(error) === 'over_email_send_rate_limit' && !isEmailJustSent(error))) return NOT_SENT;
   const known = BY_CODE[errorCode(error)];
   if (known) return known;
-  const message = typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
-  const m = message.toLowerCase();
   if (!message) return fallback;
   if (m.includes('network request failed') || m.includes('failed to fetch') || m.includes('fetch failed') || m.includes('network error')) return OFFLINE;
   if (m.includes('invalid login credentials')) return BY_CODE.invalid_credentials;

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured, openedFromResetLink } from '../lib/supabase';
 import { getOAuthRedirectUrl } from '../lib/authConfig';
+import { endPasswordReset, passwordResetUrl, resetEmailProblem, resetLinkProblem } from '../lib/passwordReset';
 import { markPendingLogin, clearPendingLogin } from '../lib/sessionStartup';
 import { queryClient } from '../lib/queryClient';
 import { needsProfileSetup } from '../lib/profileFields';
@@ -86,7 +87,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loadingSession, setLoadingSession] = useState<boolean>(true);
   const [oauthError, setOauthError] = useState<string>('');
   const [isResettingPassword, setIsResettingPassword] = useState<boolean>(openedFromResetLink);
-  const finishPasswordReset = () => setIsResettingPassword(false);
+  const finishPasswordReset = () => {
+    endPasswordReset();
+    setIsResettingPassword(false);
+  };
 
   /** Whose login this tab holds now. A profile that arrives after signing out or switching account is not for them. */
   const sessionUserId = useRef<string | null>(null);
@@ -130,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (errorParam) {
         const friendlyMessage = errorParam.replace(/\+/g, ' ');
         console.warn('[Supabase OAuth Notice]: OAuth callback reported:', friendlyMessage);
-        setOauthError(friendlyMessage);
+        setOauthError(resetLinkProblem(window.location.pathname, friendlyMessage));
 
         const cleanUrl = window.location.pathname;
         window.history.replaceState({}, document.title, cleanUrl);
@@ -431,6 +435,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // Someone else may have signed in since.
             if (isMounted && !sessionUserId.current) {
               showMember(null);
+              finishPasswordReset();
               setLoadingSession(false);
             }
           }
@@ -576,10 +581,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const forgotPassword = async (email: string): Promise<{ success: boolean; error?: string }> => {
     if (!isSupabaseConfigured) return { success: false, error: 'Authentication service not configured' };
     // Supabase reports success for unknown addresses too, so an error never reveals who has an account.
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: getOAuthRedirectUrl() });
-    if (!error) return { success: true };
-    if (error.status === 429) return { success: false, error: 'Too many requests. Wait a minute, then ask for another link.' };
-    return { success: false, error: 'We could not send the link. Check your connection and try again.' };
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: passwordResetUrl(getOAuthRedirectUrl()) });
+    return error ? { success: false, error: resetEmailProblem(error) } : { success: true };
   };
 
   const updatePassword = async (newPassword: string): Promise<{ success: boolean; error?: string; data?: any }> => {
@@ -591,6 +594,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (error) {
           return { success: false, error: error.message };
         }
+        endPasswordReset();
         return { success: true, data };
       } catch (e: any) {
         return { success: false, error: e.message || 'Unable to update password' };
@@ -669,7 +673,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     sessionUserId.current = null;
     showMember(null);
-    setIsResettingPassword(false);
+    finishPasswordReset();
     setAuthRoute('login');
     setOauthError('');
     setLoadingSession(false);
@@ -680,6 +684,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const navigateAuth = (route: string) => {
+    // It was about the page being left.
+    setOauthError('');
     setAuthRoute(route);
     const targetPath = route === 'login' ? '/login' : route === 'signup' ? '/signup' : '/forgot-password';
     if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {

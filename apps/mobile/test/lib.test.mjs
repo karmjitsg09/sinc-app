@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createChunkedStorage, safeKey } from '../src/lib/chunkedStorage.ts';
-import { friendlyError } from '../src/lib/errors.ts';
+import { friendlyError, isEmailJustSent } from '../src/lib/errors.ts';
 
 function memoryStore() {
   const map = new Map();
@@ -100,6 +100,17 @@ test('reading while saving never sees half a login', async () => {
 
 test('keys are sanitised for SecureStore', () => {
   assert.equal(safeKey('sb-x:auth/token'), 'sb-x_auth_token');
+});
+
+test('an email sent a moment ago is told apart from a service that sends no more emails', () => {
+  const justSent = { code: 'over_email_send_rate_limit', message: 'For security purposes, you can only request this after 42 seconds.' };
+  const limit = { code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' };
+  assert.equal(isEmailJustSent(justSent), true);
+  assert.match(friendlyError(justSent), /just sent you/);
+  assert.equal(isEmailJustSent(limit), false);
+  assert.match(friendlyError(limit), /could not send/);
+  assert.equal(isEmailJustSent({ code: 'over_request_rate_limit', message: 'Request rate limit reached' }), false);
+  assert.match(friendlyError({ code: 'unexpected_failure', message: 'Error sending recovery email' }), /could not send/);
 });
 
 test('friendlyError maps common Supabase errors to plain language', () => {

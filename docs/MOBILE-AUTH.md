@@ -19,6 +19,8 @@ Login uses the email address only. Finding an account by username or phone would
 
 ## Links in emails
 
+The confirmation link of a new account ends at `/confirmed` on the website (`src/app/confirmed/route.ts`), which opens the app again with `sinc://confirmed`. The app then logs the member in by itself. On a computer, or when the browser wants a tap first, the page says what to do. Put the website live before an app that uses this page.
+
 Links are opened in a browser and finished by the website, so the app asks for them with the `implicit` flow. With PKCE only the app that asked could finish them: in version 1.0.0 a password reset started in the app ended in an error on the website. Google comes back to the app itself and does use PKCE (`createUnsavedClient` in `lib/supabase.ts`).
 
 ## Two switches

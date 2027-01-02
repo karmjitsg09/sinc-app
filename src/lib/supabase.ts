@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { isPasswordReset } from './passwordReset';
 
 const rawUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -35,8 +36,7 @@ const supabaseKey: string = isSupabaseConfigured && rawKey ? rawKey : 'placehold
  * True when this page was opened from a password reset email. Read before the client is created,
  * because the client signs the member in from the link and then clears it from the address bar.
  */
-export const openedFromResetLink: boolean =
-  typeof window !== 'undefined' && new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+export const openedFromResetLink: boolean = typeof window !== 'undefined' && isPasswordReset(window.location.hash);
 
 export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey);
 /** Public project URL and publishable key, for direct REST calls (e.g. upload with progress). */
