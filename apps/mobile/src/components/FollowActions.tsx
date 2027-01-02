@@ -17,10 +17,16 @@ export function FollowActions({ userId, name, children }: { userId: string; name
   const state = useQuery({ queryKey: key, queryFn: () => fetchFollowState(profile!.id, userId), enabled: !!profile, staleTime: 0 });
 
   const change = useMutation({
-    mutationFn: (action: 'follow' | 'stop' | 'accept' | 'decline') => {
-      if (action === 'follow') return requestFollow(profile!, userId);
-      if (action === 'stop') return stopFollowing(profile!.id, userId);
-      return answerFollow(profile!, userId, action === 'accept');
+    mutationFn: async (action: 'follow' | 'stop' | 'accept' | 'decline'): Promise<void> => {
+      if (action === 'follow') {
+        await requestFollow(profile!, userId);
+        return;
+      }
+      if (action === 'stop') {
+        await stopFollowing(profile!.id, userId);
+        return;
+      }
+      await answerFollow(profile!, userId, action === 'accept');
     },
     // The button changes at once, and goes back with the message below it if that could not be saved.
     onMutate: async (action) => {
