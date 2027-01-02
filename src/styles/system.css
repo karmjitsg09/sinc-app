@@ -653,6 +653,9 @@
 .verified-badge { display: inline-block; flex: none; vertical-align: -0.15em; }
 .sinc-app-shell .verification-card { display: grid; gap: var(--space-4); margin-bottom: var(--space-4); }
 .sinc-app-shell .verification-card.is-loading { min-height: 132px; }
+/* The card's height is not known yet, so what follows waits for it instead of jumping. Never longer than 1.5 s. */
+.sinc-app-shell .verification-card.is-loading ~ * { visibility: hidden; animation: after-verification 0s linear 1.5s forwards; }
+@keyframes after-verification { to { visibility: visible; } }
 .sinc-app-shell .verification-card .completion-progress-track { margin: var(--space-2) 0 0 !important; }
 .sinc-app-shell .verification-card .completion-caption { margin: 0; max-width: 68ch; }
 .sinc-app-shell .verification-card form { display: grid; gap: var(--space-3); justify-items: start; }

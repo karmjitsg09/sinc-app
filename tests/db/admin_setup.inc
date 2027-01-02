@@ -1,4 +1,4 @@
--- People for the admin tests. login(name) acts as someone; login(name, 'aal1') without a code.
+-- People for the admin tests. login(name) acts as someone on the website; login(name, 'aal1') without a code.
 \set ON_ERROR_STOP on
 create temp table people (name text primary key, id uuid, session uuid default gen_random_uuid());
 insert into people (name, id) values
@@ -11,6 +11,7 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, c
  select id, '00000000-0000-0000-0000-000000000000','authenticated','authenticated', name||'@admin.test', '{}', now(), now() from people;
 update public.profiles p set username = 't_'||x.name, name = 'Test '||x.name, community_terms_accepted_at = now() from people x where p.id = x.id;
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) select session, id, now(), now(), 'aal2' from people;
+insert into admin_private.website_logins (session_id, secret_hash) select session, encode(sha256('by-the-website'), 'hex') from people;
 insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, secret)
  select gen_random_uuid(), id, 'totp', 'verified', now(), now(), 'x' from people;
 -- These tests count team rows and log entries, so any local ones are set aside until the rollback.
@@ -28,6 +29,7 @@ insert into public.team_members (user_id, role, status, accepted_at, authenticat
  from people where name not in ('member','member2');
 create function pg_temp.login(p_name text, p_aal text default 'aal2', p_code_age integer default 10) returns void language plpgsql as $$
 begin
+  perform set_config('request.headers', (coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb || '{"x-sinc-admin-login":"by-the-website"}')::text, true);
   if p_name is null then
     perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   else

@@ -10,22 +10,20 @@ import BottomNav from './components/BottomNav';
 import BrandLogo from './components/brand/BrandLogo';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
-import Feed from './views/Feed';
-import DomainList from './views/DomainList';
-import Domain from './views/Domain';
-import DomainChat from './views/DomainChat';
 import LinkedStory from './components/LinkedStory';
-import MessagesPage from './views/MessagesPage';
-import PostView from './views/PostView';
-import Search from './views/Search';
-import Profile from './views/Profile';
-import Notifications from './views/Notifications';
-import Login from './views/Login';
-import SignUp from './views/SignUp';
-import ConfirmTerms from './views/ConfirmTerms';
 import MemberNotices from './components/moderation/MemberNotices';
 
-// Route-level code splitting for non-critical pages (Phase 5: Bundle Optimization)
+// Each screen's code loads when it is needed; the one in the address starts loading at once (see startView below).
+const Feed = lazyView(() => import('./views/Feed'));
+const DomainList = lazyView(() => import('./views/DomainList'));
+const Domain = lazyView(() => import('./views/Domain'));
+const DomainChat = lazyView(() => import('./views/DomainChat'));
+const MessagesPage = lazyView(() => import('./views/MessagesPage'));
+const PostView = lazyView(() => import('./views/PostView'));
+const Search = lazyView(() => import('./views/Search'));
+const Profile = lazyView(() => import('./views/Profile'));
+const Notifications = lazyView(() => import('./views/Notifications'));
+const ConfirmTerms = lazyView(() => import('./views/ConfirmTerms'));
 const Settings = lazy(() => import('./views/Settings'));
 const ProfileDetails = lazy(() => import('./views/ProfileDetails'));
 const ProfileMenu = lazy(() => import('./views/ProfileMenu'));
@@ -83,9 +81,32 @@ import { getOrCreateDirectConversation } from './messaging/services/conversation
 import { domains, FEED_CATEGORIES } from './data/mockData';
 import { getDomain } from '@sinc/shared';
 import { parseRoute, pushRoute, replaceRoute } from './lib/routeUtils';
+import { lazyView } from './lib/lazyView';
+import Login from './views/Login';
+import SignUp from './views/SignUp';
 import { useMediaQuery, DESKTOP_QUERY } from './lib/useMediaQuery';
 import CommandPalette from './components/CommandPalette';
 import { useToast } from './context/ToastContext';
+
+/** The screens the menus lead to. They load when the browser has nothing else to do, so opening one is instant. */
+const MAIN_VIEWS = [Feed, Search, MessagesPage, Profile, Notifications, DomainList, PostView, Domain, DomainChat];
+
+/** Starts loading the first screen while the login is still being checked. */
+function startView() {
+  let memberId: string | undefined;
+  try {
+    const key = Object.keys(localStorage).find((name) => /^sb-.+-auth-token$/.test(name));
+    memberId = key && JSON.parse(localStorage.getItem(key)!)?.user?.id;
+  } catch {}
+  const { tab, domainSubView, profileSubView = 'view' } = parseRoute();
+  if (!memberId) return; // the login and sign-up forms are small and come with this file
+  if (tab === 'domains') return (domainSubView === 'chat' ? DomainChat : domainSubView === 'domain' ? Domain : DomainList).preload();
+  if (tab === 'profile' && profileSubView === 'view') return Profile.preload();
+  if (tab === 'home') void import('./lib/postService').then((m) => m.startFeed(memberId)).catch(() => undefined);
+  const first = { home: Feed, messages: MessagesPage, search: Search, notifications: Notifications, 'post-view': PostView }[tab];
+  first?.preload();
+}
+if (typeof window !== 'undefined') startView();
 
 /** The rail switches between hubs too, so it leaves out the topics that have none. */
 const RAIL_CATEGORIES = FEED_CATEGORIES.filter((c) => c.id === 'all' || getDomain(c.id));
@@ -119,6 +140,11 @@ function AppContent() {
   const [linkedStoryId, setLinkedStoryId] = useState(initialRoute.activeStoryId ?? null);
 
   const handleNavigateToReturnUrl = useCallback((url: string) => {
+    // The admin area is not part of this app; it loads as its own page.
+    if (/^\/admin(\/|\?|$)/.test(url)) {
+      window.location.assign(url);
+      return;
+    }
     const [path, search = ''] = url.split('?');
     const parsed = parseRoute(path, undefined, search && `?${search}`);
     setLinkedStoryId(parsed.activeStoryId ?? null);
@@ -378,6 +404,15 @@ function AppContent() {
     }
   }, []);
 
+  // The other screens, once the first one is there. Not for members who asked their browser to save data.
+  useEffect(() => {
+    if (loadingSession || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const views = isAuthenticated ? MAIN_VIEWS : [Feed];
+    const load = () => views.forEach((view) => view.preload());
+    const timer = window.setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(load) : load()), 3000);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated, loadingSession]);
+
   // Sync auth routes when authentication state changes and preserve safe deep link return URLs
   useEffect(() => {
     if (!loadingSession) {
@@ -461,15 +496,9 @@ function AppContent() {
   if (!isAuthenticated) {
     return (
       <div className="app-shell">
-        {authRoute === 'signup' ? (
-          <SignUp />
-        ) : authRoute === 'forgot-password' ? (
-          <Suspense fallback={<PageLoadingFallback />}>
-            <ForgotPassword />
-          </Suspense>
-        ) : (
-          <Login />
-        )}
+        <Suspense fallback={<PageLoadingFallback />}>
+          {authRoute === 'signup' ? <SignUp /> : authRoute === 'forgot-password' ? <ForgotPassword /> : <Login />}
+        </Suspense>
       </div>
     );
   }
@@ -489,7 +518,9 @@ function AppContent() {
   if (user?.terms_required) {
     return (
       <div className="app-shell">
-        <ConfirmTerms />
+        <Suspense fallback={<PageLoadingFallback />}>
+          <ConfirmTerms />
+        </Suspense>
       </div>
     );
   }

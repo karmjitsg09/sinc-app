@@ -81,8 +81,8 @@ export const LEGAL_DOCUMENTS: LegalDocumentMeta[] = [
     title: 'Cookie Policy',
     shortTitle: 'Cookie Policy',
     category: 'Data & Technical',
-    description: 'The one security cookie SINC uses, what it keeps in your browser or phone, and why.',
-    updated: JANUARY,
+    description: 'The security cookies SINC uses, what it keeps in your browser or phone, and why.',
+    updated: '2 January 2027',
     href: '/cookies-and-device-storage',
   },
   {

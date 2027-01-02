@@ -43,7 +43,25 @@ Next.js route  runs that work with the secret key: files, logins, emails, accoun
 
 - The secret key is used only for work a permitted person already recorded, and only with what the database says about it. No caller id is ever taken from the request.
 - If work outside the database fails, the decision stays saved, the log says "Failed", and the overview offers "Run again". Work that is done does not run twice.
-- Someone outside the team gets the normal "page not found" screen and a 404 from every call. The HTML of `/admin` itself answers 200 for everyone, because the website keeps logins in the browser and the server cannot know who asks for a page. It contains nothing about the area.
+- Nobody logged in: `/admin` leads to the login page and back afterwards, also with Google; the API answers 401. Logged in but not on the team, or a team member who did not come through the website: "You do not have access" and 403. The HTML of `/admin` itself answers 200 for everyone, because the website keeps logins in the browser and the server cannot know who asks for a page. It contains nothing about the area.
+- Team members find the area under Settings → Account → Admin area.
+
+### Only on the website
+
+The website and the phone app share accounts, so a login token says who someone is but not where they are. Hiding a button in the app would not stop anyone who sends requests themselves. So a team login also has to be opened by the website's server:
+
+1. The person enters their authenticator code on the website. The server asks the database whether that code is less than 5 minutes old (`admin_confirm_authenticator`).
+2. The server makes a random secret, stores only its SHA-256 (`admin_private.website_logins`, through `admin_open_website_login`, which needs the secret key) and puts the secret in the cookie `__Host-sinc_admin`: HttpOnly, Secure, SameSite=Strict, 7 days.
+3. Each call to `/api/admin` must come from a page of this website (`Origin`). The server passes the cookie on to the database as `x-sinc-admin-login`.
+4. `admin_private.caller_role()`, which every admin function asks, requires it. A token from the app, or one sent straight to the database, is refused even with a correct code.
+
+A login made by something that is not a browser (the app names itself differently) cannot be opened at all. The secret, not the name, is what protects the area: someone who knows a team member's password **and** has their authenticator can always use a browser.
+
+A phone's browser counts as the website; the SINC app does not.
+
+### Live lists
+
+Reports, badge requests and open work announce a change on the private channel `admin-news`. The message is empty: the page asks the admin functions again. `can_hear_admin_news()` lets only logins listen that the website opened. The lists also refresh every minute.
 
 ### Authenticator (TOTP)
 
@@ -92,6 +110,8 @@ declined or revoked: the member can send a new request after 7 days
 
 Later, also applied on 28 December 2026: `20261230000001_verification_system.sql` (verified badge: statuses, history, automatic sending, verification team).
 
+Applied on 2 January 2027: `20270103000001_admin_website_only.sql` (the admin area only on the website) and `20270103000002_admin_live.sql` (live lists). They belong to the website published the same day: the website that was live before cannot open the admin area with them, and the new one cannot open it without them. Members notice nothing either way.
+
 They add tables, functions, triggers, policies and indexes, and change no member's data.
 
 **Tables:** `team_members`, `admin_log`, `admin_operations`, `member_notices`, `member_suspensions`, `removed_content`, `admin_private.permissions`, `admin_private.rate_limits`; for the badge `verification_requests`, `verification_events`, `verification_preferences`, `admin_private.verification_settings`, `admin_private.verification_seen`. All have row-level security and no direct access for anyone using the website or app, except that members can read the status and dates of their own badge request.
@@ -101,7 +121,7 @@ They add tables, functions, triggers, policies and indexes, and change no member
 | For | Functions |
 |---|---|
 | Team, through the API | `admin_session`, `admin_confirm_authenticator`, `admin_team`, `admin_invite`, `admin_change_role`, `admin_remove_team_member`, `admin_reset_authenticator`, `admin_dashboard`, `admin_members`, `admin_member`, `admin_send_email`, `admin_reports`, `admin_report`, `admin_open_file`, `admin_decide_report`, `admin_act_on_member`, `admin_lift_suspension`, `admin_raise_report`, `admin_passed_reports`, `admin_words`, `admin_add_word`, `admin_remove_word`, `admin_activity`, `admin_open_operations`, `admin_claim_operation`, `admin_set_verified`, `admin_verification_figures`, `admin_verification_requests`, `admin_verification_request`, `admin_verification_decide`, `admin_verification_assign`, `admin_verification_note`, `admin_verification_mode`, `admin_verification_team`, `admin_verification_news` |
-| Server key only | `admin_bootstrap_owner`, `admin_has_owner`, `admin_operation_work`, `admin_finish_operation`, `admin_file_place`, `account_deletion_blocked`, `purge_removed_content` |
+| Server key only | `admin_bootstrap_owner`, `admin_has_owner`, `admin_operation_work`, `admin_finish_operation`, `admin_file_place`, `admin_open_website_login`, `account_deletion_blocked`, `purge_removed_content` |
 | Every member, about themselves | `my_suspension`, `my_notices`, `confirm_notice`, `not_suspended`, `my_verification`, `request_verification`, `answer_verification`, `set_verification_preference` |
 
 **Endpoints:** `POST /api/admin/<call>` for the calls in `src/admin/calls.ts`, and `POST /api/admin/file` for a reported private file. Only POST, only with a Bearer token, answers never cached.
@@ -131,6 +151,7 @@ All on the local stack, 28 December 2026.
 | Area | Test | Result |
 |---|---|---|
 | Permissions | `tests/e2e/admin-matrix.mjs`: every operation as owner, moderator, support, verification team, member, logged out, removed, expired invitation, and team login without a code; through the website and straight at the database | 11 of 11 |
+| Who gets in, and from where: visitor, Google return, member, phone app with a correct code, cookie, log-out, live reports | `tests/e2e/admin-access.mjs` (January 2027) | 12 of 12 |
 | Team, login, log | `tests/e2e/admin-team.mjs` in a browser; `tests/db/admin_team.sql`; `tests/db/admin_mfa.mjs` (real codes) | 13 of 13; pass; pass |
 | Overview figures, scrolling at 360 to 1440 px | `tests/e2e/admin-overview.mjs`; `tests/db/admin_statistics.sql` | 8 of 8; pass |
 | Verified badge: member, reviewer and owner, by hand and by itself, attacks | `tests/e2e/verification.mjs`; `tests/e2e/verification-mobile.mjs` (app in a browser); `tests/db/verification.sql` | 16 of 16; 6 of 6; pass |
@@ -167,11 +188,11 @@ Each step changes the live service and needs the owner's yes.
 1. **Backup.** Done on 28 December 2026, as a file on the owner's computer. The Supabase project itself keeps no backups.
 2. **Database.** Done on 28 December 2026. `npx supabase db push --db-url "$DIRECT_URL" --dry-run` must list exactly the four files above. Then the same without `--dry-run`. The website that is live now keeps working with them (tested, see above).
 3. **Supabase settings.** Authenticator codes: on, checked on 28 December 2026. Authentication → Multi-factor: TOTP on for enrolling and verifying. URL configuration: the real website address in the list of redirect addresses.
-4. **Vercel.** `SUPABASE_SECRET_KEY` in Production, server only. Set by the owner on 28 December 2026; that its value works is not checked yet. Without it, team decisions are saved, but permanent login blocks, account deletion, file deletion, private attachments, authenticator resets and support emails do not finish.
+4. **Vercel.** `SUPABASE_SECRET_KEY` in Production, server only. Set by the owner on 28 December 2026; that its value works is not checked yet. **Since January 2027 nobody can open `/admin` without it.** Without it, team decisions are also saved, but permanent login blocks, account deletion, file deletion, private attachments, authenticator resets and support emails do not finish.
 5. **Edge Function.** Done on 28 December 2026 (version 3). `npx supabase functions deploy delete-account`, after step 2. It then refuses to delete the last owner.
 6. **Website.** Merged into `main` on 28 December 2026. A merge publishes at once.
 7. **First owner:** done on 28 December 2026. Then a second one. See above.
-8. **Check.** `/admin` as a member (not found), as the owner (code), one warning to a test account, and the log.
+8. **Check.** `/admin` as a member (no access), as the owner (code), one warning to a test account, and the log.
 9. **App.** Release the next version so members see the notices.
 
-**Going back.** Promote the previous Vercel deployment; the database changes can stay, because the old website does not use them. Suspensions keep applying; lift them first if that is not wanted.
+**Going back.** Promote the previous Vercel deployment; the database changes of December can stay, because the old website does not use them. For the January ones, put back `caller_role()` and `admin_confirm_authenticator()` from `20261228000002_admin_team.sql`, or the old website cannot open `/admin`. Suspensions keep applying; lift them first if that is not wanted.

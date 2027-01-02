@@ -80,7 +80,15 @@ export default function DomainChat({ onBack, domain, channel, channelTitle }: Do
           if (prev.some((m) => m.id === newMsg.id)) return prev;
           return [...prev, newMsg];
         });
-      }
+      },
+      // Sent while the connection was lost: added to what is on the screen.
+      onMissed: () => void getDomainMessages(domainId, channelId, currentUser?.id).then(({ messages: latest }) => {
+        if (!isMounted) return;
+        setMessages((prev) => {
+          const have = new Set(prev.map((m) => m.id));
+          return [...prev, ...latest.filter((m) => !have.has(m.id))].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+        });
+      })
     });
 
     return () => {

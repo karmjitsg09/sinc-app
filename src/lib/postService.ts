@@ -3,6 +3,8 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { uploadWithProgress } from './storageUpload';
 import { getCategoryMatchValues } from '../data/mockData';
 import { noteSearchChange } from './searchSync';
+import { rememberVerified } from './cachedRead';
+import { onReconnect } from './onReconnect';
 
 const listeners = new Set<() => void>();
 const notifyListeners = () => {
@@ -264,7 +266,7 @@ export const createPost = async ({
 // ==========================================
 // 2. GET ALL POSTS FROM PUBLIC.POSTS
 // ==========================================
-const POST_COLUMNS = '*, profiles:user_id(id, name, username, role, avatar_url)';
+const POST_COLUMNS = '*, profiles:user_id(id, name, username, role, avatar_url, is_verified)';
 
 /** One page of the feed, newest first. Throws when it cannot be read: an empty list means there are no posts. */
 export const getPosts = async (page: number = 0, limit: number = 15, domains?: string[]): Promise<FormattedPost[]> => {
@@ -273,6 +275,7 @@ export const getPosts = async (page: number = 0, limit: number = 15, domains?: s
   if (domains) query = query.in('domain', domains);
   const { data, error } = await query;
   if (error) throw error;
+  rememberVerified(data.map((row: any) => row.profiles));
   return data.map(formatPostRow);
 };
 
@@ -320,12 +323,28 @@ export const getPostsByDomain = async (
   return getPosts(page, limit, matchValues.length > 0 ? matchValues : [domain.toLowerCase()]);
 };
 
+let startedFeed: { userId: string; at: number; posts: Promise<FormattedPost[]> } | null = null;
+
+/** Asks for the home feed while the login is still being checked, so the page does not wait for one after the other. */
+export const startFeed = (userId: string): void => {
+  startedFeed = { userId, at: Date.now(), posts: getPosts(0) };
+  startedFeed.posts.catch(() => undefined); // the feed shows the error when it takes this
+};
+
+/** What startFeed asked for, once, if it is for this member and only just asked. */
+export const takeStartedFeed = (userId?: string): Promise<FormattedPost[]> | null => {
+  const started = startedFeed;
+  startedFeed = null;
+  return started && started.userId === userId && Date.now() - started.at < 10_000 ? started.posts : null;
+};
+
 // ==========================================
 // 5. REALTIME SUBSCRIPTION FOR PUBLIC.POSTS
 // ==========================================
 export const subscribeToPosts = (
   onNewPost?: (post: FormattedPost) => void,
-  onDeletePost?: (id: string) => void
+  onDeletePost?: (id: string) => void,
+  onMissed: () => void = () => {}
 ): () => void => {
   if (!isSupabaseConfigured) return () => {};
 
@@ -370,7 +389,7 @@ export const subscribeToPosts = (
           }
         }
       )
-      .subscribe();
+      .subscribe(onReconnect(onMissed));
 
     return () => {
       supabase.removeChannel(channel);

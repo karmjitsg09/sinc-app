@@ -76,7 +76,7 @@ begin
   select payload into ev
   from realtime.messages
   where topic = 'inbox:' || pg_temp.u('b2')::text and event = 'presence'
-  order by id desc limit 1;
+  order by inserted_at desc limit 1; -- ids are random
   assert ev is not null and (ev ->> 'online')::boolean is false and ev -> 'last_seen_at' = 'null'::jsonb,
     'toggling both off broadcasts sanitized presence: ' || coalesce(ev::text, 'null');
 
@@ -151,14 +151,16 @@ begin
   select payload into ev
   from realtime.messages
   where topic = 'inbox:' || pg_temp.u('b2')::text and event = 'presence'
-  order by id desc limit 1;
+  order by inserted_at desc limit 1; -- ids are random
   assert ev is not null and (ev ->> 'online')::boolean is false and ev ->> 'last_seen_at' is not null,
     'last seen only broadcasts online=false with timestamp: ' || coalesce(ev::text, 'null');
 
-  select count(*) into before_count from realtime.messages where topic = 'inbox:' || pg_temp.u('b2')::text and event = 'presence';
   perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u('a1'), 'role', 'authenticated')::text, true);
   set local role authenticated;
-  perform public.touch_presence(false);
+  perform public.touch_presence(false); -- going away is sent, because last seen may be shown
+  reset role;
+  select count(*) into before_count from realtime.messages where topic = 'inbox:' || pg_temp.u('b2')::text and event = 'presence';
+  set local role authenticated;
   perform public.touch_presence(true);
   reset role;
   select count(*) into after_count from realtime.messages where topic = 'inbox:' || pg_temp.u('b2')::text and event = 'presence';

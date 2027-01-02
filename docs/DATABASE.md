@@ -45,6 +45,9 @@ migrate and push scripts are deliberately disabled.
 | `20270101000001_comment_threads.sql` | Applied to the hosted project on 1 January 2027. Replies (`post_comments.parent_id`, one level), `comment_likes`, `edited_at` on posts and comments, notifications for replies. Adds only. |
 | `20270102000001_update_photos.sql` | Applied to the hosted project on 1 January 2027. `updates.more_media`: up to nine more photos in one update. Adds only. |
 | `20270102000002_search_queue.sql` | Applied to the hosted project on 1 January 2027. The list of changes the search index still has to be told. Adds only. See [SEARCH.md](SEARCH.md). |
+| `20270102000003_activity_status_privacy.sql` | Applied to the hosted project on 2 January 2027. `user_private_details.show_online_status`, `show_last_seen`; presence hides what a member switched off. Adds two columns. |
+| `20270103000001_admin_website_only.sql` | Applied to the hosted project on 2 January 2027. **Security.** The admin area opens only through the website. See [ADMIN-CONSOLE.md](ADMIN-CONSOLE.md#only-on-the-website). |
+| `20270103000002_admin_live.sql` | Applied to the hosted project on 2 January 2027. The team's lists refresh when something changed. Adds only. |
 
 ## Hosted project
 

@@ -27,8 +27,8 @@ export function adminClient(stack = getLocalStack()) {
   return createClient(stack.url, stack.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export function anonClient(stack = getLocalStack()) {
-  return createClient(stack.url, stack.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+export function anonClient(stack = getLocalStack(), headers = {}) {
+  return createClient(stack.url, stack.anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers } });
 }
 
 /** A fresh random password for a local test account. */
@@ -59,8 +59,8 @@ export async function ensureUser(admin, email, fullName) {
 }
 
 /** Signs in as a local test user and returns an authenticated client. */
-export async function signedInClient(stack, email, password) {
-  const client = anonClient(stack);
+export async function signedInClient(stack, email, password, headers) {
+  const client = anonClient(stack, headers);
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return client;

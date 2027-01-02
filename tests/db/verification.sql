@@ -2,7 +2,7 @@
 -- what nobody may do.
 begin;
 --include admin_setup.inc
-create function pg_temp.request() returns void language sql as $$ select set_config('request.headers', jsonb_build_object('x-request-id', gen_random_uuid())::text, true) $$;
+create function pg_temp.request() returns void language sql as $$ select set_config('request.headers', jsonb_build_object('x-sinc-admin-login', 'by-the-website', 'x-request-id', gen_random_uuid())::text, true) $$;
 -- One call as someone, with a request number of its own; the code it answered with.
 create function pg_temp.try(p_who text, p_sql text) returns text language plpgsql as $$
 begin
@@ -19,6 +19,7 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, c
  select id, '00000000-0000-0000-0000-000000000000','authenticated','authenticated', name||'@admin.test', '{}', now(), now() from people where name in ('reviewer','reviewer2','hidden','half');
 update public.profiles p set username = 't_'||x.name, name = 'Test '||x.name from people x where p.id = x.id and x.name in ('reviewer','reviewer2','hidden','half');
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) select session, id, now(), now(), 'aal2' from people where name like 'reviewer%';
+insert into admin_private.website_logins (session_id, secret_hash) select session, encode(sha256('by-the-website'), 'hex') from people where name like 'reviewer%';
 insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at, secret) select gen_random_uuid(), id, 'totp', 'verified', now(), now(), 'x' from people where name like 'reviewer%';
 insert into public.team_members (user_id, role, status, accepted_at, authenticator_verified_at) select id, 'verification_team', 'active', now() - interval '1 day', now() - interval '1 day' from people where name like 'reviewer%';
 set local session_replication_role = replica;

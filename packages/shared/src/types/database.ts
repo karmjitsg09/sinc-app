@@ -955,6 +955,9 @@ isOneToOne: false
 "admin_open_operations":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_open_website_login":
+{ Args: { "p_secret_hash": string,"p_session_id": string,"p_user_id": string }; Returns: boolean
+                           },
 "admin_operation_work":
 { Args: { "p_id": string }; Returns: Json
                            },
@@ -1026,6 +1029,9 @@ isOneToOne: false
                            },
 "assert_group_admin":
 { Args: { "_conversation_id": string }; Returns: undefined
+                           },
+"can_hear_admin_news":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "can_read_chat_attachment":
 { Args: { "_path": string }; Returns: boolean
