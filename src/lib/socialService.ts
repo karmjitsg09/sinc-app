@@ -23,11 +23,14 @@ export const subscribeToLocalState = (fn: () => void): (() => boolean) => {
   return () => listeners.delete(fn);
 };
 
+// Removal is asynchronous. A restarted watcher must not reuse a leaving channel.
+let followWatcherId = 0;
+
 // Keep other open views and the suggestions cache current across devices.
 export function watchFollowChanges(view: string, refresh: () => void, profileId?: string) {
   const unsubscribe = subscribeToLocalState(refresh);
   const channel = isSupabaseConfigured
-    ? supabase.channel('follow-changes:' + view)
+    ? supabase.channel('follow-changes:' + view + ':' + ++followWatcherId)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'follow_requests' }, (payload) => {
           if (!profileId || classifyFollowRealtimeEvent(payload, profileId).touchesProfile) refresh();
         })

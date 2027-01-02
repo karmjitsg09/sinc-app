@@ -103,7 +103,7 @@ export function ProfileView({ userId, coverActions, topInset = 0, bottomSpace }:
   useEffect(() => {
     if (!user?.id) return;
     const refresh = () => {
-      for (const queryKey of [['follow', userId], ['follow-counts'], ['people'], ['posts', 'user', userId]]) {
+      for (const queryKey of [['follow', userId], ['follow-counts'], ['people'], ['profile', userId], ['posts', 'user', userId]]) {
         void qc.invalidateQueries({ queryKey });
       }
     };
