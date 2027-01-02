@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 
-/** Every follow is a request the other member answers, as on the website. */
+/** The database decides whether a follow needs approval. */
 export type FollowStatus = 'none' | 'pending' | 'accepted';
 
 export interface FollowState {
@@ -24,14 +24,27 @@ export async function fetchFollowState(me: string, other: string): Promise<Follo
 }
 
 export async function requestFollow(me: { id: string; username: string }, other: string): Promise<'pending' | 'accepted'> {
-  // A declined request keeps its row, so asking again starts by clearing the old one.
-  await stopFollowing(me.id, other);
-  const { data, error } = await supabase
+  // Retry only declined rows. A stale tap must never delete a live relationship.
+  const retry = await supabase
+    .from('follow_requests')
+    .update({ status: 'pending' })
+    .eq('follower_user_id', me.id)
+    .eq('following_user_id', other)
+    .eq('status', 'rejected')
+    .select('id, status')
+    .maybeSingle();
+  if (retry.error) throw retry.error;
+  const { data, error } = retry.data ? retry : await supabase
     .from('follow_requests')
     .insert({ follower_user_id: me.id, following_user_id: other, status: 'pending' })
     .select('id, status')
     .single();
+  if (error?.code === '23505') {
+    const { mine } = await fetchFollowState(me.id, other);
+    if (mine !== 'none') return mine;
+  }
   if (error) throw error;
+  if (!data) throw new Error('Follow could not be saved.');
   if (data.status === 'accepted') {
     await notify(me.id, other, { type: 'new_follower', title: 'New Follower', message: `@${me.username} started following you.`, entity_type: 'user', entity_id: me.id });
     return 'accepted';

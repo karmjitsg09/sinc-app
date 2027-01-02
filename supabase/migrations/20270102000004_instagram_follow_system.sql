@@ -56,9 +56,7 @@ BEGIN
   ELSIF TG_OP = 'UPDATE' THEN
     -- Only intercept a follower re-requesting (never override the profile owner's accept/reject).
     IF auth.uid() = NEW.follower_user_id
-       AND NEW.status = 'pending'
-       AND OLD.status IS DISTINCT FROM 'pending'
-    THEN
+       AND NEW.status = 'pending' THEN
       IF NOT v_is_private THEN
         NEW.status := 'accepted';
         NEW.accepted_at := now();
@@ -69,6 +67,19 @@ BEGIN
     END IF;
   END IF;
 
+  IF NEW.status <> 'rejected' THEN
+    -- Only the caller may receive the detailed suspension message and expiry.
+    PERFORM admin_private.suspension_error(auth.uid());
+    IF public.is_suspended(NEW.follower_user_id)
+       OR public.is_suspended(NEW.following_user_id)
+       OR app_private.blocked(NEW.follower_user_id, NEW.following_user_id) THEN
+      RAISE EXCEPTION 'Follow unavailable' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  IF TG_OP = 'UPDATE' AND auth.uid() = NEW.following_user_id
+     AND (OLD.status <> 'pending' OR NEW.status NOT IN ('accepted', 'rejected')) THEN
+    RAISE EXCEPTION 'Only pending requests can be answered' USING ERRCODE = '42501';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -105,47 +116,6 @@ CREATE TRIGGER follow_requests_auto_accept
 -- ---------------------------------------------------------------------------
 -- 2. Handle private -> public transitions safely
 -- ---------------------------------------------------------------------------
--- Internal transaction-scoped marker so a suspended private member can still
--- switch is_private = false (trigger promotes pending requests) while direct
--- follow accept/update calls remain blocked by admin_private.suspension_error().
-CREATE TABLE IF NOT EXISTS app_private.privacy_promotions (
-  user_id uuid PRIMARY KEY
-);
-ALTER TABLE app_private.privacy_promotions ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE app_private.privacy_promotions FROM PUBLIC, anon, authenticated;
-
-CREATE OR REPLACE FUNCTION admin_private.reject_suspended_follow_accept()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  IF auth.uid() IS NOT NULL THEN
-    IF NOT (
-      TG_OP = 'UPDATE'
-      AND OLD.status = 'pending'
-      AND NEW.status = 'accepted'
-      AND NEW.following_user_id = auth.uid()
-      AND EXISTS (
-        SELECT 1
-        FROM app_private.privacy_promotions pp
-        WHERE pp.user_id = NEW.following_user_id
-      )
-    ) THEN
-      PERFORM admin_private.suspension_error(auth.uid());
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS follow_requests_block_suspended_accept ON public.follow_requests;
-CREATE TRIGGER follow_requests_block_suspended_accept
-  BEFORE UPDATE ON public.follow_requests
-  FOR EACH ROW WHEN (NEW.status <> 'rejected')
-  EXECUTE FUNCTION admin_private.reject_suspended_follow_accept();
-
 CREATE OR REPLACE FUNCTION app_private.accept_pending_on_public()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -153,41 +123,17 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  INSERT INTO app_private.privacy_promotions (user_id)
-  VALUES (NEW.id)
-  ON CONFLICT (user_id) DO NOTHING;
+  -- Close ineligible requests without granting access or leaving public requests actionable.
+  UPDATE public.follow_requests
+     SET status = 'rejected'
+   WHERE following_user_id = NEW.id AND status = 'pending'
+     AND (public.is_suspended(NEW.id) OR public.is_suspended(follower_user_id)
+          OR app_private.blocked(NEW.id, follower_user_id));
 
-  WITH promoted AS (
-    UPDATE public.follow_requests
-       SET status = 'accepted',
-           accepted_at = now(),
-           updated_at = now()
-     WHERE following_user_id = NEW.id
-       AND status = 'pending'
-       AND NOT app_private.blocked(NEW.id, follower_user_id)
-     RETURNING follower_user_id
-  )
-  INSERT INTO public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)
-  SELECT
-    p.follower_user_id,
-    NEW.id,
-    'follow_accepted',
-    'Follow Accepted',
-    coalesce((SELECT '@' || pr.username FROM public.profiles pr WHERE pr.id = NEW.id), '@user') || ' accepted your follow request.',
-    'user',
-    NEW.id::text
-  FROM promoted p
-  WHERE NOT EXISTS (
-    SELECT 1 FROM public.notifications n
-    WHERE n.recipient_id = p.follower_user_id
-      AND n.actor_id = NEW.id
-      AND n.type = 'follow_accepted'
-      AND n.entity_id = NEW.id::text
-      AND NOT n.is_read
-  );
-
-  DELETE FROM app_private.privacy_promotions
-   WHERE user_id = NEW.id;
+  UPDATE public.follow_requests
+     SET status = 'accepted', accepted_at = now(), updated_at = now()
+   WHERE following_user_id = NEW.id AND status = 'pending'
+     AND NOT app_private.blocked(NEW.id, follower_user_id);
 
   UPDATE public.notifications
      SET is_read = true
@@ -206,27 +152,92 @@ CREATE TRIGGER profiles_accept_pending_on_public
   WHEN (OLD.is_private IS TRUE AND NEW.is_private IS FALSE)
   EXECUTE FUNCTION app_private.accept_pending_on_public();
 
+-- Store the event atomically. Existing clients also send a push and may replay
+-- the notification insert, which notifications_before_insert deduplicates.
+CREATE OR REPLACE FUNCTION app_private.notify_follow_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  actor uuid := NEW.follower_user_id;
+  recipient uuid := NEW.following_user_id;
+  kind text;
+  entity text;
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.status = NEW.status THEN RETURN NULL; END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status = 'pending' THEN
+    UPDATE public.notifications SET is_read = true
+     WHERE recipient_id = NEW.following_user_id AND type = 'follow_request'
+       AND entity_id = NEW.id::text AND NOT is_read;
+  END IF;
+  IF NEW.status = 'rejected' THEN RETURN NULL; END IF;
+  IF NEW.status = 'pending' THEN
+    kind := 'follow_request';
+    entity := NEW.id::text;
+  ELSIF TG_OP = 'UPDATE' AND OLD.status = 'pending' THEN
+    kind := 'follow_accepted';
+    actor := NEW.following_user_id;
+    recipient := NEW.follower_user_id;
+    entity := actor::text;
+  ELSE
+    kind := 'new_follower';
+    entity := actor::text;
+  END IF;
+
+  INSERT INTO public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)
+  SELECT recipient, actor, kind, t.title, t.message,
+         CASE WHEN kind = 'follow_request' THEN kind ELSE 'user' END, entity
+    FROM app_private.notification_text(actor, kind, entity) t
+   WHERE NOT EXISTS (
+     SELECT 1 FROM public.notifications n WHERE n.recipient_id = recipient
+       AND n.actor_id = actor AND n.type = kind AND n.entity_id = entity AND NOT n.is_read
+   );
+  RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER follow_requests_notify_change
+  AFTER INSERT OR UPDATE OF status ON public.follow_requests
+  FOR EACH ROW EXECUTE FUNCTION app_private.notify_follow_change();
+
+-- Older clients replay the event in a separate transaction to send push.
+-- Ignore an exact replay even if the recipient already opened it. Nested
+-- inserts from notify_follow_change still record a genuine new follow.
+CREATE FUNCTION app_private.skip_follow_notification_replay()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF NEW.actor_id = auth.uid()
+     AND public.is_valid_notification_event(NEW.actor_id, NEW.recipient_id, NEW.type, NEW.entity_type, NEW.entity_id)
+     AND EXISTS (
+    SELECT 1 FROM public.notifications n
+     WHERE n.recipient_id = NEW.recipient_id AND n.actor_id = NEW.actor_id
+       AND n.type = NEW.type AND n.entity_type = NEW.entity_type
+       AND n.entity_id = NEW.entity_id
+  ) THEN
+    RETURN NULL;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER notifications_skip_follow_replay
+  BEFORE INSERT ON public.notifications
+  FOR EACH ROW WHEN (pg_trigger_depth() = 0 AND NEW.type IN ('follow_request', 'follow_accepted', 'new_follower'))
+  EXECUTE FUNCTION app_private.skip_follow_notification_replay();
+
 -- Promote any existing pending rows targeting currently public accounts (skipping blocked pairs)
 -- and mark their corresponding unread follow_request notifications as read.
-WITH promoted_existing AS (
-  UPDATE public.follow_requests f
-     SET status = 'accepted',
-         accepted_at = coalesce(f.accepted_at, now()),
-         updated_at = now()
-    FROM public.profiles p
-   WHERE p.id = f.following_user_id
-     AND coalesce(p.is_private, false) = false
-     AND f.status = 'pending'
-     AND NOT app_private.blocked(f.following_user_id, f.follower_user_id)
-   RETURNING f.id, f.following_user_id
-)
-UPDATE public.notifications n
-   SET is_read = true
-  FROM promoted_existing pe
- WHERE n.recipient_id = pe.following_user_id
-   AND n.type = 'follow_request'
-   AND n.entity_id = pe.id::text
-   AND n.is_read = false;
+UPDATE public.follow_requests f
+   SET status = 'rejected'
+  FROM public.profiles p
+ WHERE p.id = f.following_user_id AND NOT coalesce(p.is_private, false)
+   AND f.status = 'pending'
+   AND (public.is_suspended(p.id) OR public.is_suspended(f.follower_user_id)
+        OR app_private.blocked(p.id, f.follower_user_id));
+
+UPDATE public.follow_requests f
+   SET status = 'accepted', accepted_at = now(), updated_at = now()
+  FROM public.profiles p
+ WHERE p.id = f.following_user_id AND NOT coalesce(p.is_private, false)
+   AND f.status = 'pending' AND NOT app_private.blocked(p.id, f.follower_user_id);
 
 -- ---------------------------------------------------------------------------
 -- 3. RLS policies matching public auto-accept and strict private approval
@@ -450,7 +461,6 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.is_valid_notification_event(uuid, uuid, text, text, text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.push_to_send(uuid, text, text, text, uuid[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.push_to_send(uuid, text, text, text, uuid[]) TO service_role;
-REVOKE EXECUTE ON FUNCTION admin_private.reject_suspended_follow_accept() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private FROM PUBLIC, anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyFollowRealtimeEvent, createStatsRefreshTracker, resolveFollowStatus } from '../../src/lib/followStatus.ts';
+import { canAnswerFollow, classifyFollowRealtimeEvent, createStatsRefreshTracker, resolveFollowStatus } from '../../src/lib/followStatus.ts';
 
 const row = (from, to, status) => ({ id: `${from}-${to}`, follower_user_id: from, following_user_id: to, status });
 
@@ -133,4 +133,13 @@ test('follow realtime classification handles DELETE payloads with empty new or p
     ),
     { touchesProfile: true, touchesPair: false }
   );
+});
+
+test('only a live pending request offers Accept and Decline', () => {
+  assert.equal(canAnswerFollow('follow_request', 'pending', 'pending'), true);
+  assert.equal(canAnswerFollow('new_follower', 'pending', 'pending'), false);
+  for (const value of [null, undefined, 'accepted', 'rejected']) {
+    assert.equal(canAnswerFollow('follow_request', value, 'pending'), false);
+    assert.equal(canAnswerFollow('follow_request', 'pending', value), false);
+  }
 });

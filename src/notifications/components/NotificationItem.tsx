@@ -1,3 +1,4 @@
+import { canAnswerFollow } from '../../lib/followStatus';
 import React, { useState, useEffect } from 'react';
 import { respondToFollowRequest } from '../../lib/socialService';
 import { rejectAndBlockUser } from '../../lib/blockService';
@@ -188,7 +189,7 @@ export default function NotificationItem({
       </div>
 
       {/* 3. Right: Follow Request Action Buttons */}
-      {isFollowRequest && (
+      {isFollowRequest && notification.followRequestStatus && (
         <div className="notif-actions-col notif-action-row" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
@@ -210,7 +211,7 @@ export default function NotificationItem({
               <X size={13} strokeWidth={2.5} />
               <span>Declined</span>
             </span>
-          ) : (
+          ) : canAnswerFollow(notification.type, notification.followRequestStatus, requestState) && (
             <>
               <button
                 type="button"

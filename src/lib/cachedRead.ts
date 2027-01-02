@@ -30,6 +30,12 @@ export function forget(...names: CachedName[]): void {
   names.forEach((name) => queryClient.removeQueries({ queryKey: [ROOT, name] }));
 }
 
+/** Refresh only the viewed member's visibility-dependent data. */
+export function forgetProfileSections(id: string): void {
+  const sections: CachedName[] = ['profile', 'projects', 'experience', 'education', 'certifications', 'achievements'];
+  for (const name of sections) queryClient.removeQueries({ queryKey: [ROOT, name, id] });
+}
+
 /** Tells the verified badges what the database just said about these people, so they need not ask again. */
 export function rememberVerified(people: ({ id: string; is_verified?: boolean | null } | null | undefined)[]): void {
   for (const p of people) if (p && typeof p.is_verified === 'boolean') queryClient.setQueryData(['verified', p.id], p.is_verified);

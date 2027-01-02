@@ -30,6 +30,7 @@ insert into public.conversation_members (conversation_id, user_id, role) values
   (pg_temp.i('group'), pg_temp.id('member'), 'admin'), (pg_temp.i('group'), pg_temp.id('member2'), 'member');
 insert into public.messages (id, conversation_id, sender_id, content) values (pg_temp.i('msg'), pg_temp.i('chat'), pg_temp.id('member'), 'hello'), (pg_temp.i('their_msg'), pg_temp.i('chat'), pg_temp.id('member2'), 'hi');
 insert into public.message_reactions (message_id, user_id, emoji) values (pg_temp.i('their_msg'), pg_temp.id('member'), '👍');
+update public.profiles set is_private = true where id = pg_temp.id('member');
 insert into public.follow_requests (id, follower_user_id, following_user_id, status) values (pg_temp.i('request'), pg_temp.id('member2'), pg_temp.id('member'), 'pending');
 update public.profiles set bio = 'Hello', avatar_url = 'x', domains = '{d}', community_terms_accepted_at = now() where id = pg_temp.id('member');
 
