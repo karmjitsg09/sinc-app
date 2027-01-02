@@ -157,8 +157,10 @@ scripts in `package.json`; undo that part. Then:
 
 The result is signed with the public Android debug key. It is for testers only and cannot go to Google Play.
 
-Version 1.2.0 (code 3) was built this way from `a8b0554`. It is published as the pre-release
-[android-preview-3](https://github.com/sivakumarelango10-art/sinc-app/releases/tag/android-preview-3).
+Version 1.2.1 (code 4) was built this way from `ace2f7c`. It is published as the pre-release
+[android-preview-4](https://github.com/sivakumarelango10-art/sinc-app/releases/tag/android-preview-4).
+The build needs several GB of memory, and Windows takes what is missing from drive C. Keep at least 10 GB free there,
+and close the leftover `java` processes (Gradle and Kotlin) before starting an emulator.
 
 See `MOBILE-RELEASE-CHECKLIST.md` before the first submission.
 
