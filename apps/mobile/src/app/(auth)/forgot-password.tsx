@@ -10,7 +10,7 @@ import { RESEND_SECONDS, ResendButton } from '@/components/auth/ResendButton';
 import { SuccessAnimation } from '@/components/auth/SuccessAnimation';
 import { useCountdown } from '@/hooks/useCountdown';
 import { env } from '@/lib/env';
-import { friendlyError, isRateLimited } from '@/lib/errors';
+import { friendlyError, isEmailJustSent } from '@/lib/errors';
 import { maskEmail } from '@/lib/maskEmail';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -52,7 +52,7 @@ export default function ForgotPassword() {
         await auth.sendPasswordReset(parsed.data.email);
       } catch (e) {
         // Asked a moment ago: that email is still valid, so carry on to the next step.
-        if (!isRateLimited(e)) throw e;
+        if (!isEmailJustSent(e)) throw e;
       }
       setEmail(parsed.data.email);
       restart(RESEND_SECONDS);

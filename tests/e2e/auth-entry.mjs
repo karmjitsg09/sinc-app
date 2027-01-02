@@ -347,6 +347,9 @@ await check('a reset link asks for a new password, saves it and opens the app', 
   await p.goto(`${WEB}/${landing.hash}`);
   await heading(p, 'Choose a new password').waitFor();
   assert(!(await shell(p).count()), 'the app opened before the password was changed');
+  await p.reload();
+  await heading(p, 'Choose a new password').waitFor();
+  assert(!(await shell(p).count()), 'a reload opened the app before the password was changed');
   await shot(p, 'entry-new-password');
   const secret = randomPassword();
   await p.locator('#new-password').fill(secret);
@@ -368,6 +371,14 @@ await check('a reset link asks for a new password, saves it and opens the app', 
   await q.goto(`${WEB}/${again.hash}`);
   await q.getByText(/invalid or has expired/i).waitFor();
   await shot(q, 'entry-reset-expired');
+  // New links open the reset page, which says what happened and offers another one.
+  await q.goto('about:blank');
+  await q.goto(`${WEB}/forgot-password${again.hash}`);
+  await q.getByRole('alert').getByText(/reset link is invalid or has expired/i).waitFor();
+  await shot(q, 'entry-reset-expired-page');
+  await q.getByRole('button', { name: 'Back to Sign In' }).click();
+  await heading(q, 'Sign in to SINC').waitFor();
+  assert(!(await q.getByText(/has expired/i).count()), 'the message followed to the sign-in page');
   await p.context().close();
   await q.context().close();
 });

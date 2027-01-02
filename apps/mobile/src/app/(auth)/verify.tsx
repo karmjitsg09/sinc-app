@@ -75,7 +75,7 @@ export default function Verify() {
   return (
     <AuthScreen
       title={env.emailCodes ? 'Enter the code' : 'Check your email'}
-      subtitle={env.emailCodes ? <>Enter the {CODE_LENGTH}-digit code we sent to {email}.</> : <>We sent a link to {email}. Open it to confirm your email, then come back to the app.</>}
+      subtitle={env.emailCodes ? <>Enter the {CODE_LENGTH}-digit code we sent to {email}.</> : <>We sent a link to {email}. Open it on this phone and it brings you back here.</>}
       step={SIGN_UP_STEPS}
       onBack={backOr('/welcome')}
       footer={{ label: 'I already have an account', onPress: () => router.replace('/sign-in') }}

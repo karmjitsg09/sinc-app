@@ -13,7 +13,7 @@ const LAYOUT = {
 
 /** Asks for the email address and sends the reset link. */
 export default function ForgotPassword() {
-  const { forgotPassword, navigateAuth } = useAuth();
+  const { forgotPassword, navigateAuth, oauthError, clearOauthError } = useAuth();
   const [email, setEmail] = useState<string>('');
   const [emailError, setEmailError] = useState<string>('');
   const [generalError, setGeneralError] = useState<string>('');
@@ -23,6 +23,7 @@ export default function ForgotPassword() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGeneralError('');
+    clearOauthError();
     const address = email.trim();
     if (!address) {
       setEmailError('Email is required');
@@ -56,7 +57,7 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout {...LAYOUT} title="Reset your password" intro="Enter the email you signed up with and we’ll send you a link to choose a new password.">
-      {generalError && <div className="auth-general-error" role="alert">{generalError}</div>}
+      {(generalError || oauthError) && <div className="auth-general-error" role="alert">{generalError || oauthError}</div>}
       <form onSubmit={handleSubmit} className="auth-form" noValidate>
         <AuthInput
           label="Email"

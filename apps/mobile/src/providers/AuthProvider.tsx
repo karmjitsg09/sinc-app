@@ -69,7 +69,8 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
-const CONFIRMATION_REDIRECT = `${env.webUrl}/login`;
+/** A page of the website that opens this app again (+native-intent.ts). */
+const CONFIRMATION_REDIRECT = `${env.webUrl}/confirmed`;
 
 async function needsTerms(userId: string): Promise<boolean> {
   const { data, error } = await supabase.from('user_private_details').select('terms_required').eq('user_id', userId).maybeSingle();
