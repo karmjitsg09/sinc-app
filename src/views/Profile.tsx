@@ -475,7 +475,7 @@ export default function Profile({
     }
 
     const isTargetPrivate = Boolean(profileData?.is_private || profileData?.isPrivate);
-    const optimisticStatus = isTargetPrivate ? 'pending_sent' : 'accepted';
+    const optimisticStatus = isTargetPrivate ? followInfo.status : 'accepted';
     const optimisticDelta = isTargetPrivate ? 0 : 1;
 
     return changeFollow(

@@ -115,3 +115,8 @@ export function classifyFollowRealtimeEvent(
   );
   return { touchesProfile, touchesPair };
 }
+
+/** Only a confirmed, still-pending request can expose owner actions. */
+export function canAnswerFollow(type: string, stored?: string | null, displayed?: string | null) {
+  return type === 'follow_request' && stored === 'pending' && displayed === 'pending';
+}

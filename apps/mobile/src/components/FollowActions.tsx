@@ -12,7 +12,7 @@ export function FollowActions({ userId, name, children }: { userId: string; name
   const t = useTheme();
   const qc = useQueryClient();
   const { profile } = useAuth();
-  const key = ['follow', userId];
+  const key = ['follow', userId, profile?.id];
   // Always fresh: the other member may have answered, and a notification leads here.
   const state = useQuery({ queryKey: key, queryFn: () => fetchFollowState(profile!.id, userId), enabled: !!profile, staleTime: 0 });
 
@@ -34,7 +34,7 @@ export function FollowActions({ userId, name, children }: { userId: string; name
         qc.setQueryData<FollowState>(
           key,
           action === 'follow'
-            ? { ...before, mine: 'pending' }
+            ? before
             : action === 'stop'
               ? { ...before, mine: 'none' }
               : { ...before, theirs: action === 'accept' ? 'accepted' : 'none' },
@@ -54,7 +54,7 @@ export function FollowActions({ userId, name, children }: { userId: string; name
   const mine = state.data?.mine ?? 'none';
   const press = () => {
     if (mine !== 'accepted') return change.mutate(mine === 'none' ? 'follow' : 'stop');
-    Alert.alert(`Unfollow ${name}?`, 'To follow again, you will need to send a new request.', [
+    Alert.alert(`Unfollow ${name}?`, 'You can follow them again later.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Unfollow', style: 'destructive', onPress: () => change.mutate('stop') },
     ]);

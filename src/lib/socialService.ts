@@ -2,7 +2,7 @@ import { searchTerm } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
 import { checkBlockStatus, checkBlockStatuses, isBlockedSync } from './blockService';
-import { resolveFollowStatus, FollowStatus } from './followStatus';
+import { classifyFollowRealtimeEvent, resolveFollowStatus, FollowStatus } from './followStatus';
 import { forgetProfiles, rememberVerified } from './cachedRead';
 
 // In-memory reactive state for mock mode & fallback state
@@ -22,6 +22,27 @@ export const subscribeToLocalState = (fn: () => void): (() => boolean) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
+
+// Removal is asynchronous. A restarted watcher must not reuse a leaving channel.
+let followWatcherId = 0;
+
+// Keep other open views and the suggestions cache current across devices.
+export function watchFollowChanges(view: string, refresh: () => void, profileId?: string) {
+  const unsubscribe = subscribeToLocalState(refresh);
+  const channel = isSupabaseConfigured
+    ? supabase.channel('follow-changes:' + view + ':' + ++followWatcherId)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'follow_requests' }, (payload) => {
+          if (!profileId || classifyFollowRealtimeEvent(payload, profileId).touchesProfile) refresh();
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') refresh();
+        })
+    : null;
+  return () => {
+    unsubscribe();
+    if (channel) void supabase.removeChannel(channel);
+  };
+}
 
 // ==========================================
 // SEARCH PROFILES SERVICE
@@ -400,6 +421,7 @@ export const respondToFollowRequest = async (
           .from('follow_requests')
           .update(updatePayload)
           .eq(matchColumn, matchVal)
+          .eq('status', 'pending')
           .eq('following_user_id', currentUserId)
           .select()
           .maybeSingle();
@@ -416,7 +438,7 @@ export const respondToFollowRequest = async (
         updatedReq = await performUpdate('id', cleanReqId);
       }
 
-      if (!updatedReq && targetUserId) {
+      if ((!cleanReqId || cleanReqId.startsWith('fr-')) && targetUserId) {
         updatedReq = await performUpdate('follower_user_id', targetUserId);
       }
 

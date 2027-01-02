@@ -52,6 +52,7 @@ migrate and push scripts are deliberately disabled.
 | `20270105000001_post_media_hash.sql` | Applied to the hosted project on 2 January 2027. `posts.media_hash`: one very small blurred version per photo (ThumbHash), shown until the photo is there. Adds one column; older posts keep the plain placeholder. |
 | `20270106000001_updates_go_with_entry.sql` | Applied to the hosted project on 2 January 2027. Deleting a project, job, education, certificate or achievement deletes its progress updates (`profile_item_updates`) as well. Changes no existing row. |
 | `20270106000002_update_status.sql` | Applied to the hosted project on 2 January 2027. `profile_item_updates.status` (Planned, In Progress, Completed or Updated) and `updated_at`. The website always sent both, so without them no progress update can be saved. Changes no existing value. |
+| `20270102000004_instagram_follow_system.sql` | Applied to the hosted project on 2 January 2027, after `20270106000002`. Following a public member is accepted at once, a private one answers the request; the follow notifications are written in the same step. Settled the requests to public members that were still waiting. |
 
 ## Hosted project
 

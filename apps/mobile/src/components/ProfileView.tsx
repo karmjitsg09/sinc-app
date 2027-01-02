@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import React, { useEffect, useId, useState } from 'react';
 import { FlatList, Linking, Pressable, RefreshControl, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -97,7 +98,25 @@ export function ProfileView({ userId, coverActions, topInset = 0, bottomSpace }:
   const { toggleLike, toggleSave } = usePostMutations();
   const [tab, setTab] = useState<'posts' | 'saved'>('posts');
 
+  const instance = useId();
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: () => fetchProfile(userId) });
+  useEffect(() => {
+    if (!user?.id) return;
+    const refresh = () => {
+      for (const queryKey of [['follow', userId], ['follow-counts'], ['people'], ['profile', userId], ['posts', 'user', userId]]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+    };
+    const channel = supabase.channel('profile-follows-' + userId + ':' + instance)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'follow_requests' }, ({ new: row, eventType }) => {
+        // DELETE may contain only the primary key.
+        if (eventType === 'DELETE' || ('follower_user_id' in row && (row.follower_user_id === userId || row.following_user_id === userId))) refresh();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') refresh();
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [instance, qc, user?.id, userId]);
   const counts = useQuery({ queryKey: ['follow-counts', userId], queryFn: () => fetchFollowCounts(userId) });
   const posts = useQuery({ queryKey: ['posts', 'user', userId], queryFn: () => fetchUserPosts(userId, user!.id), enabled: !!user });
   const saved = useQuery({ queryKey: ['posts', 'saved', userId], queryFn: () => fetchSavedPosts(userId), enabled: isMe && tab === 'saved' });

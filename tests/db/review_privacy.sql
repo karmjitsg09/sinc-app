@@ -75,6 +75,9 @@ do $$ begin
   assert pg_temp.try($q$update public.post_comments set post_id = '11111111-1111-1111-1111-1111111111d4' where user_id = pg_temp.id('c3')$q$) = '42501', 'a comment cannot move to another post';
   assert pg_temp.try($q$update public.post_comments set content = 'edited' where user_id = pg_temp.id('c3')$q$) = 'ok', 'its text can still change';
 end $$;
+select pg_temp.as_member('a1');
+update public.profiles set is_private = true where id = auth.uid();
+select pg_temp.as_member('c3');
 insert into public.follow_requests (follower_user_id, following_user_id, status) values (pg_temp.id('c3'), pg_temp.id('a1'), 'pending');
 do $$ begin
   assert pg_temp.try($q$update public.follow_requests set following_user_id = pg_temp.id('d4') where follower_user_id = pg_temp.id('c3')$q$) = '42501', 'a request cannot be pointed at someone else';
@@ -84,6 +87,8 @@ do $$ begin
   assert pg_temp.try($q$update public.follow_requests set follower_user_id = pg_temp.id('b2'), status = 'accepted' where following_user_id = pg_temp.id('a1')$q$) = '42501', 'nor accepted for someone else';
   assert pg_temp.try($q$update public.follow_requests set status = 'accepted' where following_user_id = pg_temp.id('a1')$q$) = 'ok', 'accepting still works';
 end $$;
+
+update public.profiles set is_private = false where id = auth.uid();
 
 -- B does not see the like of C, whom B blocked, on a post both can see.
 select pg_temp.as_member('b2');

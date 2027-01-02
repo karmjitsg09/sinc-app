@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { forgetProfileSections } from '../lib/cachedRead';
 import { getProfileRow, getProfileStats, calculateAge, getUserPrivateDetails, getProfileLocation } from '../lib/profileService';
 import { loadProfileFields } from '../lib/profileFields';
-import { getFollowStatus, sendFollowRequest } from '../lib/socialService';
+import { watchFollowChanges, getFollowStatus, sendFollowRequest } from '../lib/socialService';
 import { getUserProjects } from '../lib/projectService';
 import { getExperiencesByUserId } from '../lib/experienceService';
 import { getEducationByUserId } from '../lib/educationService';
@@ -73,13 +74,17 @@ export default function ProfileDetails({
   const [userPosts, setUserPosts] = useState<FormattedPost[]>([]);
   const summaries = usePostSummaries(userPosts, currentUser?.id);
 
-  const loadAllProfileData = useCallback(async () => {
+  // Initial loads, reconnects and follow events must share one ordering.
+  const sequence = useRef(0);
+  const loadAllProfileData = useCallback(async (refresh = false) => {
+    const ticket = ++sequence.current;
     if (!activeUserId) {
       setLoading(false);
       return;
     }
 
-    setLoading(true);
+    if (refresh) forgetProfileSections(activeUserId);
+    else setLoading(true);
 
     try {
       // 1. Fetch structured location / wizard local cache fallbacks
@@ -117,7 +122,7 @@ export default function ProfileDetails({
         isSelf || !currentUser?.id ? null : supabase.rpc('can_view_user_content', { _viewer_id: currentUser.id, _author_id: activeUserId })
       ]);
       if (visible?.error) console.warn('[ProfileDetails] Could not ask who may see this profile:', visible.error.message);
-      setCanView(visible?.data !== false);
+
       const privateDetails: any = privRes?.data || null;
       let baseProfile: any = targetUser || currentUser || {};
 
@@ -144,7 +149,7 @@ export default function ProfileDetails({
           };
         }
       }
-      setProfileData(baseProfile);
+
 
       const [
         statsRes,
@@ -156,6 +161,9 @@ export default function ProfileDetails({
         achRes,
         postsRes
       ] = await sections;
+      if (ticket !== sequence.current) return;
+      setCanView(!visible || (!visible.error && visible.data === true));
+      setProfileData(baseProfile);
 
       if (statsRes.status === 'fulfilled' && statsRes.value) setStats(statsRes.value);
       if (followRes.status === 'fulfilled' && followRes.value) setFollowInfo(followRes.value);
@@ -168,7 +176,7 @@ export default function ProfileDetails({
     } catch (err) {
       console.error('[ProfileDetails] Error loading details:', err);
     } finally {
-      setLoading(false);
+      if (ticket === sequence.current) setLoading(false);
     }
   }, [activeUserId, isSelf, currentUser, targetUser]);
 
@@ -180,26 +188,31 @@ export default function ProfileDetails({
     if (containerRef.current) {
       containerRef.current.scrollTop = 0;
     }
-  }, [loadAllProfileData]);
+    const stop = activeUserId && currentUser?.id
+      ? watchFollowChanges('details:' + activeUserId, () => void loadAllProfileData(true), activeUserId)
+      : undefined;
+    return () => {
+      ++sequence.current;
+      stop?.();
+    };
+  }, [loadAllProfileData, activeUserId, currentUser?.id]);
 
-  // Follow interaction for other users: shown at once, taken back with a message if it could not be saved
   const isFollowing = useRef(false);
   const handleFollowAction = async () => {
     if (isSelf || !currentUser?.id || !activeUserId || followInfo.status !== 'none' || isFollowing.current) return;
     isFollowing.current = true;
-    const previous = followInfo;
-    setFollowInfo({ status: 'pending_sent', request: null });
-    const req = await sendFollowRequest(currentUser.id, activeUserId);
-    if (!req?.success) {
-      setFollowInfo(previous);
-      toast.error(req?.error || 'Failed to send follow request.');
-    } else {
-      setFollowInfo({ status: req.status === 'accepted' ? 'accepted' : 'pending_sent', request: req.request });
-      if (req.status === 'accepted') {
-        setStats((prev) => ({ ...prev, followersCount: prev.followersCount + 1 }));
+    const ticket = sequence.current;
+    try {
+      const req = await sendFollowRequest(currentUser.id, activeUserId);
+      if (!req?.success) {
+        toast.error(req?.error || 'Failed to send follow request.');
+      } else if (ticket === sequence.current) {
+        // A local event normally starts the refresh before the action returns.
+        void loadAllProfileData(true);
       }
+    } finally {
+      isFollowing.current = false;
     }
-    isFollowing.current = false;
   };
 
   const handleStartDirectChat = async () => {

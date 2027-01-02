@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getBatchFollowStatuses, removeFollow, sendFollowRequest, respondToFollowRequest } from '../lib/socialService';
+import { watchFollowChanges, getBatchFollowStatuses, removeFollow, sendFollowRequest, respondToFollowRequest } from '../lib/socialService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
@@ -35,15 +35,19 @@ export default function ProfileSearchResults({
   const userIds = users.map((u) => u.id).join(',');
 
   useEffect(() => {
-    let isMounted = true;
-    // The list can be a new array holding the same people, so ask only when the people change.
-    if (activeUserId && userIds) {
-      getBatchFollowStatuses(activeUserId, userIds.split(',')).then((statuses) => {
-        if (isMounted) setFollowStatuses(statuses);
+    if (!activeUserId || !userIds) return;
+    let sequence = 0;
+    const refresh = () => {
+      const ticket = ++sequence;
+      void getBatchFollowStatuses(activeUserId, userIds.split(',')).then((statuses) => {
+        if (ticket === sequence) setFollowStatuses(statuses);
       });
-    }
+    };
+    refresh();
+    const stop = watchFollowChanges('search:' + activeUserId, refresh);
     return () => {
-      isMounted = false;
+      ++sequence;
+      stop();
     };
   }, [userIds, activeUserId]);
 

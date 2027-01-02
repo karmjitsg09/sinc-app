@@ -49,7 +49,8 @@ try {
   const { data: counts } = await cc.rpc('get_follow_counts', { p_user_id: a.id });
   check('counts are accepted follows for any viewer', counts?.[0]?.followers === 1 && counts?.[0]?.following === 1, JSON.stringify(counts));
 
-  // Pending requests are not listed.
+  // Pending requests are not listed. B already follows A.
+  await admin.from('profiles').update({ is_private: true }).eq('id', a.id);
   await admin.from('follow_requests').insert({ follower_user_id: c.id, following_user_id: a.id, status: 'pending' });
   check('pending requests are not listed', (await list(cb, a.id, 'followers')).join() === b.id);
 

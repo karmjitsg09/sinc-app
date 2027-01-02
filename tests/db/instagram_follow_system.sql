@@ -57,6 +57,10 @@ begin
     values (%L, %L, 'new_follower', 'New Follower', 'msg', 'user', %L)
   $q$, pg_temp.u('b2'), pg_temp.u('a1'), pg_temp.u('a1')::text)) = 'ok', 'new_follower notification accepted for auto-accepted follow';
 
+  assert not public.is_valid_notification_event(pg_temp.u('a1'), pg_temp.u('b2'), 'follow_request', 'follow_request',
+    (select id::text from public.follow_requests where follower_user_id = pg_temp.u('a1') and following_user_id = pg_temp.u('b2'))),
+    'a public follow is not a request event';
+
   -- 8: duplicate follow and self-follow are prevented.
   assert pg_temp.try(format($q$
     insert into public.follow_requests (follower_user_id, following_user_id, status)
@@ -140,8 +144,23 @@ update public.profiles set is_private = true where id = pg_temp.u('b2');
 do $$
 declare b_counts record;
 begin
+  assert (select count(*) from public.notifications where actor_id = pg_temp.u('a1') and type = 'new_follower') = 1,
+    'exactly one public notification after client replay';
+  assert not exists (select from public.notifications where actor_id = pg_temp.u('a1') and type = 'follow_request'),
+    'no public request notification';
   select * into b_counts from public.get_follow_counts(pg_temp.u('b2'));
   assert b_counts.followers = 1, 'switching public->private preserves existing accepted follower A';
+end $$;
+
+-- A delayed client insert must not recreate a notification B already read.
+update public.notifications set is_read = true where actor_id = pg_temp.u('a1') and type = 'new_follower';
+select pg_temp.be('a1');
+insert into public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)
+values (pg_temp.u('b2'), pg_temp.u('a1'), 'new_follower', 'New Follower', 'retry', 'user', pg_temp.u('a1')::text);
+select pg_temp.be('b2');
+do $$ begin
+  assert (select count(*) from public.notifications where actor_id = pg_temp.u('a1') and type = 'new_follower') = 1,
+    'late client replay must not duplicate a read event';
 end $$;
 
 -- C requests B while B is private (stays pending), creates unread notification, then B switches private->public (C auto-promoted!).
@@ -156,6 +175,10 @@ begin
   values (pg_temp.u('b2'), pg_temp.u('c3'), 'follow_request', 'Follow Request', 'msg', 'follow_request', req_id::text);
 end $$;
 select pg_temp.be('b2');
+do $$ begin
+  assert (select count(*) from public.notifications where actor_id = pg_temp.u('c3') and type = 'follow_request') = 1,
+    'private request notification deduplicated';
+end $$;
 update public.profiles set is_private = false where id = pg_temp.u('b2');
 do $$
 declare c_st text; b_counts record;
@@ -171,6 +194,11 @@ begin
 end $$;
 select pg_temp.be('c3');
 do $$ begin
+  assert pg_temp.try(format($q$
+    insert into public.notifications (recipient_id, actor_id, type, title, message, entity_type, entity_id)
+    select following_user_id, follower_user_id, 'follow_request', 'Request', 'stale', 'follow_request', id::text
+      from public.follow_requests where follower_user_id = %L and following_user_id = %L
+  $q$, pg_temp.u('c3'), pg_temp.u('b2'))) = '42501', 'stale request after promotion must still fail RLS';
   assert exists (
     select 1 from public.notifications
     where recipient_id = pg_temp.u('c3') and actor_id = pg_temp.u('b2') and type = 'follow_accepted'
@@ -197,8 +225,7 @@ begin
   assert b_st = 'accepted', 're-following a now-public account must auto-accept';
 end $$;
 
--- 11: Suspended private member can still switch is_private = false (promoting pending requests),
---     while direct follow_requests accept updates remain blocked with P0001.
+-- Suspended profiles can change visibility but cannot gain followers.
 reset role;
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values ('20000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -220,7 +247,28 @@ begin
 
   update public.profiles set is_private = false where id = pg_temp.u('b2');
   select status into d_st from public.follow_requests where follower_user_id = pg_temp.u('d4') and following_user_id = pg_temp.u('b2');
-  assert d_st = 'accepted', 'suspended private member switching to public promotes unblocked pending request';
+  assert d_st = 'rejected', 'suspended owner cannot gain followers by switching to public';
+end $$;
+
+reset role;
+select pg_temp.be('a1');
+update public.profiles set is_private = true where id = pg_temp.u('a1');
+insert into public.follow_requests(follower_user_id, following_user_id, status)
+values (pg_temp.u('d4'), pg_temp.u('a1'), 'pending');
+insert into public.blocked_users (blocker_user_id, blocked_user_id) values (pg_temp.u('a1'), pg_temp.u('d4'));
+update public.profiles set is_private = false where id = pg_temp.u('a1');
+do $$ begin
+  assert not exists (select from public.follow_requests where follower_user_id = pg_temp.u('d4')
+    and following_user_id = pg_temp.u('a1') and status <> 'rejected'), 'blocked request never promoted';
+end $$;
+set local role authenticated;
+select pg_temp.be('d4');
+do $$
+begin
+  assert pg_temp.try(format('insert into public.follow_requests(follower_user_id,following_user_id,status) values (%L,%L,''pending'')',
+    pg_temp.u('d4'), pg_temp.u('b2'))) = '42501', 'another member suspension stays private';
+  assert pg_temp.try(format('insert into public.follow_requests(follower_user_id,following_user_id,status) values (%L,%L,''pending'')',
+    pg_temp.u('d4'), pg_temp.u('a1'))) = '42501', 'blocked follow refused';
 end $$;
 
 select 'instagram_follow_system: all assertions passed';
