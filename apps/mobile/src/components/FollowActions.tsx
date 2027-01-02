@@ -1,7 +1,7 @@
 import React from 'react';
 import { Alert, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { answerFollow, fetchFollowState, requestFollow, stopFollowing, type FollowState } from '@/features/follow';
+import { answerFollow, fetchFollowState, requestFollow, stopFollowing, type FollowState, type FollowStatus } from '@/features/follow';
 import { useAuth } from '@/providers/AuthProvider';
 import { friendlyError } from '@/lib/errors';
 import { useTheme } from '@/theme';
@@ -17,10 +17,14 @@ export function FollowActions({ userId, name, children }: { userId: string; name
   const state = useQuery({ queryKey: key, queryFn: () => fetchFollowState(profile!.id, userId), enabled: !!profile, staleTime: 0 });
 
   const change = useMutation({
-    mutationFn: (action: 'follow' | 'stop' | 'accept' | 'decline') => {
+    mutationFn: async (action: 'follow' | 'stop' | 'accept' | 'decline'): Promise<FollowStatus | undefined> => {
       if (action === 'follow') return requestFollow(profile!, userId);
-      if (action === 'stop') return stopFollowing(profile!.id, userId);
-      return answerFollow(profile!, userId, action === 'accept');
+      if (action === 'stop') {
+        await stopFollowing(profile!.id, userId);
+        return undefined;
+      }
+      await answerFollow(profile!, userId, action === 'accept');
+      return undefined;
     },
     // The button changes at once, and goes back with the message below it if that could not be saved.
     onMutate: async (action) => {
@@ -36,6 +40,11 @@ export function FollowActions({ userId, name, children }: { userId: string; name
               : { ...before, theirs: action === 'accept' ? 'accepted' : 'none' },
         );
       return before;
+    },
+    onSuccess: (nextMine, action) => {
+      if (action === 'follow' && nextMine) {
+        qc.setQueryData<FollowState>(key, (current) => (current ? { ...current, mine: nextMine } : current));
+      }
     },
     onError: (_error, _action, before) => qc.setQueryData(key, before),
     // Counts and lists change, and following a private profile opens it up.

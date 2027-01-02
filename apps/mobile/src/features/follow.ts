@@ -23,16 +23,35 @@ export async function fetchFollowState(me: string, other: string): Promise<Follo
   return { mine: status(me), theirs: status(other) };
 }
 
-export async function requestFollow(me: { id: string; username: string }, other: string): Promise<void> {
+export async function requestFollow(me: { id: string; username: string }, other: string): Promise<'pending' | 'accepted'> {
   // A declined request keeps its row, so asking again starts by clearing the old one.
   await stopFollowing(me.id, other);
   const { data, error } = await supabase
     .from('follow_requests')
     .insert({ follower_user_id: me.id, following_user_id: other, status: 'pending' })
-    .select('id')
+    .select('id, status')
     .single();
   if (error) throw error;
-  await notify(me.id, other, { type: 'follow_request', title: 'Follow Request', message: `@${me.username} sent you a follow request.`, entity_type: 'follow_request', entity_id: data.id });
+  if (data.status === 'accepted') {
+    await notify(me.id, other, { type: 'new_follower', title: 'New Follower', message: `@${me.username} started following you.`, entity_type: 'user', entity_id: me.id });
+    return 'accepted';
+  }
+  const sent = await notify(me.id, other, { type: 'follow_request', title: 'Follow Request', message: `@${me.username} sent you a follow request.`, entity_type: 'follow_request', entity_id: data.id });
+  if (!sent) {
+    // If the target switched from private to public before the notification was written,
+    // the DB promoted the row to 'accepted' and rejected the stale 'follow_request' notification.
+    const { data: latest, error: latestError } = await supabase
+      .from('follow_requests')
+      .select('status')
+      .eq('follower_user_id', me.id)
+      .eq('following_user_id', other)
+      .maybeSingle();
+    if (!latestError && latest?.status === 'accepted') {
+      await notify(me.id, other, { type: 'new_follower', title: 'New Follower', message: `@${me.username} started following you.`, entity_type: 'user', entity_id: me.id });
+      return 'accepted';
+    }
+  }
+  return 'pending';
 }
 
 /** Unfollows, or takes back a request. Their following of me is left alone. */
@@ -56,7 +75,11 @@ export async function answerFollow(me: { id: string; username: string }, other: 
 }
 
 /** The follow itself is already saved, so a notification that fails is only logged. */
-async function notify(actor: string, recipient: string, row: { type: string; title: string; message: string; entity_type: string; entity_id: string }) {
+async function notify(actor: string, recipient: string, row: { type: string; title: string; message: string; entity_type: string; entity_id: string }): Promise<boolean> {
   const { error } = await supabase.from('notifications').insert({ ...row, actor_id: actor, recipient_id: recipient });
-  if (error) console.warn('Follow notification not sent:', error.message);
+  if (error) {
+    console.warn('Follow notification not sent:', error.message);
+    return false;
+  }
+  return true;
 }

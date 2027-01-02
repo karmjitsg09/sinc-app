@@ -124,6 +124,7 @@ export default function NotificationItem({
     switch (notification.type) {
       case 'follow_request':
       case 'follow_accepted':
+      case 'new_follower':
         return <UserPlus size={12} className="text-blue" />;
       case 'post_like':
         return <Heart size={12} className="text-red" fill="currentColor" />;

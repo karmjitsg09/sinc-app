@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getBatchFollowStatuses, sendFollowRequest, respondToFollowRequest } from '../lib/socialService';
+import { getBatchFollowStatuses, removeFollow, sendFollowRequest, respondToFollowRequest } from '../lib/socialService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
@@ -31,6 +31,7 @@ export default function ProfileSearchResults({
   const activeUserId = currentUser?.id || currentUserId;
 
   const [followStatuses, setFollowStatuses] = useState<Record<string, any>>({});
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
   const userIds = users.map((u) => u.id).join(',');
 
   useEffect(() => {
@@ -49,26 +50,49 @@ export default function ProfileSearchResults({
   // Shown at once. If it could not be saved, the button goes back with a message.
   const handleFollowAction = async (e: React.MouseEvent, targetUser: SearchProfileUser) => {
     e.stopPropagation();
-    if (!activeUserId) return;
+    if (!activeUserId || busyIds[targetUser.id]) return;
     const currentInfo = followStatuses[targetUser.id] || { status: 'none' };
     const show = (info: any) => setFollowStatuses((prev) => ({ ...prev, [targetUser.id]: info }));
+    setBusyIds((prev) => ({ ...prev, [targetUser.id]: true }));
 
-    if (currentInfo.status === 'none') {
-      show({ status: 'pending_sent' });
-      const res = await sendFollowRequest(activeUserId, targetUser.id);
-      if (!res?.success) {
-        show(currentInfo);
-        toast.error(res?.error || 'Could not send the follow request. Please try again.');
-      } else if (res.status === 'accepted') {
-        show({ status: 'accepted' });
+    try {
+      if (currentInfo.status === 'none') {
+        // Optimistically show the expected state when account privacy is known; always reconcile with backend.
+        if (targetUser.is_private === false) show({ ...currentInfo, status: 'accepted' });
+        else if (targetUser.is_private === true) show({ ...currentInfo, status: 'pending_sent' });
+        const res = await sendFollowRequest(activeUserId, targetUser.id);
+        if (!res?.success) {
+          show(currentInfo);
+          toast.error(res?.error || 'Could not update follow status. Please try again.');
+        } else {
+          show({
+            ...currentInfo,
+            status: res.status === 'accepted' ? 'accepted' : 'pending_sent',
+            request: res.request || currentInfo.request
+          });
+        }
+      } else if (currentInfo.status === 'accepted' || currentInfo.status === 'pending_sent') {
+        const nextInfo = {
+          ...currentInfo,
+          status: currentInfo.incomingRequest ? 'pending_received' : 'none',
+          request: currentInfo.incomingRequest || null
+        };
+        show(nextInfo);
+        const res = await removeFollow(activeUserId, targetUser.id);
+        if (!res?.success) {
+          show(currentInfo);
+          toast.error(res?.error || 'Could not update follow status. Please try again.');
+        }
+      } else if (currentInfo.status === 'pending_received') {
+        show({ ...currentInfo, status: 'none', followsMe: true, incomingRequest: null, request: null });
+        const res = await respondToFollowRequest(currentInfo.incomingRequest?.id || currentInfo.request?.id, activeUserId, targetUser.id, 'accepted');
+        if (!res?.success) {
+          show(currentInfo);
+          toast.error(res?.error || 'Could not accept the follow request. Please try again.');
+        }
       }
-    } else if (currentInfo.status === 'pending_received') {
-      show({ ...currentInfo, status: 'accepted' });
-      const res = await respondToFollowRequest(currentInfo.request?.id, activeUserId, targetUser.id, 'accepted');
-      if (!res?.success) {
-        show(currentInfo);
-        toast.error(res?.error || 'Could not accept the follow request. Please try again.');
-      }
+    } finally {
+      setBusyIds((prev) => ({ ...prev, [targetUser.id]: false }));
     }
   };
 
@@ -171,7 +195,16 @@ export default function ProfileSearchResults({
                         ? 'var(--text-secondary)'
                         : undefined
                   }}
-                  disabled={status === 'pending_sent' || status === 'accepted'}
+                  disabled={Boolean(busyIds[user.id])}
+                  title={
+                    status === 'accepted'
+                      ? 'Unfollow'
+                      : status === 'pending_sent'
+                      ? 'Cancel follow request'
+                      : status === 'pending_received'
+                      ? 'Accept follow request'
+                      : 'Follow'
+                  }
                   onClick={(e) => handleFollowAction(e, user)}
                 >
                   {status === 'accepted'
