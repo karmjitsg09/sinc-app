@@ -7,13 +7,15 @@ export interface PostViewProps {
   postId?: string | null;
   /** The post as the list showed it, so the page opens without waiting. */
   initialPost?: FormattedPost | null;
+  /** A comment to show first, because a notification led to it. */
+  focusCommentId?: string | null;
   onBack?: () => void;
   onNavigateToProfile?: (user: any) => void;
   onSelectTopic?: (topicId: string) => void;
 }
 
 /** One post with its comments. */
-export default function PostView({ postId, initialPost = null, onBack, onNavigateToProfile, onSelectTopic }: PostViewProps) {
+export default function PostView({ postId, initialPost = null, focusCommentId, onBack, onNavigateToProfile, onSelectTopic }: PostViewProps) {
   const [post, setPost] = useState<FormattedPost | null>(initialPost);
   const [status, setStatus] = useState<'loading' | 'ready' | 'gone' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -45,7 +47,7 @@ export default function PostView({ postId, initialPost = null, onBack, onNavigat
         <h1 className="sinc-visually-hidden">Post</h1>
       </div>
       {shown ? (
-        <PostCard key={shown.id} post={shown} detail onNavigateToProfile={onNavigateToProfile} onSelectTopic={onSelectTopic} onChanged={setPost} onGone={() => onBack?.()} />
+        <PostCard key={shown.id} post={shown} detail focusCommentId={focusCommentId} onNavigateToProfile={onNavigateToProfile} onSelectTopic={onSelectTopic} onChanged={setPost} onGone={() => onBack?.()} />
       ) : status === 'loading' ? (
         <PostCardsLoading count={1} />
       ) : status === 'failed' ? (

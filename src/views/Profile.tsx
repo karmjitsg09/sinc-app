@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getFollowStatus, sendFollowRequest, respondToFollowRequest, removeFollow, subscribeToLocalState } from '../lib/socialService';
+import { classifyFollowRealtimeEvent, createStatsRefreshTracker } from '../lib/followStatus';
 import { rejectAndBlockUser, unblockUser, blockUser, subscribeToBlockState } from '../lib/blockService';
 import ReportDialog from '../components/moderation/ReportDialog';
 import ShareSheet from '../components/share/ShareSheet';
@@ -19,6 +20,7 @@ import {
   getProfileActivityStatus,
   getProfileRow
 } from '../lib/profileService';
+import { onReconnect } from '../lib/onReconnect';
 import { isPrivateVisibility, normalizePrivacySettings } from '../lib/privacySettings';
 import { loadProfileFields } from '../lib/profileFields';
 import { getOrCreateDirectConversation } from '../messaging/services/conversationService';
@@ -186,6 +188,7 @@ export default function Profile({
 
       // Base profile, private details (owner-only) or shared location, and the numbers, all at the same time
       let userObj = isSelf ? currentUser : targetUser;
+      const statsToken = statsTrackerRef.current.begin(activeUserId);
       const [privRes, dbProfile, sharedPlace, statsData] = await Promise.all([
         isSelf ? getUserPrivateDetails(activeUserId) : null,
         isSupabaseConfigured
@@ -256,7 +259,7 @@ export default function Profile({
 
       if (isMountedRef?.current !== false) {
         if (userObj) setProfileData(userObj);
-        setStats(statsData);
+        if (statsTrackerRef.current.isCurrent(statsToken)) setStats(statsData);
         setLoadingProfile(false);
       }
     } catch (err) {
@@ -284,6 +287,27 @@ export default function Profile({
     }
   }, [activeUserId]);
 
+  // One per-profile stats refresh tracker so slower, older reads cannot overwrite newer counts.
+  const statsTrackerRef = useRef(createStatsRefreshTracker());
+  useEffect(() => {
+    statsTrackerRef.current.setProfile(activeUserId || '');
+  }, [activeUserId]);
+
+  const refreshProfileStats = useCallback(
+    (isAlive?: () => boolean) => {
+      if (!activeUserId) return;
+      const token = statsTrackerRef.current.begin(activeUserId);
+      getProfileStats(activeUserId)
+        .then((s) => {
+          if ((isAlive ? isAlive() : true) && statsTrackerRef.current.isCurrent(token)) {
+            setStats(s);
+          }
+        })
+        .catch(() => {});
+    },
+    [activeUserId]
+  );
+
   useEffect(() => {
     const isMounted = { current: true };
     fetchProfileDetails(isMounted);
@@ -292,9 +316,7 @@ export default function Profile({
     // Subscribe to post mutations
     const unsubPost = subscribeToPostState(() => {
       fetchUserPosts(isMounted);
-      getProfileStats(activeUserId).then((s) => {
-        if (isMounted.current) setStats(s);
-      });
+      refreshProfileStats(() => isMounted.current);
     });
 
     // Subscribe to profile mutations
@@ -304,10 +326,11 @@ export default function Profile({
 
     return () => {
       isMounted.current = false;
+      statsTrackerRef.current.invalidate();
       unsubPost();
       unsubProfile();
     };
-  }, [fetchProfileDetails, fetchUserPosts, activeUserId]);
+  }, [fetchProfileDetails, fetchUserPosts, refreshProfileStats, activeUserId]);
 
   // 3. Fetch Follow Status & live follower/following counts (including own profile)
   useEffect(() => {
@@ -324,11 +347,7 @@ export default function Profile({
       }
     }
 
-    function refreshStats() {
-      getProfileStats(activeUserId).then((s) => {
-        if (isSubscribed) setStats(s);
-      });
-    }
+    const refreshStats = () => refreshProfileStats(() => isSubscribed);
 
     if (!isSelf) checkStatus();
 
@@ -359,20 +378,21 @@ export default function Profile({
             table: 'follow_requests'
           },
           (payload: any) => {
-            const row = payload.new || payload.old;
-            if (!row || !isSubscribed) return;
-            const touchesProfile = row.follower_user_id === activeUserId || row.following_user_id === activeUserId;
+            if (!isSubscribed) return;
+            const { touchesProfile, touchesPair } = classifyFollowRealtimeEvent(payload, activeUserId, currentUser.id);
             if (touchesProfile) refreshStats();
-            if (
-              !isSelf &&
-              ((row.follower_user_id === currentUser.id && row.following_user_id === activeUserId) ||
-               (row.follower_user_id === activeUserId && row.following_user_id === currentUser.id))
-            ) {
+            if (!isSelf && touchesPair) {
               checkStatus();
             }
           }
         )
-        .subscribe();
+        .subscribe(
+          onReconnect(() => {
+            if (!isSubscribed) return;
+            if (!isSelf) void checkStatus();
+            refreshStats();
+          })
+        );
     }
 
     return () => {
@@ -383,7 +403,7 @@ export default function Profile({
         supabase.removeChannel(channel);
       }
     };
-  }, [isSelf, currentUser?.id, activeUserId]);
+  }, [isSelf, currentUser?.id, activeUserId, refreshProfileStats]);
 
   // 3b. Fetch & live-sync privacy-enforced activity status for another user's profile
   useEffect(() => {
@@ -448,10 +468,7 @@ export default function Profile({
     isChangingFollow.current = false;
   };
 
-  const syncProfileStats = () => {
-    if (!activeUserId) return;
-    getProfileStats(activeUserId).then((s) => setStats(s)).catch(() => {});
-  };
+  const syncProfileStats = () => refreshProfileStats();
 
   const handleFollow = async () => {
     // If currently following or requested, clicking unfollows / cancels only our outgoing relationship.

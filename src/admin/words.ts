@@ -8,6 +8,7 @@ export const ACTION_NAME: Record<string, string> = {
   first_owner: 'Became the first owner',
   accept_invitation: 'Joined the team',
   set_up_authenticator: 'Set up a new authenticator',
+  open_admin_area: 'Logged in to the admin area',
   invite_member: 'Invited to the team',
   change_role: 'Changed a role',
   remove_team_member: 'Removed from the team',

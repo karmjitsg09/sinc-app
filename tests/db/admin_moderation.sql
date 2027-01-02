@@ -7,7 +7,7 @@ grant select on ids to authenticated, service_role;
 insert into ids select n, gen_random_uuid() from unnest(array['post','post2','post3','comment','story','channel','msg','other_msg','chat','team_post']) n;
 create function pg_temp.i(p_name text) returns uuid language sql as $$ select id from ids where name = p_name $$;
 -- Decides like the website does: with a request id.
-create function pg_temp.request(p_id uuid default gen_random_uuid()) returns uuid language sql as $$ select set_config('request.headers', jsonb_build_object('x-request-id', p_id)::text, true); select p_id $$;
+create function pg_temp.request(p_id uuid default gen_random_uuid()) returns uuid language sql as $$ select set_config('request.headers', jsonb_build_object('x-sinc-admin-login', 'by-the-website', 'x-request-id', p_id)::text, true); select p_id $$;
 
 insert into public.posts (id, user_id, content, image_url) values
   (pg_temp.i('post'), pg_temp.id('member'), 'bad post', 'http://x/storage/v1/object/public/post-media/posts/' || pg_temp.id('member') || '/' || pg_temp.i('post') || '/a.png'),

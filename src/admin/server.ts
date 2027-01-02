@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash, randomBytes } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
@@ -13,10 +14,16 @@ export interface AdminRefusal {
   message: string;
 }
 
-const STATUS: Record<string, number> = { not_found: 404, not_allowed: 403, team_protected: 403, code_needed: 403, last_owner: 409, slow_down: 429, running: 409 };
+const STATUS: Record<string, number> = { signed_out: 401, no_access: 403, not_found: 404, not_allowed: 403, team_protected: 403, code_needed: 403, last_owner: 409, slow_down: 429, running: 409 };
 const NOT_FOUND: AdminRefusal = { ok: false, code: 'not_found', message: 'Not found' };
+const SIGNED_OUT: AdminRefusal = { ok: false, code: 'signed_out', message: 'Log in first' };
+const NO_ACCESS: AdminRefusal = { ok: false, code: 'no_access', message: 'You do not have access to this' };
 const FAILED: AdminRefusal = { ok: false, code: 'failed', message: 'This did not work. Try again in a moment.' };
 const MAX_BODY = 20_000;
+/** Proves that this website opened the admin area for a login. The browser sends it only here, and no script can read it. */
+const LOGIN_COOKIE = '__Host-sinc_admin';
+/** As long as the database accepts it (admin_private.through_website). */
+const LOGIN_SECONDS = 7 * 24 * 60 * 60;
 
 export function answer(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
@@ -25,25 +32,35 @@ export const refuse = (refusal: AdminRefusal): Response => answer(refusal, STATU
 
 export interface AdminCaller {
   userId: string;
+  sessionId: string;
   /** The address of this website, for links in emails. */
   origin: string;
   /** Acts as the person themselves: the database decides what they may do. */
   db: SupabaseClient;
 }
 
+/** Browsers name the page a POST comes from. The phone app and other programs have no page on this website. */
+function fromThisWebsite(req: Request): boolean {
+  const origin = req.headers.get('origin');
+  return Boolean(origin && URL.canParse(origin) && new URL(origin).host === req.headers.get('host'));
+}
+
+const loginCookie = (req: Request) => req.headers.get('cookie')?.split('; ').find((c) => c.startsWith(`${LOGIN_COOKIE}=`))?.slice(LOGIN_COOKIE.length + 1);
+
 /**
- * Who is calling, from their signed token only. Everyone without a proper login gets the same
- * "not found" as an unknown page. Whether they are on the team is decided by the database.
+ * Who is calling, from their signed token only. Whether they are on the team, and whether this website
+ * opened the admin area for their login, is decided by the database.
  */
 export async function getCaller(req: Request, needsCode: boolean): Promise<AdminCaller | Response> {
   const auth = await verifyServerAuth(req);
   if (!auth.authenticated) {
     if (auth.status >= 500) console.error(`[admin] ${auth.error}`);
-    return refuse(NOT_FOUND);
+    return refuse(SIGNED_OUT);
   }
+  if (!fromThisWebsite(req)) return refuse(NO_ACCESS);
   const claims = decodeJwt(auth.token); // the signature was checked above
-  if (claims.aud !== 'authenticated' || claims.role !== 'authenticated' || !claims.session_id) return refuse(NOT_FOUND);
-  if (needsCode && claims.aal !== 'aal2') return refuse(NOT_FOUND);
+  if (claims.aud !== 'authenticated' || claims.role !== 'authenticated' || typeof claims.session_id !== 'string') return refuse(SIGNED_OUT);
+  if (needsCode && claims.aal !== 'aal2') return refuse(NO_ACCESS);
 
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -51,12 +68,14 @@ export async function getCaller(req: Request, needsCode: boolean): Promise<Admin
     console.error('[admin] SUPABASE_URL or the publishable key is not set');
     return refuse(FAILED);
   }
+  const login = loginCookie(req);
   const requestId = z.uuid().safeParse(req.headers.get('x-request-id'));
   return {
     userId: auth.userId,
+    sessionId: claims.session_id,
     origin: new URL(req.url).origin,
     db: createClient(url, key, {
-      global: { headers: { Authorization: `Bearer ${auth.token}`, ...(requestId.success && { 'x-request-id': requestId.data }) } },
+      global: { headers: { Authorization: `Bearer ${auth.token}`, ...(login && { 'x-sinc-admin-login': login }), ...(requestId.success && { 'x-request-id': requestId.data }) } },
       auth: { persistSession: false, autoRefreshToken: false },
     }),
   };
@@ -70,6 +89,39 @@ export async function callDatabase(caller: AdminCaller, fn: string, args: Record
   // The details can hold member data, so only the code is logged.
   console.error(`[admin] ${fn} failed with ${error.code}`);
   return FAILED;
+}
+
+/**
+ * The database answers "not found" for a missing item and to everyone without access alike.
+ * Only a person who is in the admin area learns that it was the item.
+ */
+async function refuseFor(caller: AdminCaller, refusal: AdminRefusal): Promise<Response> {
+  if (refusal.code !== 'not_found') return refuse(refusal);
+  const session = (await callDatabase(caller, 'admin_session', {})) as { state?: string };
+  return refuse(session.state === 'ready' ? refusal : NO_ACCESS);
+}
+
+/** Right after an accepted code: opens the admin area for this login, in this browser. */
+async function openForLogin(caller: AdminCaller): Promise<Response> {
+  const service: SupabaseClient | null = getServerSupabaseAdminClient();
+  if (!service) {
+    console.error('[admin] SUPABASE_SECRET_KEY is not set');
+    return refuse(FAILED);
+  }
+  const secret = randomBytes(32).toString('base64url');
+  const { data: opened, error } = await service.rpc('admin_open_website_login', {
+    p_user_id: caller.userId,
+    p_session_id: caller.sessionId,
+    p_secret_hash: createHash('sha256').update(secret).digest('hex'),
+  });
+  if (error) {
+    console.error(`[admin] the admin area could not be opened: ${error.code}`);
+    return refuse(FAILED);
+  }
+  if (!opened) return refuse({ ...NO_ACCESS, message: 'Log in on the SINC website in a browser to use the admin area.' });
+  const res = answer({ ok: true });
+  res.headers.append('Set-Cookie', `${LOGIN_COOKIE}=${secret}; Path=/; Max-Age=${LOGIN_SECONDS}; HttpOnly; Secure; SameSite=Strict`);
+  return res;
 }
 
 const isRefusal = (value: unknown): value is AdminRefusal => typeof value === 'object' && value !== null && (value as { ok?: unknown }).ok === false;
@@ -116,7 +168,7 @@ export async function handleReportedFile(req: Request): Promise<Response> {
   const input = ADMIN_CALLS['open-file'].input.safeParse(await req.json().catch(() => null));
   if (!input.success) return refuse({ ok: false, code: 'invalid', message: 'This request is not valid' });
   const allowed = await callDatabase(caller, 'admin_open_file', input.data);
-  if (isRefusal(allowed)) return refuse(allowed);
+  if (isRefusal(allowed)) return refuseFor(caller, allowed);
 
   const service: SupabaseClient | null = getServerSupabaseAdminClient();
   if (!service) {
@@ -161,13 +213,13 @@ export async function handleAdminCall(req: Request, name: string): Promise<Respo
 
   if (name === 'run-operation') {
     const refusal = await runOperation(caller, (input.data as { p_id: string }).p_id);
-    return refusal ? refuse(refusal) : answer({ ok: true });
+    return refusal ? refuseFor(caller, refusal) : answer({ ok: true });
   }
 
   const data = await callDatabase(caller, call.fn, input.data as Record<string, unknown>);
-  if (isRefusal(data)) return refuse(data);
-  // Someone who is not on the team learns nothing, not even that this exists.
-  if (name === 'session' && (data as { state?: string }).state === 'none') return refuse(NOT_FOUND);
+  if (isRefusal(data)) return refuseFor(caller, data);
+  if (name === 'session' && (data as { state?: string }).state === 'none') return refuse(NO_ACCESS);
+  if (name === 'confirm-authenticator') return openForLogin(caller);
 
   // The change is saved. Files, logins and emails that belong to it follow; a failure there can be run again.
   const operations = (data as { operations?: string[] } | null)?.operations ?? [];

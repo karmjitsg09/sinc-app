@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveFollowStatus } from '../../src/lib/followStatus.ts';
+import { classifyFollowRealtimeEvent, createStatsRefreshTracker, resolveFollowStatus } from '../../src/lib/followStatus.ts';
 
 const row = (from, to, status) => ({ id: `${from}-${to}`, follower_user_id: from, following_user_id: to, status });
 
@@ -57,4 +57,80 @@ test('the profile button reads the statuses the follow service returns', () => {
   const header = readFileSync(new URL('../../src/components/profile/ProfileHeader.tsx', import.meta.url), 'utf8');
   assert.match(header, /isPending = followStatus === 'pending_sent'/);
   assert.match(header, /hasIncomingRequest = followStatus === 'pending_received'/);
+});
+
+test('stats refresh discards an older follow read that resolves after an unfollow read', async () => {
+  const tracker = createStatsRefreshTracker();
+  let followersCount = 0;
+
+  let resolveFollow;
+  let resolveUnfollow;
+  const followRead = new Promise((resolve) => {
+    resolveFollow = resolve;
+  });
+  const unfollowRead = new Promise((resolve) => {
+    resolveUnfollow = resolve;
+  });
+
+  const apply = (token, promise) =>
+    promise.then((count) => {
+      if (tracker.isCurrent(token)) followersCount = count;
+    });
+
+  const followTask = apply(tracker.begin('profile-b'), followRead);
+  const unfollowTask = apply(tracker.begin('profile-b'), unfollowRead);
+
+  // Unfollow finishes first, then the slower older follow read finishes afterwards.
+  resolveUnfollow(0);
+  await unfollowTask;
+  assert.equal(followersCount, 0);
+
+  resolveFollow(1);
+  await followTask;
+  assert.equal(followersCount, 0, 'older follow count must not overwrite newer unfollow count');
+
+  // Switching profiles also invalidates any still-pending read for the previous profile.
+  const staleProfileToken = tracker.begin('profile-b');
+  tracker.setProfile('profile-c');
+  assert.equal(tracker.isCurrent(staleProfileToken), false);
+});
+
+test('follow realtime classification handles DELETE payloads with empty new or primary-key-only old', () => {
+  assert.deepEqual(
+    classifyFollowRealtimeEvent(
+      { eventType: 'DELETE', new: {}, old: { follower_user_id: 'alice', following_user_id: 'bob' } },
+      'bob',
+      'alice'
+    ),
+    { touchesProfile: true, touchesPair: true }
+  );
+
+  assert.deepEqual(
+    classifyFollowRealtimeEvent(
+      { eventType: 'DELETE', new: {}, old: { follower_user_id: 'alice', following_user_id: 'carol' } },
+      'bob',
+      'alice'
+    ),
+    { touchesProfile: false, touchesPair: false }
+  );
+
+  // Default REPLICA IDENTITY only sends the primary key in `old`.
+  assert.deepEqual(
+    classifyFollowRealtimeEvent({ eventType: 'DELETE', new: {}, old: { id: 'req-1' } }, 'bob', 'alice'),
+    { touchesProfile: true, touchesPair: true }
+  );
+
+  assert.deepEqual(
+    classifyFollowRealtimeEvent({ eventType: 'DELETE', new: {}, old: { id: 'req-1' } }, 'bob', 'bob'),
+    { touchesProfile: true, touchesPair: false }
+  );
+
+  assert.deepEqual(
+    classifyFollowRealtimeEvent(
+      { eventType: 'INSERT', new: { follower_user_id: 'alice', following_user_id: 'bob' }, old: {} },
+      'bob',
+      'carol'
+    ),
+    { touchesProfile: true, touchesPair: false }
+  );
 });

@@ -1,15 +1,18 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { notFound } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
+import { saveReturnUrl } from '@/lib/sessionStartup';
 import { AdminError, adminCall, adminKey } from './api';
 import { AdminContext, type AdminValue } from './context';
 import { AdminShell } from './AdminShell';
-import { CodeDialog, CodeScreen, ExpiredScreen, SetupScreen } from './Authenticator';
+import { CodeDialog, CodeScreen, DeniedScreen, ExpiredScreen, SetupScreen } from './Authenticator';
 import type { AdminSession } from './types';
 import { LoadError } from './ui';
+
+/** Answers that end the visit; anything else is worth another try. */
+const ENDED = ['signed_out', 'no_access'];
 
 /**
  * Decides what a visitor to /admin sees. It only chooses the screen: every request is checked again
@@ -25,13 +28,21 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
-    retry: (count, error) => count < 2 && !(error instanceof AdminError && error.code === 'not_found'),
+    retry: (count, error) => count < 2 && !(error instanceof AdminError && ENDED.includes(error.code)),
   });
-  const hidden = (!loadingSession && !isAuthenticated) || (session.error instanceof AdminError && session.error.code === 'not_found');
+  const ended = session.error instanceof AdminError && ENDED.includes(session.error.code) ? session.error.code : null;
+  const signedOut = (!loadingSession && !isAuthenticated) || ended === 'signed_out';
+  const closed = signedOut || ended !== null;
+  const leaving = useRef(false);
   useEffect(() => {
     // Nothing the team saw stays in memory once access ends.
-    if (hidden) queryClient.removeQueries({ queryKey: adminKey(), predicate: (q) => q.queryKey[1] !== 'session' });
-  }, [hidden, queryClient]);
+    if (closed) queryClient.removeQueries({ queryKey: adminKey(), predicate: (q) => q.queryKey[1] !== 'session' });
+    if (!signedOut || leaving.current) return;
+    leaving.current = true;
+    // Logging in, also with Google, leads back to this page.
+    saveReturnUrl(window.location.pathname + window.location.search);
+    window.location.replace('/login');
+  }, [closed, signedOut, queryClient]);
 
   // One dialog for "enter a new code", shared by every action that needs one.
   const [askingCode, setAskingCode] = useState(false);
@@ -56,6 +67,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    leaving.current = true; // who logs in next did not ask for this page
     await logout();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load, so nothing stays in memory
     window.location.assign('/login');
@@ -67,9 +79,9 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     [me, run, askingCode, signOut],
   );
 
-  if (hidden) notFound();
-  if (!me) {
-    if (session.isError) return <main id="sinc-main-content" className="adm-center"><LoadError error={session.error} onRetry={() => session.refetch()} /></main>;
+  if (ended === 'no_access') return <DeniedScreen username={user?.username} onSignOut={signOut} />;
+  if (signedOut || !me) {
+    if (session.isError && !signedOut) return <main id="sinc-main-content" className="adm-center"><LoadError error={session.error} onRetry={() => session.refetch()} /></main>;
     return <main id="sinc-main-content" className="adm-center" aria-busy="true" />;
   }
   if (me.state === 'expired') return <ExpiredScreen onSignOut={signOut} />;

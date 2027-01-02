@@ -9,7 +9,7 @@ update auth.users set email_confirmed_at = now() where id = pg_temp.id('member')
 insert into public.content_reports (reporter_id, target_type, target_id, target_user_id, reason) values (pg_temp.id('member2'), 'profile', pg_temp.id('member'), pg_temp.id('member'), 'spam');
 insert into public.content_reports (reporter_id, target_type, target_id, target_user_id, reason) values (pg_temp.id('member2'), 'profile', pg_temp.id('moderator'), pg_temp.id('moderator'), 'hate');
 update public.content_reports set created_at = now() - interval '25 hours' where target_user_id = pg_temp.id('member');
-create function pg_temp.request() returns text language sql as $$ select set_config('request.headers', jsonb_build_object('x-request-id', gen_random_uuid())::text, true) $$;
+create function pg_temp.request() returns text language sql as $$ select set_config('request.headers', jsonb_build_object('x-sinc-admin-login', 'by-the-website', 'x-request-id', gen_random_uuid())::text, true) $$;
 create function pg_temp.names(p jsonb) returns text language sql as $$ select coalesce(string_agg(x ->> 'username', ',' order by x ->> 'username'), '') from jsonb_array_elements(p) x $$;
 set local role authenticated;
 

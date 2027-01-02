@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { CornerDownRight, Flag, Heart, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { compactNumber, relativeTime } from '@sinc/shared';
@@ -15,14 +15,22 @@ import ReportDialog from '../moderation/ReportDialog';
 import CommentInput from './CommentInput';
 import { withLinks } from './PostText';
 
-interface Props {
+export interface CommentsProps {
   id: string;
   postId: string;
   postAuthorId: string;
   /** Put the cursor in the box when the comments were opened by a click. */
   autoFocus: boolean;
   onCount: (by: number) => void;
+  /** After a comment is gone: counts that were read while it was being deleted may still include it. */
+  onDeleted: () => void;
   onNavigateToProfile?: (user: { id: string; name: string }) => void;
+  /** Why this member cannot write here, or null when they can. */
+  closed: string | null;
+  /** Fills a window: the list scrolls and the box stays below it. */
+  panel?: boolean;
+  /** A comment to show first and mark. */
+  focusId?: string | null;
 }
 
 type Data = InfiniteData<CommentPage, CommentPage['next']>;
@@ -31,6 +39,8 @@ type Data = InfiniteData<CommentPage, CommentPage['next']>;
 interface Thread {
   me?: string;
   postAuthorId: string;
+  closed: boolean;
+  focusId?: string | null;
   replyingTo: string | null;
   startReply: (commentId: string | null) => void;
   send: (content: string, answering: PostComment | null) => Promise<boolean>;
@@ -58,17 +68,18 @@ const insert = (data: Data | undefined, comment: PostComment): Data | undefined 
 };
 
 /** The comments of a post: newest first, replies under the comment they answer. */
-export default function Comments({ id, postId, postAuthorId, autoFocus, onCount, onNavigateToProfile }: Props) {
+export default function Comments({ id, postId, postAuthorId, autoFocus, onCount, onDeleted, onNavigateToProfile, closed, panel, focusId }: CommentsProps) {
   const { user } = useAuth();
   const toast = useToast();
   const client = useQueryClient();
-  const key = ['post-comments', postId, user?.id ?? null];
+  const key = ['post-comments', postId, user?.id ?? null, focusId ?? null];
+  const scroller = useRef<HTMLDivElement>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<PostComment | null>(null);
   const [toReport, setToReport] = useState<PostComment | null>(null);
   const { data, isPending, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } = useInfiniteQuery({
     queryKey: key,
-    queryFn: ({ pageParam }) => getCommentPage(postId, user?.id, pageParam),
+    queryFn: ({ pageParam }) => getCommentPage(postId, user?.id, pageParam, focusId),
     initialPageParam: null as CommentPage['next'],
     getNextPageParam: (last) => last.next,
     staleTime: 15_000,
@@ -97,17 +108,19 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
     };
     change((now) => insert(now, shown));
     onCount(1);
+    if (!parentId) scroller.current?.scrollTo({ top: 0 });
     try {
       const saved = await addComment({ postId, userId: user.id, content, postAuthorId, parentId, replyToUserId: answering?.user_id });
       // The list may have been read again meanwhile, with or without the new comment.
       change((now) => insert(everywhere(now, without(shown.id, saved.id)), saved));
       setReplyingTo((now) => (answering && now === answering.id ? null : now));
       return true;
-    } catch (err) {
+    } catch (err: any) {
       console.error('[Comments] Send error:', err);
       change((now) => everywhere(now, without(shown.id)));
       onCount(-1);
-      toast.error('Unable to post comment. Please try again.');
+      // 42501: the author closed the comments since they were opened here.
+      toast.error(err?.code === '42501' ? 'You cannot comment on this post any more.' : 'Unable to post comment. Please try again.');
       return false;
     }
   };
@@ -156,6 +169,7 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
     onCount(-count);
     try {
       await deleteComment(comment.id);
+      onDeleted();
       toast.success('Comment deleted');
     } catch (err) {
       console.error('[Comments] Delete error:', err);
@@ -168,6 +182,8 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
   const thread: Thread = {
     me: user?.id,
     postAuthorId,
+    closed: !!closed,
+    focusId,
     replyingTo,
     startReply: setReplyingTo,
     send,
@@ -177,36 +193,43 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
     report: setToReport,
     openProfile: onNavigateToProfile,
   };
-  const comments = data?.pages.flatMap((p) => p.comments) ?? [];
+  // The comment a link led to comes first, and again at its own place once that page is loaded.
+  const comments = [...new Map(data?.pages.flatMap((p) => p.comments).map((c) => [c.id, c])).values()];
+  const box = closed ? (
+    <p className="comments-note comments-closed">{closed}</p>
+  ) : user?.id && (
+    <div className="comment-new">
+      <ChatAvatar name={user.name || ''} url={user.avatar_url || user.avatarUrl} size={36} />
+      <CommentInput label="Write a comment" autoFocus={autoFocus} onSubmit={(text) => send(text, null)} />
+    </div>
+  );
 
   return (
-    <section id={id} className="comments" aria-label="Comments">
-      {user?.id && (
-        <div className="comment-new">
-          <ChatAvatar name={user.name || ''} url={user.avatar_url || user.avatarUrl} size={36} />
-          <CommentInput label="Write a comment" autoFocus={autoFocus} onSubmit={(text) => send(text, null)} />
-        </div>
-      )}
-      {isPending ? (
-        <div className="comments-loading" role="status" aria-label="Loading comments">
-          {[72, 48].map((w) => (
-            <div key={w} className="comment-skeleton"><span className="sinc-skeleton" /><span><span className="sinc-skeleton" style={{ width: '30%' }} /><span className="sinc-skeleton" style={{ width: `${w}%` }} /></span></div>
-          ))}
-        </div>
-      ) : isError && !comments.length ? (
-        <p className="comments-note" role="alert">The comments could not be loaded. <button type="button" className="comment-act" onClick={() => void refetch()}>Try again</button></p>
-      ) : comments.length === 0 ? (
-        <p className="comments-note">No comments yet. Start the conversation.</p>
-      ) : (
-        <ul className="comment-list">
-          {comments.map((c) => <CommentRow key={c.id} comment={c} thread={thread} />)}
-        </ul>
-      )}
-      {hasNextPage && (
-        <button type="button" className="comments-more" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
-          {isFetchingNextPage ? 'Loading…' : isFetchNextPageError ? 'Could not load more. Try again' : 'Load more comments'}
-        </button>
-      )}
+    <section id={id} className={`comments${panel ? ' is-panel' : ''}`} aria-label="Comments">
+      {!panel && box}
+      <div ref={scroller} className="comments-scroll">
+        {isPending ? (
+          <div className="comments-loading" role="status" aria-label="Loading comments">
+            {[72, 48].map((w) => (
+              <div key={w} className="comment-skeleton"><span className="sinc-skeleton" /><span><span className="sinc-skeleton" style={{ width: '30%' }} /><span className="sinc-skeleton" style={{ width: `${w}%` }} /></span></div>
+            ))}
+          </div>
+        ) : isError && !comments.length ? (
+          <p className="comments-note" role="alert">The comments could not be loaded. <button type="button" className="comment-act" onClick={() => void refetch()}>Try again</button></p>
+        ) : comments.length === 0 ? (
+          <p className="comments-note">No comments yet.{closed ? '' : ' Start the conversation.'}</p>
+        ) : (
+          <ul className="comment-list">
+            {comments.map((c) => <CommentRow key={c.id} comment={c} thread={thread} />)}
+          </ul>
+        )}
+        {hasNextPage && (
+          <button type="button" className="comments-more" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+            {isFetchingNextPage ? 'Loading…' : isFetchNextPageError ? 'Could not load more. Try again' : 'Load more comments'}
+          </button>
+        )}
+      </div>
+      {panel && box}
 
       <Dialog
         open={!!toDelete}
@@ -233,7 +256,12 @@ function CommentRow({ comment, thread }: { comment: PostComment; thread: Thread 
   const [menuAt, setMenuAt] = useState<MenuAnchor | null>(null);
   // The words in the edit box, or null when it is closed.
   const [editing, setEditing] = useState<string | null>(null);
-  const [repliesOpen, setRepliesOpen] = useState(false);
+  const [repliesOpen, setRepliesOpen] = useState(comment.replies.some((r) => r.id === thread.focusId));
+  const row = useRef<HTMLLIElement>(null);
+  const focused = comment.id === thread.focusId;
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView({ block: 'center' });
+  }, [focused]);
   const { profile, replies } = comment;
   const mine = me === comment.user_id;
   const replying = thread.replyingTo === comment.id;
@@ -248,7 +276,7 @@ function CommentRow({ comment, thread }: { comment: PostComment; thread: Thread 
   const shownReplies = repliesOpen ? replies : replies.filter((r) => r.sending);
 
   return (
-    <li className={`comment${comment.sending ? ' is-sending' : ''}`}>
+    <li ref={row} className={`comment${comment.sending ? ' is-sending' : ''}${focused ? ' is-focused' : ''}`}>
       <button type="button" className="comment-avatar" onClick={openProfile} aria-label={`Open the profile of ${profile.name}`}>
         <ChatAvatar name={profile.name} url={profile.avatar_url} size={comment.parent_id ? 28 : 36} />
       </button>
@@ -285,7 +313,7 @@ function CommentRow({ comment, thread }: { comment: PostComment; thread: Thread 
             <button type="button" className={`comment-act comment-like${comment.likedByMe ? ' is-on' : ''}`} onClick={() => thread.like(comment)} aria-pressed={comment.likedByMe} aria-label={`Like the comment by ${profile.name}${comment.likeCount ? `, ${comment.likeCount} so far` : ''}`}>
               <Heart size={15} aria-hidden="true" />{comment.likeCount > 0 && compactNumber(comment.likeCount)}
             </button>
-            <button type="button" className="comment-act" onClick={() => thread.startReply(replying ? null : comment.id)} aria-expanded={replying}>Reply</button>
+            {!thread.closed && <button type="button" className="comment-act" onClick={() => thread.startReply(replying ? null : comment.id)} aria-expanded={replying}>Reply</button>}
             <button type="button" className="comment-act" onClick={(e) => setMenuAt(anchorBelow(e.currentTarget))} aria-label={`More for the comment by ${profile.name}`} aria-haspopup="menu"><MoreHorizontal size={16} /></button>
           </div>
         )}

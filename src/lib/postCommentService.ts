@@ -45,8 +45,8 @@ const toComment = (row: any, liked?: Set<string>): PostComment => ({
   replies: []
 });
 
-/** One page of comments, newest first, each with its replies. */
-export async function getCommentPage(postId: string, userId: string | null | undefined, after: CommentPage['next'] = null): Promise<CommentPage> {
+/** One page of comments, newest first, each with its replies. The first page starts with the thread of `focusId`, when that is given. */
+export async function getCommentPage(postId: string, userId: string | null | undefined, after: CommentPage['next'] = null, focusId?: string | null): Promise<CommentPage> {
   let query = supabase
     .from('post_comments')
     .select(COLUMNS)
@@ -60,6 +60,19 @@ export async function getCommentPage(postId: string, userId: string | null | und
   if (top.error) throw top.error;
 
   const rows = top.data.slice(0, PAGE);
+  const last = rows[rows.length - 1];
+  if (focusId && !after) {
+    const focus = await supabase.from('post_comments').select('id, parent_id').eq('post_id', postId).eq('id', focusId).maybeSingle();
+    if (focus.error) throw focus.error;
+    const threadId = focus.data && (focus.data.parent_id ?? focus.data.id);
+    const at = rows.findIndex((r) => r.id === threadId);
+    if (at >= 0) rows.unshift(...rows.splice(at, 1));
+    else if (threadId) {
+      const thread = await supabase.from('post_comments').select(COLUMNS).eq('id', threadId).single();
+      if (thread.error) throw thread.error;
+      rows.unshift(thread.data);
+    }
+  }
   if (!rows.length) return { comments: [], next: null };
 
   const replies = await supabase.from('post_comments').select(COLUMNS).in('parent_id', rows.map((r) => r.id)).order('created_at');
@@ -72,7 +85,6 @@ export async function getCommentPage(postId: string, userId: string | null | und
 
   const comments = rows.map((r) => toComment(r, liked));
   for (const r of replies.data) comments.find((c) => c.id === r.parent_id)?.replies.push(toComment(r, liked));
-  const last = rows[rows.length - 1];
   return { comments, next: top.data.length > PAGE ? { created_at: last.created_at, id: last.id } : null };
 }
 

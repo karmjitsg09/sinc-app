@@ -17,7 +17,7 @@ const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: 
 const watch = (page) => {
   page.setDefaultTimeout(8_000);
   page.on('pageerror', (e) => problems.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && !/404|403|400|409|422/.test(m.text()) && problems.push(m.text().slice(0, 200)));
+  page.on('console', (m) => m.type() === 'error' && !/404|403|401|400|409|422/.test(m.text()) && problems.push(m.text().slice(0, 200)));
   return page;
 };
 
@@ -35,15 +35,14 @@ try {
   });
 
   const plainClient = await signedInClient(stack, plain.email, plain.password);
-  await check('visitors and members get the normal not-found page', async () => {
+  await check('visitors are sent to the login page, members are told they have no access', async () => {
     for (const client of [null, plainClient]) {
       const page = watch(await (await openAs(browser, client)).newPage());
       for (const path of ['/admin', '/admin/team']) {
         await page.goto(WEB + path);
-        await page.getByText('This page could not be found.').waitFor();
+        await (client ? page.getByRole('heading', { name: 'You do not have access' }) : page.locator('#email')).waitFor();
         assert.equal(await page.locator('.adm').count(), 0);
       }
-      assert.doesNotMatch(await page.title(), /admin|team/i);
       await page.context().close();
     }
   });
@@ -139,9 +138,9 @@ try {
       const token = (await sessionOf(modClient)).access_token;
       assert.equal((await api('activity', token)).status, 200);
       sql(`update public.team_members set status = 'revoked' where user_id = '${mod.id}'`);
-      assert.equal((await api('activity', token)).status, 404, 'the same token stops working at once');
+      assert.equal((await api('activity', token)).status, 403, 'the same token stops working at once');
       await modPage.getByRole('link', { name: 'Activity log' }).click();
-      await modPage.getByText('This page could not be found.').waitFor();
+      await modPage.getByRole('heading', { name: 'You do not have access' }).waitFor();
     });
   });
 
@@ -151,14 +150,16 @@ try {
     const [head, body, signature] = supToken.split('.');
     const forgedBody = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, 'base64url')), sub: owner.id })).toString('base64url');
     const unsigned = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${forgedBody}.`;
+    const ADMIN_CALL = { team: 1, activity: 1, invite: 1, 'run-operation': 1, __proto__: null };
     for (const [who, token] of Object.entries({ nobody: null, member: memberToken, noCode: noCodeToken, forged: `${head}.${forgedBody}.${signature}`, unsigned, 'publishable key': stack.anonKey, 'secret key': stack.serviceKey })) {
       for (const call of ['team', 'activity', 'invite', 'run-operation', 'constructor', '__proto__', 'nothing']) {
         const res = await api(call, token, { p_username: 'qa_plain', p_role: 'owner', p_id: owner.id });
-        assert.equal(res.status, 404, `${who} on ${call} got ${res.status}`);
+        const want = !(call in ADMIN_CALL) ? 404 : ['member', 'noCode'].includes(who) ? 403 : 401;
+        assert.equal(res.status, want, `${who} on ${call} got ${res.status}`);
         assert.match(res.cache, /no-store/);
       }
     }
-    assert.equal((await api('session', memberToken)).status, 404, 'a member is not told that this exists');
+    assert.equal((await api('session', memberToken)).status, 403);
     assert.equal((await api('team', supToken)).status, 403);
     assert.equal((await api('invite', supToken, { p_username: 'qa_plain', p_role: 'owner' })).status, 403);
     assert.equal((await api('change-role', supToken, { p_user_id: 'x', p_role: 'owner', p_reason: 'long enough' })).status, 400);
@@ -173,7 +174,7 @@ try {
     await page.getByRole('dialog').getByRole('button', { name: 'Reset authenticator' }).click();
     await row(page, sup).getByText('No authenticator yet').waitFor();
     assert.equal(sql(`select count(*) from auth.mfa_factors where user_id = '${sup.id}'`), '0');
-    assert.equal((await api('activity', (await sessionOf(supClient)).access_token)).status, 404);
+    assert.equal((await api('activity', (await sessionOf(supClient)).access_token)).status, 403);
     assert.equal(sql(`select count(*) from public.member_notices where user_id = '${sup.id}' and message like '%reset your authenticator%'`), '1');
     await page.getByRole('link', { name: 'Activity log' }).click();
     await page.locator('.adm-log-row', { hasText: 'Reset an authenticator' }).filter({ hasText: 'Done' }).first().waitFor();
@@ -217,7 +218,7 @@ try {
     await page.getByRole('button', { name: 'Log out' }).click();
     await page.locator('#email').waitFor();
     await page.goto(`${WEB}/admin/team`);
-    await page.getByText('This page could not be found.').waitFor();
+    await page.waitForURL('**/login');
   });
   await check('no errors in the browser console', async () => assert.deepEqual(problems, []));
 } finally {

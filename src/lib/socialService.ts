@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
 import { checkBlockStatus, checkBlockStatuses, isBlockedSync } from './blockService';
 import { resolveFollowStatus, FollowStatus } from './followStatus';
-import { forgetProfiles } from './cachedRead';
+import { forgetProfiles, rememberVerified } from './cachedRead';
 
 // In-memory reactive state for mock mode & fallback state
 let localFollowRequests: any[] = [
@@ -33,7 +33,7 @@ export const searchProfiles = async (query: string = '', currentUserId: string =
     try {
       let req = supabase
         .from('profiles')
-        .select('id, name, username, role, bio, avatar_url, skills, domains, is_private')
+        .select('id, name, username, role, bio, avatar_url, skills, domains, is_verified, is_private')
         .order(qClean ? 'name' : 'created_at')
         .limit(limit);
       if (qClean) {
@@ -46,6 +46,7 @@ export const searchProfiles = async (query: string = '', currentUserId: string =
       }
 
       if (!error && data) {
+        rememberVerified(data);
         const dbProfiles = data.map((p: any) => ({
           id: p.id,
           name: p.name || 'User',
@@ -195,7 +196,7 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
         return { username: 'user', profile: null };
       };
 
-      const notifyFollowOutcome = async (row: any) => {
+      const notifyFollowOutcome = async (row: any): Promise<any> => {
         const { username: senderUsername, profile: senderProfile } = await getSenderProfile();
         if (row.status === 'accepted') {
           await createNotification({
@@ -208,18 +209,77 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
             entityId: currentUserId,
             actorObj: senderProfile
           });
-        } else {
-          await createNotification({
-            recipientId: targetUserId,
-            actorId: currentUserId,
-            type: 'follow_request',
-            title: 'Follow Request',
-            message: `@${senderUsername} sent you a follow request.`,
-            entityType: 'follow_request',
-            entityId: row.id,
-            actorObj: senderProfile
-          });
+          return row;
         }
+
+        const notifRes = await createNotification({
+          recipientId: targetUserId,
+          actorId: currentUserId,
+          type: 'follow_request',
+          title: 'Follow Request',
+          message: `@${senderUsername} sent you a follow request.`,
+          entityType: 'follow_request',
+          entityId: row.id,
+          actorObj: senderProfile
+        });
+
+        // If the target switched from private to public before the notification was written,
+        // the DB promoted the row to 'accepted' and rejected the stale 'follow_request' notification.
+        if (notifRes?.success === false) {
+          const { data: latest, error: latestErr } = await supabase
+            .from('follow_requests')
+            .select('*')
+            .eq('follower_user_id', currentUserId)
+            .eq('following_user_id', targetUserId)
+            .maybeSingle();
+          if (!latestErr && latest?.status === 'accepted') {
+            await createNotification({
+              recipientId: targetUserId,
+              actorId: currentUserId,
+              type: 'new_follower',
+              title: 'New Follower',
+              message: `@${senderUsername} started following you.`,
+              entityType: 'user',
+              entityId: currentUserId,
+              actorObj: senderProfile
+            });
+            return latest;
+          }
+        }
+        return row;
+      };
+
+      const retryRejectedRequest = async (row: any): Promise<any> => {
+        // Re-request a previously rejected row; the DB trigger auto-accepts if target is public.
+        const { data: updatedReq, error: updateErr } = await supabase
+          .from('follow_requests')
+          .update({ status: 'pending', updated_at: new Date().toISOString() })
+          .eq('id', row.id)
+          .eq('status', 'rejected')
+          .select()
+          .maybeSingle();
+
+        if (updateErr) {
+          console.error('[socialService] Error resetting follow request:', updateErr);
+          return { success: false, error: updateErr.message };
+        }
+
+        if (!updatedReq) {
+          const { data: latest, error: latestErr } = await supabase
+            .from('follow_requests')
+            .select('*')
+            .eq('follower_user_id', currentUserId)
+            .eq('following_user_id', targetUserId)
+            .maybeSingle();
+          if (!latestErr && latest && (latest.status === 'pending' || latest.status === 'accepted')) {
+            return { success: true, status: latest.status, request: latest };
+          }
+          return { success: false, error: 'Follow request could not be retried. Please try again.' };
+        }
+
+        const effectiveReq = await notifyFollowOutcome(updatedReq);
+        notifyListeners();
+        return { success: true, status: effectiveReq.status, request: effectiveReq };
       };
 
       if (existing) {
@@ -230,22 +290,7 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
           return { success: true, status: 'accepted', request: existing };
         }
 
-        // If previously rejected, re-request; the DB trigger auto-accepts if target is public.
-        const { data: updatedReq, error: updateErr } = await supabase
-          .from('follow_requests')
-          .update({ status: 'pending', updated_at: new Date().toISOString() })
-          .eq('id', existing.id)
-          .select()
-          .single();
-
-        if (updateErr) {
-          console.error('[socialService] Error resetting follow request:', updateErr);
-          return { success: false, error: updateErr.message };
-        }
-
-        await notifyFollowOutcome(updatedReq);
-        notifyListeners();
-        return { success: true, status: updatedReq.status, request: updatedReq };
+        return await retryRejectedRequest(existing);
       }
 
       // 2. Insert follow row; the DB trigger automatically sets 'accepted' for public profiles
@@ -256,7 +301,8 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
         .select()
         .single();
 
-      // Handle concurrent duplicate taps gracefully by returning the stored row.
+      // Handle concurrent duplicate taps gracefully by returning the stored row,
+      // or retrying if the duplicate was already rejected.
       if (insertErr?.code === '23505') {
         const dup = await supabase
           .from('follow_requests')
@@ -265,6 +311,9 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
           .eq('following_user_id', targetUserId)
           .maybeSingle();
         if (!dup.error && dup.data) {
+          if (dup.data.status === 'rejected') {
+            return await retryRejectedRequest(dup.data);
+          }
           return { success: true, status: dup.data.status, request: dup.data };
         }
       }
@@ -275,10 +324,10 @@ export const sendFollowRequest = async (currentUserId: string, targetUserId: str
       }
 
       // 3. Notify recipient with 'new_follower' (public) or 'follow_request' (private).
-      await notifyFollowOutcome(newReq);
+      const effectiveReq = await notifyFollowOutcome(newReq);
 
       notifyListeners();
-      return { success: true, status: newReq.status, request: newReq };
+      return { success: true, status: effectiveReq.status, request: effectiveReq };
     } catch (e: any) {
       console.error('[socialService] sendFollowRequest exception:', e);
       return { success: false, error: e?.message || 'Failed to send follow request' };

@@ -105,6 +105,47 @@ CREATE TRIGGER follow_requests_auto_accept
 -- ---------------------------------------------------------------------------
 -- 2. Handle private -> public transitions safely
 -- ---------------------------------------------------------------------------
+-- Internal transaction-scoped marker so a suspended private member can still
+-- switch is_private = false (trigger promotes pending requests) while direct
+-- follow accept/update calls remain blocked by admin_private.suspension_error().
+CREATE TABLE IF NOT EXISTS app_private.privacy_promotions (
+  user_id uuid PRIMARY KEY
+);
+ALTER TABLE app_private.privacy_promotions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE app_private.privacy_promotions FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION admin_private.reject_suspended_follow_accept()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL THEN
+    IF NOT (
+      TG_OP = 'UPDATE'
+      AND OLD.status = 'pending'
+      AND NEW.status = 'accepted'
+      AND NEW.following_user_id = auth.uid()
+      AND EXISTS (
+        SELECT 1
+        FROM app_private.privacy_promotions pp
+        WHERE pp.user_id = NEW.following_user_id
+      )
+    ) THEN
+      PERFORM admin_private.suspension_error(auth.uid());
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS follow_requests_block_suspended_accept ON public.follow_requests;
+CREATE TRIGGER follow_requests_block_suspended_accept
+  BEFORE UPDATE ON public.follow_requests
+  FOR EACH ROW WHEN (NEW.status <> 'rejected')
+  EXECUTE FUNCTION admin_private.reject_suspended_follow_accept();
+
 CREATE OR REPLACE FUNCTION app_private.accept_pending_on_public()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -112,6 +153,10 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  INSERT INTO app_private.privacy_promotions (user_id)
+  VALUES (NEW.id)
+  ON CONFLICT (user_id) DO NOTHING;
+
   WITH promoted AS (
     UPDATE public.follow_requests
        SET status = 'accepted',
@@ -140,6 +185,9 @@ BEGIN
       AND n.entity_id = NEW.id::text
       AND NOT n.is_read
   );
+
+  DELETE FROM app_private.privacy_promotions
+   WHERE user_id = NEW.id;
 
   UPDATE public.notifications
      SET is_read = true
@@ -402,6 +450,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.is_valid_notification_event(uuid, uuid, text, text, text) FROM PUBLIC, anon;
 REVOKE EXECUTE ON FUNCTION public.push_to_send(uuid, text, text, text, uuid[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.push_to_send(uuid, text, text, text, uuid[]) TO service_role;
+REVOKE EXECUTE ON FUNCTION admin_private.reject_suspended_follow_accept() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private FROM PUBLIC, anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';

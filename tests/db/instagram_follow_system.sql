@@ -197,5 +197,31 @@ begin
   assert b_st = 'accepted', 're-following a now-public account must auto-accept';
 end $$;
 
+-- 11: Suspended private member can still switch is_private = false (promoting pending requests),
+--     while direct follow_requests accept updates remain blocked with P0001.
+reset role;
+insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+values ('20000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  'follow_d4@example.test', jsonb_build_object('full_name', 'Dan'), now(), now());
+update public.profiles set is_private = true where id = pg_temp.u('b2');
+insert into public.follow_requests (follower_user_id, following_user_id, status)
+values (pg_temp.u('d4'), pg_temp.u('b2'), 'pending');
+insert into public.member_suspensions (user_id, reason, created_by_role)
+values (pg_temp.u('b2'), 'Test suspension', 'owner');
+
+set local role authenticated;
+select pg_temp.be('b2');
+do $$
+declare d_st text;
+begin
+  assert pg_temp.try(format($q$
+    update public.follow_requests set status = 'accepted' where follower_user_id = %L and following_user_id = %L
+  $q$, pg_temp.u('d4'), pg_temp.u('b2'))) = 'P0001', 'suspended member cannot directly accept follow request';
+
+  update public.profiles set is_private = false where id = pg_temp.u('b2');
+  select status into d_st from public.follow_requests where follower_user_id = pg_temp.u('d4') and following_user_id = pg_temp.u('b2');
+  assert d_st = 'accepted', 'suspended private member switching to public promotes unblocked pending request';
+end $$;
+
 select 'instagram_follow_system: all assertions passed';
 rollback;

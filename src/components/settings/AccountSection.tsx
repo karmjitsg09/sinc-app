@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Copy, LogOut, Pencil } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { supabase } from '../../lib/supabase';
 import DeleteAccountCard from './DeleteAccountCard';
-import { SettingsGroup, SettingsRow } from './SettingsParts';
+import { LinkRow, SettingsGroup, SettingsRow } from './SettingsParts';
 
 const PROVIDERS: Record<string, string> = { google: 'Google', email: 'Email and password' };
 
@@ -13,6 +15,17 @@ export default function AccountSection({ user, onEditProfile }: { user: any; onE
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState('');
   const [leaving, setLeaving] = useState(false);
+  // Only decides whether the link shows. The admin area checks everyone again.
+  const team = useQuery({
+    queryKey: ['on-the-team', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_session');
+      if (error) throw error;
+      return (data as { state: string }).state !== 'none';
+    },
+    enabled: Boolean(user?.id),
+    staleTime: 5 * 60_000,
+  });
   const providers: string[] = user?.sign_in_providers || [];
   const hasPassword = providers.includes('email');
   const avatar = user?.avatar_url || user?.user_metadata?.avatar_url;
@@ -65,6 +78,12 @@ export default function AccountSection({ user, onEditProfile }: { user: any; onE
         </div>
         <SettingsRow label="Username" text={<>@{user?.username || 'not chosen yet'}. Change it in Edit profile.</>} />
       </SettingsGroup>
+
+      {team.data && (
+        <SettingsGroup title="SINC team">
+          <LinkRow label="Admin area" text="Opens with a code from your authenticator app." href="/admin" />
+        </SettingsGroup>
+      )}
 
       <SettingsGroup title="Signing in">
         <SettingsRow label="Email address" text={user?.email || 'Not available'} />

@@ -11,13 +11,17 @@ export default function DeviceStorageContent() {
       </p>
 
       <h2>1. Cookies</h2>
-      <p>SINC sets no cookies of its own. Our database provider, Supabase, uses one:</p>
+      <p>SINC sets no cookies for members. Our database provider, Supabase, uses one:</p>
       <ul>
         <li>
           <strong><code>__cf_bm</code> (necessary):</strong> set by Cloudflare on the Supabase address SINC loads its data from. It tells people
           from attacking programs, expires after about 30 minutes without use, and cannot be read by SINC.
         </li>
       </ul>
+      <p>
+        People on the SINC team also get <code>__Host-sinc_admin</code> (necessary) when they open the team area. It proves that they logged in
+        on this website with a code, and expires after 7 days.
+      </p>
       <p>If you choose &ldquo;Continue with Google&rdquo;, you visit Google&rsquo;s own pages, where Google&rsquo;s cookies and policies apply.</p>
 
       <h2>2. Necessary browser storage</h2>

@@ -30,6 +30,11 @@ export function forget(...names: CachedName[]): void {
   names.forEach((name) => queryClient.removeQueries({ queryKey: [ROOT, name] }));
 }
 
+/** Tells the verified badges what the database just said about these people, so they need not ask again. */
+export function rememberVerified(people: ({ id: string; is_verified?: boolean | null } | null | undefined)[]): void {
+  for (const p of people) if (p && typeof p.is_verified === 'boolean') queryClient.setQueryData(['verified', p.id], p.is_verified);
+}
+
 /** The suggestions on the home page; their buttons show who is followed already. */
 export const WHO_TO_FOLLOW = ['who-to-follow'];
 

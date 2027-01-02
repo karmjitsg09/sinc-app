@@ -28,12 +28,12 @@ async function check(name, work) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
-// Records any full-screen canvas from the first moment of every page, however briefly it shows.
+// Records any full-screen canvas from the first moment of every page, however briefly it shows. The small one that fills the sides of a video post is not meant.
 async function newContext(options) {
   const context = await browser.newContext({ reducedMotion: 'no-preference', ...options });
   await context.addInitScript(() => {
     new MutationObserver(() => {
-      if (document.querySelector('canvas')) sessionStorage.setItem('qa_canvas_seen', '1');
+      if (document.querySelector('canvas:not(.reel-backdrop)')) sessionStorage.setItem('qa_canvas_seen', '1');
     }).observe(document, { childList: true, subtree: true });
   });
   context.on('page', (page) => {

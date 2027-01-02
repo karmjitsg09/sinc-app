@@ -24,6 +24,11 @@ export interface FeedPost {
   code_snippet: string | null;
   domain: string | null;
   created_at: string;
+  /** What the author decided. The database enforces it; these only keep the app from offering what would be refused. */
+  only_me: boolean;
+  hide_like_count: boolean;
+  allow_sharing: boolean;
+  may_comment: boolean | null;
   author: Author | null;
   like_count: number;
   comment_count: number;
@@ -33,7 +38,7 @@ export interface FeedPost {
 
 const PAGE_SIZE = 20;
 const AUTHOR = 'author:profiles!posts_user_id_fkey(id, name, username, role, avatar_url)';
-const POST_COLUMNS = `id, user_id, content, image_url, link_url, code_snippet, domain, created_at, ${AUTHOR}, post_likes(count), post_comments(count)` as const;
+const POST_COLUMNS = `id, user_id, content, image_url, link_url, code_snippet, domain, created_at, only_me, hide_like_count, allow_sharing, may_comment, ${AUTHOR}, post_likes(count), post_comments(count)` as const;
 
 /** `image_url` holds a path or address, or for several pictures a JSON array of media objects. Returns the first picture. */
 export function firstImage(imageUrl: string | null): string | null {

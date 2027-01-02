@@ -2,9 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { queryClient } from './queryClient';
-import { getPostInteractionSummary, PostInteractionSummary, setPostLiked, setPostSaved, subscribeToPostInteractions } from './postInteractionService';
-
-const NONE: PostInteractionSummary = { likeCount: 0, commentCount: 0, shareCount: 0, saveCount: 0, likedByMe: false, savedByMe: false };
+import { EMPTY_SUMMARY, getPostInteractionSummary, PostInteractionSummary, setPostLiked, setPostSaved, subscribeToPostInteractions } from './postInteractionService';
 
 interface Options {
   /** Counts a list has read for all its posts together. Leave out on a page with one post; then they are read and kept live here. */
@@ -17,7 +15,7 @@ interface Options {
 export function usePostInteractions(post: { id: string; author_id: string }, { summary, inList, onSaveToggle }: Options) {
   const { user } = useAuth();
   const toast = useToast();
-  const [counts, setCounts] = useState<PostInteractionSummary>(summary ?? NONE);
+  const [counts, setCounts] = useState<PostInteractionSummary>(summary ?? EMPTY_SUMMARY);
   // While a choice is being saved, counts read a moment earlier must not undo it on screen.
   const liking = useRef(false);
   const saving = useRef(false);
@@ -40,20 +38,22 @@ export function usePostInteractions(post: { id: string; author_id: string }, { s
     if (summary) show(summary);
   }, [summary, show]);
 
+  const readCounts = useCallback(
+    () => getPostInteractionSummary(post.id, user?.id).then(show, (err) => console.warn('[usePostInteractions] Could not load the counts:', err)),
+    [post.id, user?.id, show],
+  );
   useEffect(() => {
     if (inList) return;
-    const read = () =>
-      getPostInteractionSummary(post.id, user?.id).then(show, (err) => console.warn('[usePostInteractions] Could not load the counts:', err));
-    void read();
-    return subscribeToPostInteractions(post.id, read);
-  }, [inList, post.id, user?.id, show]);
+    void readCounts();
+    return subscribeToPostInteractions(post.id, readCounts);
+  }, [inList, post.id, readCounts]);
 
   const toggleLike = async () => {
     if (!user?.id) return void toast.warning('Please sign in to like posts.');
     if (liking.current) return;
     liking.current = true;
     const liked = !counts.likedByMe;
-    const set = (value: boolean) => setCounts((now) => ({ ...now, likedByMe: value, likeCount: Math.max(0, now.likeCount + (value ? 1 : -1)) }));
+    const set = (value: boolean) => setCounts((now) => ({ ...now, likedByMe: value, likeCount: now.likesHidden ? 0 : Math.max(0, now.likeCount + (value ? 1 : -1)) }));
     set(liked);
     try {
       await setPostLiked(post.id, user.id, liked, post.author_id);
@@ -91,5 +91,5 @@ export function usePostInteractions(post: { id: string; author_id: string }, { s
   const changeComments = useCallback((by: number) => setCounts((now) => ({ ...now, commentCount: Math.max(0, now.commentCount + by) })), []);
   const addShare = useCallback(() => setCounts((now) => ({ ...now, shareCount: now.shareCount + 1 })), []);
 
-  return { counts, toggleLike, toggleSave, changeComments, addShare };
+  return { counts, toggleLike, toggleSave, changeComments, readCounts, addShare };
 }

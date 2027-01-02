@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+import { onReconnect } from '../../lib/onReconnect';
 
 export interface FormattedDomainMessage {
   id: string;
@@ -42,6 +43,8 @@ export interface SubscribeDomainParams {
   channelId: string;
   currentUserId?: string;
   onMessage: (message: FormattedDomainMessage) => void;
+  /** The connection is back after it was lost: messages sent meanwhile were not received. */
+  onMissed: () => void;
 }
 
 const PAGE = 500;
@@ -198,7 +201,8 @@ export function subscribeToDomainChannel({
   domainId,
   channelId,
   currentUserId,
-  onMessage
+  onMessage,
+  onMissed
 }: SubscribeDomainParams): () => void {
   if (!isSupabaseConfigured || !domainId || !channelId) {
     return () => {};
@@ -229,6 +233,7 @@ export function subscribeToDomainChannel({
   };
 
   const channel = getOrCreateChannel(domainId, channelId);
+  const reconnected = onReconnect(onMissed);
 
   channel
     .on(
@@ -256,6 +261,7 @@ export function subscribeToDomainChannel({
       }
     )
     .subscribe((status, err) => {
+      reconnected(status);
       if (err) {
         console.warn(`[domainMessageService] Subscription error on ${channelName}:`, err);
       }

@@ -188,8 +188,8 @@ try {
   });
   await check('files: members, guessed numbers and typed paths get nothing', async () => {
     const plain = await token(reporterClient);
-    assert.equal((await api('file', plain, { p_type: 'post', p_id: second.id, p_n: 0 })).status, 404);
-    assert.equal((await api('file', null, { p_type: 'post', p_id: second.id, p_n: 0 })).status, 404);
+    assert.equal((await api('file', plain, { p_type: 'post', p_id: second.id, p_n: 0 })).status, 403);
+    assert.equal((await api('file', null, { p_type: 'post', p_id: second.id, p_n: 0 })).status, 401);
     const access = await token(modClient);
     assert.notEqual((await api('file', access, { p_type: 'post', p_id: second.id, p_n: 7 })).status, 200);
     assert.notEqual((await api('file', access, { bucket: 'post-media', path: first.path })).status, 200);

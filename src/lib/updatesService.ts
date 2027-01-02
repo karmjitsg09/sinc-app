@@ -2,6 +2,7 @@ import { batchLoader, STORY_BUCKET, storyMedia, storyMediaPathFromUrl } from '@s
 import { uploadWithProgress } from './storageUpload';
 import { noteSearchChange } from './searchSync';
 import { supabase, isSupabaseConfigured } from './supabase';
+import { onReconnect } from './onReconnect';
 
 /** Stories are called Updates in the product. Media lives in a private bucket (migration 20261211000008). */
 export const UPDATE_MEDIA_BUCKET = STORY_BUCKET;
@@ -278,7 +279,7 @@ export function subscribeToUpdates(onChange: (payload: any) => void): () => void
   const channel = supabase
     .channel('public:updates')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'updates' }, onChange)
-    .subscribe();
+    .subscribe(onReconnect(() => onChange(null)));
   return () => {
     supabase.removeChannel(channel);
   };

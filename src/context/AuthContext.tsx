@@ -8,7 +8,7 @@ import { queryClient } from '../lib/queryClient';
 import { needsProfileSetup } from '../lib/profileFields';
 import { clearAllUserLocalCache } from '../lib/cacheCleanup';
 import { unsubscribeFromPush } from '../lib/pushNotificationService';
-import { forget, remember } from '../lib/cachedRead';
+import { forget, remember, rememberVerified } from '../lib/cachedRead';
 import type { UserProfile } from '../types';
 import { TEAM_CONTACT_EMAIL } from '@sinc/shared';
 
@@ -165,28 +165,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const emailUsername = authUser.email ? authUser.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '') : '';
 
       try {
-        const { data: dbProfile, error: profileErr } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', authUser.id)
-          .maybeSingle();
+        // Together: every screen waits for these two.
+        const [{ data: dbProfile, error: profileErr }, { data: privData }] = await Promise.all([
+          supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
+          supabase.from('user_private_details').select('*').eq('user_id', authUser.id).maybeSingle()
+        ]);
 
         if (profileErr && profileErr.code !== 'PGRST116') {
           console.warn('[Profile Fetch Notice]:', profileErr.message);
         }
 
         let privateDetails: any = null;
-        try {
-          const { data: privData } = await supabase
-            .from('user_private_details')
-            .select('*')
-            .eq('user_id', authUser.id)
-            .maybeSingle();
-          if (privData) {
-            privateDetails = privData;
-            remember('private-details', authUser.id, privData);
-          }
-        } catch (_) {}
+        if (privData) {
+          privateDetails = privData;
+          remember('private-details', authUser.id, privData);
+        }
 
         // Missing column (migration not deployed yet) or a failed read: do not lock the member out.
         let termsRequired = privateDetails?.terms_required === true;
@@ -201,6 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (dbProfile) {
           remember('profile', authUser.id, dbProfile);
+          rememberVerified([dbProfile]);
           const userAvatar = dbProfile.avatar_url || rawGoogleAvatar || null;
 
           const profileData: UserProfile = {

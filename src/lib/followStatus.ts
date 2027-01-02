@@ -45,3 +45,73 @@ export function resolveFollowStatus<T extends FollowRow>(
   }
   return { status: 'none', request: outgoing, followsMe, incomingRequest };
 }
+
+export interface StatsRefreshToken {
+  profileId: string;
+  seq: number;
+}
+
+/**
+ * Tracks per-profile stats requests so slower, older reads (or reads for a
+ * previously viewed profile) cannot overwrite newer counts.
+ */
+export function createStatsRefreshTracker() {
+  let activeProfileId = '';
+  let latestSeq = 0;
+
+  return {
+    setProfile(profileId: string) {
+      if (activeProfileId !== profileId) {
+        activeProfileId = profileId;
+        latestSeq += 1;
+      }
+    },
+    begin(profileId: string): StatsRefreshToken {
+      activeProfileId = profileId;
+      latestSeq += 1;
+      return { profileId, seq: latestSeq };
+    },
+    isCurrent(token: StatsRefreshToken): boolean {
+      return token.profileId === activeProfileId && token.seq === latestSeq;
+    },
+    invalidate() {
+      latestSeq += 1;
+    }
+  };
+}
+
+export interface FollowRealtimeClassification {
+  touchesProfile: boolean;
+  touchesPair: boolean;
+}
+
+/**
+ * Matches a Supabase Realtime `follow_requests` payload against the viewed
+ * profile and optional viewer/target pair. On DELETE, Supabase sends `new: {}`
+ * and often a primary-key-only `old` object, so those fall back to refreshing.
+ */
+export function classifyFollowRealtimeEvent(
+  payload: any,
+  activeUserId: string,
+  currentUserId?: string | null
+): FollowRealtimeClassification {
+  const isDelete = payload?.eventType === 'DELETE';
+  const row = isDelete ? payload?.old : payload?.new && Object.keys(payload.new).length > 0 ? payload.new : payload?.old;
+  if (!row || typeof row !== 'object') {
+    return { touchesProfile: false, touchesPair: false };
+  }
+
+  const hasUserIds = Boolean(row.follower_user_id || row.following_user_id);
+  if (isDelete && !hasUserIds) {
+    return { touchesProfile: true, touchesPair: Boolean(currentUserId && currentUserId !== activeUserId) };
+  }
+
+  const touchesProfile = row.follower_user_id === activeUserId || row.following_user_id === activeUserId;
+  const touchesPair = Boolean(
+    currentUserId &&
+      currentUserId !== activeUserId &&
+      ((row.follower_user_id === currentUserId && row.following_user_id === activeUserId) ||
+        (row.follower_user_id === activeUserId && row.following_user_id === currentUserId))
+  );
+  return { touchesProfile, touchesPair };
+}
