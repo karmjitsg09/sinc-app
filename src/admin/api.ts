@@ -16,7 +16,7 @@ export const adminKey = (...parts: unknown[]) => ['admin', ...parts];
 
 async function send(path: string, input: unknown, requestId?: string): Promise<Response> {
   const { data } = await supabase.auth.getSession();
-  if (!data.session) throw new AdminError('not_found', 'Not found');
+  if (!data.session) throw new AdminError('signed_out', 'Log in first');
   let res: Response;
   try {
     res = await fetch(`/api/admin/${path}`, {
@@ -31,8 +31,8 @@ async function send(path: string, input: unknown, requestId?: string): Promise<R
   if (res.ok) return res;
   const body = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
   const code = body?.code ?? 'failed';
-  // Access ended while the page was open: check again, which leads to the "not found" page.
-  if (code === 'not_found' && path !== 'session') void queryClient.invalidateQueries({ queryKey: adminKey('session') });
+  // Access ended while the page was open: check again, which leads to the right screen.
+  if ((code === 'no_access' || code === 'signed_out') && path !== 'session') void queryClient.invalidateQueries({ queryKey: adminKey('session') });
   throw new AdminError(code, body?.message ?? 'This did not work. Try again in a moment.');
 }
 

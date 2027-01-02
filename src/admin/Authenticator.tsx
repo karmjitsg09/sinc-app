@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Copy, ShieldCheck } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
 import Dialog from '@/components/moderation/Dialog';
@@ -101,6 +102,15 @@ export function CodeScreen({ username, onDone, onSignOut }: { username: string; 
       <p>Open your authenticator app and enter the code for SINC. You are logged in as @{username}.</p>
       <CodeForm label="6-digit code" submitLabel="Continue" onDone={onDone} />
       <p className="adm-small">No access to your authenticator app? Ask an owner to reset it.</p>
+    </Frame>
+  );
+}
+
+export function DeniedScreen({ username, onSignOut }: { username?: string; onSignOut: () => void }) {
+  return (
+    <Frame title="You do not have access" onSignOut={onSignOut}>
+      <p>This page is for the SINC team.{username && ` You are logged in as @${username}.`} If you have a team account, log out and use that one.</p>
+      <Link className="sinc-btn sinc-btn-primary adm-wide" href="/">Go to SINC</Link>
     </Frame>
   );
 }

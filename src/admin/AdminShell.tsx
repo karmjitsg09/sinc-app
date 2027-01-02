@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Flag, Gauge, History, LogOut, MessageSquareOff, Monitor, Moon, Search, Sun, UsersRound, type LucideIcon } from 'lucide-react';
 import BrandLogo from '@/components/brand/BrandLogo';
 import { useTheme } from '@/context/ThemeContext';
+import { onReconnect } from '@/lib/onReconnect';
+import { supabase } from '@/lib/supabase';
 import { adminCall, adminKey } from './api';
 import { useAdmin } from './context';
 import type { ReportList, VerificationNews } from './types';
@@ -30,8 +32,40 @@ const THEMES = {
   dark: { name: 'Dark', icon: Moon, next: 'default' },
 } as const;
 
+/** Lists and numbers that change through others. */
+const LIVE = ['report-counts', 'reports', 'passed', 'verification-news', 'verification-figures', 'verification-requests', 'verification-request', 'open-operations', 'dashboard'];
+
+/**
+ * Reads the lists on screen again when the database says that the team's work changed. It never says what changed.
+ * The lists also refresh every minute, so a page that cannot listen is late and not wrong.
+ */
+function useAdminNews() {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        void queryClient.invalidateQueries({ queryKey: adminKey(), predicate: (q) => LIVE.includes(String(q.queryKey[1])) });
+      }, 500);
+    };
+    const channel = supabase.channel('admin-news', { config: { private: true } }).on('broadcast', { event: 'changed' }, refresh);
+    // The connection needs the token from after the authenticator code.
+    void supabase.realtime.setAuth().then(() => {
+      if (!stopped) channel.subscribe(onReconnect(refresh));
+    });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { me, can, signOut } = useAdmin();
+  useAdminNews();
   const { theme, setTheme } = useTheme();
   const { name: themeName, icon: ThemeIcon, next: nextTheme } = THEMES[theme];
   const themeLabel = `Theme: ${themeName}. Change to ${THEMES[nextTheme].name}`;

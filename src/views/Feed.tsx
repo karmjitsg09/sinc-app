@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AlertCircle, ArrowUp, MessageSquarePlus, WifiOff, X } from 'lucide-react';
 import { FEED_CATEGORIES, getCategoryMatchValues } from '../data/mockData';
-import { getPostsByDomain, getPostById, subscribeToPosts, FormattedPost } from '../lib/postService';
+import { getPostsByDomain, getPostById, subscribeToPosts, takeStartedFeed, FormattedPost } from '../lib/postService';
 import { usePostSummaries } from '../lib/usePostSummaries';
 import { useAuth } from '../context/AuthContext';
 import PostCard, { PostCardsLoading } from '../components/post/PostCard';
@@ -10,6 +10,7 @@ import TrendingTopicsWidget from '../components/TrendingTopicsWidget';
 import WhoToFollowWidget from '../components/WhoToFollowWidget';
 import QuickPostComposer from '../components/QuickPostComposer';
 import TopicFilter from '../components/topics/TopicFilter';
+import { useMediaQuery } from '../lib/useMediaQuery';
 
 const PAGE = 15;
 
@@ -71,11 +72,19 @@ export default function Feed({
     setInternalCategory(selectedFeedCategory);
   }, [selectedFeedCategory]);
 
+  // The right column is only on wide screens; elsewhere its lists are not asked for.
+  const showWidgets = useMediaQuery('(min-width: 1025px)');
+
   const activeCategory = onSelectFeedCategory ? selectedFeedCategory : internalCategory;
   const categoryName = FEED_CATEGORIES.find((c) => c.id === activeCategory)?.name ?? activeCategory;
 
   // Counts for every post in the list, read together
   const summaries = usePostSummaries(posts, currentUser?.id);
+
+  const shownPosts = useRef(posts);
+  useEffect(() => {
+    shownPosts.current = posts;
+  }, [posts]);
 
   // Initial load when activeCategory or targetPostId changes
   useEffect(() => {
@@ -89,7 +98,8 @@ export default function Feed({
       setPage(0);
 
       try {
-        const [list, target] = await Promise.all([getPostsByDomain(activeCategory, 0, PAGE), targetPostId ? getPostById(targetPostId) : null]);
+        const started = activeCategory === 'all' ? takeStartedFeed(currentUser?.id) : null;
+        const [list, target] = await Promise.all([started ?? getPostsByDomain(activeCategory, 0, PAGE), targetPostId ? getPostById(targetPostId) : null]);
         if (!isMounted) return;
         setHasMore(list.length === PAGE);
         if (targetPostId) {
@@ -117,7 +127,19 @@ export default function Feed({
         if (!isMounted) return;
         setPosts((prev) => prev.filter((p) => p.id !== deletedPostId));
         setWaiting((prev) => prev.filter((p) => p.id !== deletedPostId));
-      }
+      },
+      // Posted or deleted while the connection was lost.
+      () => void getPostsByDomain(activeCategory, 0, PAGE).then((latest) => {
+        if (!isMounted) return;
+        const have = new Set(latest.map((p) => p.id));
+        const oldest = latest.length === PAGE ? Date.parse(latest[PAGE - 1].created_at) : 0;
+        const exists = (p: FormattedPost) => have.has(p.id) || Date.parse(p.created_at) < oldest;
+        const shown = new Set(shownPosts.current.map((p) => p.id));
+        // An older post that moved up into this page is not news.
+        const last = Date.parse(shownPosts.current.at(-1)?.created_at ?? '') || 0;
+        setPosts((prev) => prev.filter(exists));
+        setWaiting(latest.filter((p) => !shown.has(p.id) && Date.parse(p.created_at) > last));
+      }).catch((err) => console.warn('[Feed] Could not catch up after a lost connection:', err))
     );
 
     return () => {
@@ -279,7 +301,7 @@ export default function Feed({
 
       {/* Right Column: Trending Topics & Who To Follow */}
       <aside className="feed-contextual-column" aria-label="Contextual Widgets">
-        <div className="contextual-sticky-wrapper">
+        {showWidgets && <div className="contextual-sticky-wrapper">
           <TrendingTopicsWidget
             selectedCategory={selectedFeedCategory}
             onSelectCategory={handleSelectCategory}
@@ -288,7 +310,7 @@ export default function Feed({
           <WhoToFollowWidget
             onNavigateToProfile={onNavigateToProfile}
           />
-        </div>
+        </div>}
       </aside>
     </div>
   );

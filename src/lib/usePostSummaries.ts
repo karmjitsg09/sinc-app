@@ -35,9 +35,9 @@ export function usePostSummaries(posts: { id: string }[], userId: string | null 
     const changed = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
-    const unsubscribe = subscribeToFeedInteractions((postId) => {
-      if (!requested.current.has(postId)) return;
-      changed.add(postId);
+    const refresh = (postIds: Iterable<string>) => {
+      for (const postId of postIds) if (requested.current.has(postId)) changed.add(postId);
+      if (changed.size === 0) return;
       timer ??= setTimeout(() => {
         timer = null;
         const batch = [...changed];
@@ -46,7 +46,8 @@ export function usePostSummaries(posts: { id: string }[], userId: string | null 
           .then((found) => !stopped && setSummaries((prev) => ({ ...prev, ...found })))
           .catch((err) => console.warn('[usePostSummaries] Could not refresh the counts:', err));
       }, COLLECT_MS);
-    });
+    };
+    const unsubscribe = subscribeToFeedInteractions((postId) => refresh([postId]), () => refresh(requested.current));
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);

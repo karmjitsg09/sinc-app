@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { sendPush } from '../../lib/pushNotificationService';
+import { onReconnect } from '../../lib/onReconnect';
 
 export interface NotificationItem {
   id: string;
@@ -377,7 +378,6 @@ export const subscribeToRealtimeNotifications = (recipientId: string, onChange: 
       onChange();
     }, 300);
   };
-  let connectedBefore = false;
   const channel = supabase
     .channel(`notifs_hub_${recipientId}`)
     .on(
@@ -390,11 +390,7 @@ export const subscribeToRealtimeNotifications = (recipientId: string, onChange: 
       { event: '*', schema: 'public', table: 'follow_requests', filter: `following_user_id=eq.${recipientId}` },
       changed
     )
-    .subscribe((status) => {
-      if (status !== 'SUBSCRIBED') return;
-      if (connectedBefore) changed();
-      connectedBefore = true;
-    });
+    .subscribe(onReconnect(changed));
 
   return () => {
     if (timer) clearTimeout(timer);

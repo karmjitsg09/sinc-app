@@ -1,7 +1,7 @@
 -- The overview figures and the verified badge.
 begin;
 --include admin_setup.inc
-create function pg_temp.request() returns text language sql as $$ select set_config('request.headers', jsonb_build_object('x-request-id', gen_random_uuid())::text, true) $$;
+create function pg_temp.request() returns text language sql as $$ select set_config('request.headers', jsonb_build_object('x-sinc-admin-login', 'by-the-website', 'x-request-id', gen_random_uuid())::text, true) $$;
 -- Only what this test makes counts, until the rollback.
 set local session_replication_role = replica;
 update public.profiles set created_at = now() - interval '3 years';

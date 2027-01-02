@@ -1,6 +1,7 @@
 import { searchTerm } from '@sinc/shared';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
+import { onReconnect } from './onReconnect';
 
 export interface PostInteractionSummary {
   likeCount: number;
@@ -228,7 +229,7 @@ export const subscribeToPostInteractions = (postId: string, onUpdate: () => void
         { event: '*', schema: 'public', table: 'post_saves', filter: `post_id=eq.${postId}` },
         () => onUpdate()
       )
-      .subscribe();
+      .subscribe(onReconnect(onUpdate));
 
     return () => {
       try {
@@ -246,7 +247,7 @@ export const subscribeToPostInteractions = (postId: string, onUpdate: () => void
 // 6B. ONE LIVE CHANNEL FOR A WHOLE LIST OF POSTS
 // Reports the id of any post that got a like, comment, share or save.
 // ============================================================
-export const subscribeToFeedInteractions = (onChange: (postId: string) => void): () => void => {
+export const subscribeToFeedInteractions = (onChange: (postId: string) => void, onMissed: () => void): () => void => {
   if (!isSupabaseConfigured) return () => {};
 
   const channel = supabase.channel(`post_list_interactions_${++channels}`);
@@ -256,7 +257,7 @@ export const subscribeToFeedInteractions = (onChange: (postId: string) => void):
       if (postId) onChange(postId);
     });
   }
-  channel.subscribe();
+  channel.subscribe(onReconnect(onMissed));
   return () => void supabase.removeChannel(channel);
 };
 

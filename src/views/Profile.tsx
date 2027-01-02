@@ -19,6 +19,7 @@ import {
   getProfileActivityStatus,
   getProfileRow
 } from '../lib/profileService';
+import { onReconnect } from '../lib/onReconnect';
 import { isPrivateVisibility, normalizePrivacySettings } from '../lib/privacySettings';
 import { loadProfileFields } from '../lib/profileFields';
 import { getOrCreateDirectConversation } from '../messaging/services/conversationService';
@@ -359,7 +360,7 @@ export default function Profile({
             }
           }
         )
-        .subscribe();
+        .subscribe(onReconnect(() => isSubscribed && void checkStatus()));
     }
 
     return () => {

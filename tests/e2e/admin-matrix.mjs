@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { signedInClient } from '../../scripts/local-supabase.mjs';
-import { api, checker, leaveTeam, member, ok, service, sessionOf, sql, stack, teamLogin } from './admin-people.mjs';
+import { api, checker, cookieOf, leaveTeam, member, ok, service, sessionOf, sql, stack, teamLogin } from './admin-people.mjs';
 
 const { check, done } = checker();
 const people = await Promise.all([
@@ -66,7 +66,7 @@ try {
   const tokenOf = async (client) => client && (await sessionOf(client)).access_token;
   /** The answer of the database function itself: 'ok' or the code it refuses with. */
   const direct = async (token, call, input) => {
-    const res = await fetch(`${stack.url}/rest/v1/rpc/${FN[call]}`, { method: 'POST', headers: { apikey: stack.anonKey, Authorization: `Bearer ${token ?? stack.anonKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+    const res = await fetch(`${stack.url}/rest/v1/rpc/${FN[call]}`, { method: 'POST', headers: { apikey: stack.anonKey, Authorization: `Bearer ${token ?? stack.anonKey}`, 'Content-Type': 'application/json', ...(token && cookieOf(token) && { 'x-sinc-admin-login': cookieOf(token) }) }, body: JSON.stringify(input) });
     const body = await res.json().catch(() => null);
     if (res.ok) return body && !Array.isArray(body) && body.ok === false ? body.code : 'ok';
     return body.hint || body.code;
@@ -78,12 +78,12 @@ try {
     assert.equal(Object.keys(FN).length, listed.length);
   });
   for (const [who, client] of Object.entries(outside)) {
-    await check(`${who}: every operation answers "not found", by the website and by the database`, async () => {
+    await check(`${who}: every operation is refused, by the website and by the database`, async () => {
       const token = await tokenOf(client);
       const wrong = [];
       await Promise.all([...TABLE, ['run-operation', { p_id: randomUUID() }]].map(async ([call, input]) => {
         const web = await api(call, token, input);
-        if (web.status !== 404) wrong.push(`${call}: website ${web.status}`);
+        if (web.status !== (client ? 403 : 401)) wrong.push(`${call}: website ${web.status}`);
         const db = await direct(token, call, input);
         // 42501: the function itself is closed to people who are not logged in.
         if (db !== (client ? 'not_found' : '42501')) wrong.push(`${call}: database ${db}`);

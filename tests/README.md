@@ -68,6 +68,8 @@ node tests/e2e/messaging.mjs
 node tests/e2e/messaging-mobile.mjs
 node tests/e2e/hub-channels.mjs       # who may write in a hub, website and app
 node tests/e2e/posts.mjs              # posts, and who can open their pictures
+node tests/e2e/realtime.mjs           # posts, likes, follows, hubs: live, and after a lost connection
+node tests/e2e/admin-access.mjs       # who gets into the admin area, on the website and in the app
 ```
 `push-delivery.mjs` sends a real push message to Chrome. It needs the internet and a pair of test keys; see the top of the file.
 

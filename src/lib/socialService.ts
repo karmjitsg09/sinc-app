@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { createNotification } from '../notifications/services/notificationService';
 import { checkBlockStatus, checkBlockStatuses, isBlockedSync } from './blockService';
 import { resolveFollowStatus, FollowStatus } from './followStatus';
-import { forgetProfiles } from './cachedRead';
+import { forgetProfiles, rememberVerified } from './cachedRead';
 
 // In-memory reactive state for mock mode & fallback state
 let localFollowRequests: any[] = [
@@ -33,7 +33,7 @@ export const searchProfiles = async (query: string = '', currentUserId: string =
     try {
       let req = supabase
         .from('profiles')
-        .select('id, name, username, role, bio, avatar_url, skills, domains')
+        .select('id, name, username, role, bio, avatar_url, skills, domains, is_verified')
         .order(qClean ? 'name' : 'created_at')
         .limit(limit);
       if (qClean) {
@@ -46,6 +46,7 @@ export const searchProfiles = async (query: string = '', currentUserId: string =
       }
 
       if (!error && data) {
+        rememberVerified(data);
         const dbProfiles = data.map((p: any) => ({
           id: p.id,
           name: p.name || 'User',
