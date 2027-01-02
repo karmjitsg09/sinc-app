@@ -3,6 +3,7 @@
 /* Player ------------------------------------------------------------------------- */
 .reel { position: relative; display: block; overflow: hidden; background: #16181d; color: #fff; isolation: isolate; }
 .reel > :is(video, .reel-cover) { position: absolute; inset: 0; width: 100%; height: 100%; background: none; object-fit: cover; }
+.reel > .is-hash { background-position: center; background-size: cover; }
 .reel > video { opacity: 0; transition: opacity var(--sinc-duration-normal) ease-out; }
 .reel.is-ready > video { opacity: 1; }
 .reel.is-wide > video { object-fit: contain; }
@@ -52,7 +53,7 @@
 .reels-slide { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 18px; box-sizing: border-box; height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; }
 .reels-stage { position: relative; width: min(100%, 100dvh * 9 / 16); height: 100%; overflow: hidden; }
 .reels-stage > .reel { width: 100%; height: 100%; }
-.reels-skeleton { position: absolute; inset: 0; background: linear-gradient(100deg, #16181d 30%, #23262d 50%, #16181d 70%) 0 0 / 300% 100%; animation: sinc-shimmer 1.6s ease-in-out infinite; }
+.reels-skeleton { position: absolute; inset: 0; background: linear-gradient(100deg, #16181d 30%, #23262d 50%, #16181d 70%) 0 0 / 300% 100%; animation: sinc-shimmer 1.6s ease-in-out infinite, sinc-late 160ms 300ms backwards; }
 
 .reels-bar { position: absolute; top: 0; left: 50%; z-index: 2; display: flex; align-items: center; gap: 8px; width: min(100%, 100dvh * 9 / 16); box-sizing: border-box; padding: calc(8px + env(safe-area-inset-top)) 10px 28px; translate: -50% 0; background: linear-gradient(rgba(0, 0, 0, 0.5), transparent); pointer-events: none; }
 .reels-bar h1 { flex: 1; margin: 0; color: #fff; font: var(--sinc-text-title3); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
@@ -187,7 +188,8 @@
   .cover-picker-words input[type='range'] { height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reels, .comments-panel-layer, .comments-panel, .reel-play, .reels-skeleton { animation: none; }
+  .reels, .comments-panel-layer, .comments-panel, .reel-play { animation: none; }
+  .reels-skeleton { animation: sinc-late 1ms 300ms backwards; }
   .reels-track { scroll-behavior: auto; }
   .reel-spinner { animation-duration: 2s; }
 }

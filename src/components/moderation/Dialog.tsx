@@ -4,6 +4,7 @@ import React, { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useModal } from '../../lib/useModal';
+import { useSwipeToClose } from '../../lib/useSwipeToClose';
 
 interface DialogProps {
   open: boolean;
@@ -25,6 +26,7 @@ export default function Dialog({ open, title, description, onClose, children, fo
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   useModal(open, panelRef, onClose);
+  useSwipeToClose(panelRef, onClose, open);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -32,7 +34,7 @@ export default function Dialog({ open, title, description, onClose, children, fo
     <div className="sinc-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div
         ref={panelRef}
-        className={`sinc-dialog${tone === 'danger' ? ' sinc-dialog-danger' : ''}`}
+        className={`sinc-dialog${tone === 'danger' ? ' sinc-dialog-danger' : ''}${onClose ? ' can-swipe' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

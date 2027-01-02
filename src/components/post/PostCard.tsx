@@ -19,6 +19,7 @@ import PostActions from './PostActions';
 import { AUDIENCES } from './PostSettings';
 import PostText from './PostText';
 import { usePostMenu } from './usePostMenu';
+import { useDeleted } from '../../lib/deleteLater';
 
 export interface PostCardProps {
   post: FormattedPost;
@@ -33,18 +34,21 @@ export interface PostCardProps {
   onChanged?: (post: FormattedPost) => void;
   /** Called with a test for the posts that are gone: this one after deleting it, all by its author after blocking them. */
   onGone?: (gone: (post: { id: string; user_id: string }) => boolean) => void;
+  /** Called at once when this post is being deleted, for a page that shows nothing else. */
+  onDelete?: () => void;
   onSaveToggle?: (saved: boolean) => void;
   /** A comment to show first and mark, because a notification led to it. */
   focusCommentId?: string | null;
 }
 
 /** A post, the same everywhere it appears: feed, post page, saved posts and profiles. */
-export default function PostCard({ post, summary, detail = false, highlighted, onOpen, onNavigateToProfile, onSelectTopic, onChanged, onGone, onSaveToggle, focusCommentId }: PostCardProps) {
+export default function PostCard({ post, summary, detail = false, highlighted, onOpen, onNavigateToProfile, onSelectTopic, onChanged, onGone, onDelete, onSaveToggle, focusCommentId }: PostCardProps) {
   const interactions = usePostInteractions(post, { summary, inList: !detail, onSaveToggle });
   const { counts, toggleLike, toggleSave, changeComments, readCounts } = interactions;
-  const menu = usePostMenu(post, { interactions, onNavigateToProfile, onChanged, onGone });
+  const menu = usePostMenu(post, { interactions, onNavigateToProfile, onChanged, onGone, onDelete });
   const [commentsOpen, setCommentsOpen] = useState(false);
   const ids = useId();
+  const deleted = useDeleted().has(post.id);
 
   const topic = categoryForDomainValue(post.domain);
   const { caption, itemRef } = parseProfileItemRef(post.content);
@@ -62,6 +66,7 @@ export default function PostCard({ post, summary, detail = false, highlighted, o
   const words = caption && <PostText text={caption} full={detail} {...(reel && { lines: 2, lead: <button type="button" className="post-caption-name" onClick={openProfile} disabled={!openProfile}>{post.username}</button> })} />;
   const time = <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}>{relativeTime(post.created_at)}</time>;
 
+  if (deleted) return null;
   return (
     <article className={`feed-post-card${highlighted ? ' highlighted-post' : ''}${detail ? ' is-detail' : ''}`} data-post-id={post.id} aria-labelledby={`${ids}-name`}>
       <header className="post-head">

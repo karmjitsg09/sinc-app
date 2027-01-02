@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search, Home, Compass, MessageSquare, Bell, Bookmark, User, Settings, PlusCircle, CornerDownLeft, type LucideIcon,
+  Search, Home, Compass, Clapperboard, MessageSquare, Bell, Bookmark, User, Settings, PlusCircle, CornerDownLeft, type LucideIcon,
 } from 'lucide-react';
 import { DOMAINS, searchTerm } from '@sinc/shared';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { search } from '../lib/searchService';
+import { useModKey } from '../lib/shortcuts';
 import DomainGlyph from './common/DomainGlyph';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
@@ -26,6 +27,7 @@ type Item =
 const NAV: Extract<Item, { kind: 'nav' }>[] = [
   { kind: 'nav', id: 'home', label: 'Home feed', hint: 'Go to', icon: Home },
   { kind: 'nav', id: 'create-post', label: 'Create a post', hint: 'Action', icon: PlusCircle },
+  { kind: 'nav', id: 'reels', label: 'Reels', hint: 'Go to', icon: Clapperboard },
   { kind: 'nav', id: 'domains', label: 'Domains', hint: 'Go to', icon: Compass },
   { kind: 'nav', id: 'messages', label: 'Messages', hint: 'Go to', icon: MessageSquare },
   { kind: 'nav', id: 'notifications', label: 'Notifications', hint: 'Go to', icon: Bell },
@@ -43,6 +45,7 @@ const initialsOf = (name: string) =>
  * people this member may see.
  */
 export default function CommandPalette({ open, onClose, onNavigate, onOpenProfile, onOpenDomain, onFullSearch }: CommandPaletteProps) {
+  const mod = useModKey();
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<Extract<Item, { kind: 'person' }>[]>([]);
   const [loadingPeople, setLoadingPeople] = useState(false);
@@ -213,6 +216,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenProfil
           <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
           <span><kbd>↵</kbd> to open</span>
           <span><kbd>Esc</kbd> to close</span>
+          <span className="cmdk-anywhere"><kbd>{mod}</kbd><kbd>K</kbd> or <kbd>/</kbd> from anywhere</span>
         </div>
       </div>
     </div>

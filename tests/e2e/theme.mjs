@@ -275,7 +275,7 @@ try {
     menu: ['/', (p) => p.locator('.feed-post-card').first().getByRole('button', { name: /more|options/i }).first().click(), (p) => p.getByText('Copy link')],
     share: [`/post/${post}`, (p) => p.locator('.feed-post-card').getByRole('button', { name: /^Share(,|$)/ }).click(), dialog],
     palette: ['/', (p) => p.keyboard.press('Control+k'), dialog],
-    toast: [`/post/${post}`, async (p) => { await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.locator('.feed-post-card').getByRole('button', { name: /more|options/i }).first().click(); await p.getByText('Copy link').click(); }, (p) => p.getByRole('alert').filter({ hasText: 'copied' })],
+    toast: [`/post/${post}`, async (p) => { await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.locator('.feed-post-card').getByRole('button', { name: /more|options/i }).first().click(); await p.getByText('Copy link').click(); }, (p) => p.getByRole('status').filter({ hasText: 'copied' })],
     newchat: ['/messages', (p) => p.getByRole('button', { name: 'New message' }).click(), dialog],
     edit: ['/profile', (p) => p.getByRole('button', { name: 'Edit Profile' }).first().click(), title(/start with the basics/)],
     ...Object.fromEntries(Object.entries({ Profession: 'What are you?', 'City and country': 'Where are you located?', Skills: 'What are you good at?', 'Domains you follow': 'Which domains are you part of?' }).map(([n, heading]) => [`setup-${n.split(' ')[0].toLowerCase()}`, ['/profile', (p) => p.getByRole('button', { name: n }).first().click(), title(heading)]])),

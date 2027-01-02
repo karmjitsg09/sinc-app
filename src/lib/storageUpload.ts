@@ -14,7 +14,8 @@ export async function uploadWithProgress(bucket: string, path: string, file: Fil
     xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
     xhr.setRequestHeader('Cache-Control', 'max-age=3600');
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(xhr.responseText || 'Upload failed')));
+    // Every file has a path of its own, so one that is there already came with an earlier try.
+    xhr.onload = () => ((xhr.status >= 200 && xhr.status < 300) || /"Duplicate"/.test(xhr.responseText) ? resolve() : reject(new Error(xhr.responseText || 'Upload failed')));
     xhr.onerror = () => reject(new Error('Network error while uploading'));
     xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });

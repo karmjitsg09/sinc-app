@@ -5,9 +5,12 @@ import { getCategoryMatchValues } from '../data/mockData';
 import { noteSearchChange } from './searchSync';
 import { rememberVerified } from './cachedRead';
 import { onReconnect } from './onReconnect';
+import { hashPicture } from './thumbHash';
+import { mayBeStored, saveOnce } from './saveOnce';
 
 const listeners = new Set<() => void>();
-const notifyListeners = () => {
+/** Posts were added, changed or deleted here: lists on other pages read themselves again. */
+export const notifyListeners = () => {
   noteSearchChange();
   listeners.forEach((fn) => fn());
 };
@@ -26,6 +29,8 @@ export interface PostMediaItem {
   layout_type?: string;
   /** What the picture shows, in the author's words. */
   alt?: string;
+  /** What it looks like, blurred, until it is loaded. */
+  hash?: string;
 }
 
 export type PostAudience = 'everyone' | 'followers' | 'only_me';
@@ -131,7 +136,7 @@ export const formatPostRow = (p: any): FormattedPost => {
     }
   }
 
-  if (Array.isArray(p.media_alt)) postMedia = postMedia.map((m, i) => (p.media_alt[i] ? { ...m, alt: p.media_alt[i] } : m));
+  postMedia = postMedia.map((m, i) => ({ ...m, alt: p.media_alt?.[i] || m.alt, hash: p.media_hash?.[i] || undefined }));
 
   const effectiveLayout =
     postMedia.find((m) => m.layout_type)?.layout_type ||
@@ -190,10 +195,10 @@ const attachPostMedia = async (postsList: any[]): Promise<FormattedPost[]> => {
  * usePostMediaUrls turns the path into an address for those who may see the post. The size is part of the
  * name, so a card can reserve exactly the right space before the file arrives.
  */
-async function uploadPostMediaFile(item: CreatePostMediaItem, userId: string, postId: string, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<string> {
+async function uploadPostMediaFile(item: CreatePostMediaItem, name: string, userId: string, postId: string, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<string> {
   const { file, width, height } = item;
   const ext = file.name.match(/\.([a-z0-9]{1,5})$/i)?.[1].toLowerCase() ?? (file.type.startsWith('video') ? 'mp4' : 'jpg');
-  const path = `posts/${userId}/${postId}/${crypto.randomUUID()}${width && height ? `_${width}x${height}` : ''}.${ext}`;
+  const path = `posts/${userId}/${postId}/${name}${width && height ? `_${width}x${height}` : ''}.${ext}`;
   try {
     await uploadWithProgress(POST_MEDIA_BUCKET, path, file, onProgress, signal);
   } catch (error: any) {
@@ -212,6 +217,8 @@ export interface CreatePostMediaItem {
 }
 
 export interface CreatePostParams {
+  /** Made by the form and kept when the same draft is sent again, so a post is never stored twice (see saveOnce). */
+  id?: string;
   authorId?: string;
   /** The topic the member chose. Never filled in for them. */
   domain: string;
@@ -238,6 +245,7 @@ export interface CreatePostParams {
 // ==========================================
 /** Uploads first and then writes the whole post at once, so a failed upload never leaves half a post behind. */
 export const createPost = async ({
+  id = crypto.randomUUID(),
   domain,
   content,
   title = '',
@@ -271,7 +279,6 @@ export const createPost = async ({
   if (authError) console.error('[PostService] Auth getUser error:', authError);
   if (!user) throw new Error('Please log in before creating a post.');
 
-  const id = crypto.randomUUID();
   const media: PostMediaItem[] = [];
   let coverPath: string | null = null;
   const removeUploads = async () => {
@@ -282,48 +289,53 @@ export const createPost = async ({
   };
 
   try {
+    const hashes = Promise.all(mediaItems.map((m) => (m.type === 'image' ? hashPicture(m.file) : cover ? hashPicture(cover.file) : '')));
     const total = mediaItems.reduce((sum, m) => sum + m.file.size, 0);
     let sent = 0;
     for (const [i, item] of mediaItems.entries()) {
       media.push({
         media_type: item.type,
-        media_url: await uploadPostMediaFile(item, user.id, id, (f) => onProgress?.((sent + f * item.file.size) / total), signal),
+        media_url: await uploadPostMediaFile(item, `${i + 1}`, user.id, id, (f) => onProgress?.((sent + f * item.file.size) / total), signal),
         display_order: i,
         layout_type: layout
       });
       sent += item.file.size;
     }
-    if (cover && media.some((m) => m.media_type === 'video')) coverPath = await uploadPostMediaFile(cover, user.id, id, () => {}, signal);
+    if (cover && media.some((m) => m.media_type === 'video')) coverPath = await uploadPostMediaFile(cover, 'cover', user.id, id, () => {}, signal);
     signal?.throwIfAborted();
 
     const video = media.find((m) => m.media_type === 'video');
     const image = media.length > 1 ? JSON.stringify(media) : media[0]?.media_type === 'image' ? media[0].media_url : imageUrl;
-    const { data: newPost, error } = await supabase
-      .from('posts')
-      .insert({
-        id,
-        user_id: user.id,
-        content: text,
-        image_url: image,
-        video_url: video?.media_url ?? null,
-        link_url: link,
-        code_snippet: code,
-        code_language: code ? codeLanguage : null,
-        domain: domain.toLowerCase(),
-        post_type: video ? 'video' : image ? 'image' : link ? 'link' : code ? 'code' : 'text',
-        video_cover: coverPath,
-        ...settingColumns({ ...settings, alts: settings.alts.slice(0, media.length) })
-      })
-      .select('*, profiles:user_id(id, name, username, role, avatar_url)')
-      .single();
+    const row = {
+      id,
+      user_id: user.id,
+      content: text,
+      image_url: image,
+      video_url: video?.media_url ?? null,
+      link_url: link,
+      code_snippet: code,
+      code_language: code ? codeLanguage : null,
+      domain: domain.toLowerCase(),
+      post_type: video ? 'video' : image ? 'image' : link ? 'link' : code ? 'code' : 'text',
+      video_cover: coverPath,
+      media_hash: await hashes,
+      ...settingColumns({ ...settings, alts: settings.alts.slice(0, media.length) })
+    };
+    const columns = '*, profiles:user_id(id, name, username, role, avatar_url)';
+    const { data: newPost, error } = await saveOnce<any>(
+      id,
+      () => supabase.from('posts').insert(row).select(columns).single(),
+      () => supabase.from('posts').select(columns).eq('id', id).eq('user_id', user.id).maybeSingle().retry(false)
+    );
     if (error) {
       console.error('[PostService] Supabase INSERT failed:', error);
-      throw new Error(error.message);
+      throw new Error(mayBeStored(id) ? 'The connection was lost. Your post is still here: try again.' : error.message);
     }
     notifyListeners();
     return formatPostRow(newPost);
   } catch (err) {
-    await removeUploads();
+    // A post that did arrive needs its files; the next try finds them where they are.
+    if (!mayBeStored(id)) await removeUploads();
     throw err;
   }
 };
@@ -373,29 +385,16 @@ export const getVideoPosts = async ({ after, newerThan, limit }: { after?: { cre
 // ==========================================
 // 3. GET POSTS BY AUTHOR FROM PUBLIC.POSTS
 // ==========================================
+/** Newest first. Throws when it cannot be read: an empty list means there are no posts. */
 export const getPostsByAuthor = async (authorId: string): Promise<FormattedPost[]> => {
   if (!authorId || !isSupabaseConfigured) return [];
-
-  try {
-    const { data, error } = await supabase
-      .from('posts')
-      .select('*, profiles:user_id(id, name, username, role, avatar_url)')
-      .eq('user_id', authorId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('[PostService] getPostsByAuthor error:', error);
-      throw error;
-    }
-
-    if (data) {
-      return await attachPostMedia(data);
-    }
-  } catch (e) {
-    console.error('[PostService] getPostsByAuthor exception:', e);
-  }
-
-  return [];
+  const { data, error } = await supabase
+    .from('posts')
+    .select('*, profiles:user_id(id, name, username, role, avatar_url)')
+    .eq('user_id', authorId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return attachPostMedia(data);
 };
 
 // ==========================================
@@ -525,75 +524,23 @@ export const getSharedPost = batchLoader<FormattedPost>(async (ids) => {
 // ==========================================
 // 7. DELETE POST FROM PUBLIC.POSTS (OWNER ONLY)
 // ==========================================
-export const deletePost = async (
-  postId: string,
-  userId?: string
-): Promise<{ success: boolean; postId: string }> => {
-  if (!postId) {
-    throw new Error('Post ID is required for deletion.');
-  }
+export const deletePost = async (postId: string, userId: string): Promise<void> => {
+  // The database lets only the author delete it: for anyone else nothing comes back.
+  const { data, error } = await supabase.from('posts').delete().eq('id', postId).select('id');
+  if (error) throw error;
+  if (!data.length) throw new Error('This post could not be deleted.');
 
-  // Ensure authenticated user
-  const { data: { user: authUser } } = await supabase.auth.getUser();
-  const effectiveUserId = userId || authUser?.id;
+  // Its pictures and videos, which are all in one folder.
+  const folder = `posts/${userId}/${postId}`;
+  const { data: files, error: listError } = await supabase.storage.from(POST_MEDIA_BUCKET).list(folder);
+  const { error: storageError } = files?.length ? await supabase.storage.from(POST_MEDIA_BUCKET).remove(files.map((f) => `${folder}/${f.name}`)) : { error: listError };
+  if (storageError) console.warn('[PostService] The files of a deleted post are still there:', storageError.message);
+};
 
-  if (!effectiveUserId) {
-    throw new Error('You must be signed in to delete a post.');
-  }
-
-  // 1. Verify ownership before attempting deletion
-  const { data: post, error: fetchError } = await supabase
-    .from('posts')
-    .select('id, user_id')
-    .eq('id', postId)
-    .single();
-
-  if (fetchError) {
-    console.error('[PostService] Error fetching post before deletion:', fetchError);
-    throw new Error('Post could not be found or has already been deleted.');
-  }
-
-  const postOwnerId = post.user_id;
-  if (postOwnerId !== effectiveUserId && (!authUser || postOwnerId !== authUser.id)) {
-    throw new Error('You can only delete your own posts.');
-  }
-
-  // 2. Perform DB deletion using the real post UUID
-  const { error: deleteError } = await supabase
-    .from('posts')
-    .delete()
-    .eq('id', postId);
-
-  if (deleteError) {
-    console.error('[PostService] Supabase delete error:', deleteError);
-    throw deleteError;
-  }
-
-  // 3. Clean up uploaded storage files belonging strictly to this post
-  try {
-    const storageFolder = `posts/${postOwnerId}/${postId}`;
-    const clientToUse = supabase;
-    const { data: files } = await clientToUse.storage
-      .from('post-media')
-      .list(storageFolder);
-
-    if (files && Array.isArray(files) && files.length > 0) {
-      const filePathsToRemove = files
-        .filter((f) => f.name && f.name !== '.emptyFolderPlaceholder')
-        .map((f) => `${storageFolder}/${f.name}`);
-
-      if (filePathsToRemove.length > 0) {
-        await clientToUse.storage.from('post-media').remove(filePathsToRemove);
-      }
-    }
-  } catch (storageErr) {
-    console.warn('[PostService] Media storage cleanup notice:', storageErr);
-  }
-
-  // 4. Notify all app subscribers of post state changes
-  notifyListeners();
-
-  return { success: true, postId };
+/** The same in one go, for when the page is being left (see deleteLater). */
+export const deletePostRequests = (post: FormattedPost): [string, unknown?][] => {
+  const files = [...post.media.map((m) => m.media_url), post.video_cover].map((url) => url && extractPostMediaPath(url)).filter((path) => path?.startsWith(`posts/${post.user_id}/${post.id}/`));
+  return [[`/rest/v1/posts?id=eq.${post.id}`], ...(files.length ? [[`/storage/v1/object/${POST_MEDIA_BUCKET}`, { prefixes: files }] as [string, unknown]] : [])];
 };
 
 // ==========================================
@@ -631,7 +578,10 @@ export const updatePost = async (
   if (updates.content !== undefined) payload.content = updates.content.trim();
   if (updates.domain !== undefined) payload.domain = updates.domain.toLowerCase();
   if (updates.settings) Object.assign(payload, settingColumns(updates.settings));
-  if (updates.cover) payload.video_cover = await uploadPostMediaFile(updates.cover, post.user_id, postId, () => {});
+  if (updates.cover) {
+    payload.video_cover = await uploadPostMediaFile(updates.cover, crypto.randomUUID(), post.user_id, postId, () => {});
+    payload.media_hash = [await hashPicture(updates.cover.file)];
+  }
 
   const { data: updatedPost, error: updateError } = await supabase
     .from('posts')

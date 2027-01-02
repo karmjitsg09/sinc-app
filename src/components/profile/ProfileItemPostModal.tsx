@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { extractItemDetails, ITEM_TYPE_LABELS, ITEM_TYPE_ICONS, createProfileItemPost } from '../../lib/profileItemPostService';
 import { useCommunityTermsGate } from '../moderation/useCommunityTermsGate';
 import TopicPicker, { TOPIC_NEEDED } from '../topics/TopicPicker';
+import { useSaveId } from '../../lib/saveOnce';
 
 export interface ProfileItemPostModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ function ProfileItemPostModalBody({
 }: ProfileItemPostModalProps) {
 
   const [caption, setCaption] = useState('');
+  const saveId = useSaveId();
   const [domain, setDomain] = useState('');
   const [topicOpen, setTopicOpen] = useState(false);
   const [topicError, setTopicError] = useState('');
@@ -50,6 +52,7 @@ function ProfileItemPostModalBody({
         return;
       }
       const newPost = await createProfileItemPost({
+        id: saveId.for([item, caption, domain]),
         userId: userId || '',
         itemType,
         item,
@@ -57,6 +60,7 @@ function ProfileItemPostModalBody({
         domain
       });
 
+      saveId.done();
       setPostSuccess(true);
       if (onPostSuccess) onPostSuccess(newPost);
 

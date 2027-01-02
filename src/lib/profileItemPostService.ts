@@ -177,6 +177,8 @@ export const replaceCaption = (content: string, caption: string): string =>
   [caption.trim(), content.match(MARKER)?.[0]].filter(Boolean).join('\n\n');
 
 export interface CreateProfileItemPostParams {
+  /** See createPost. */
+  id: string;
   userId: string;
   itemType: string;
   item: any;
@@ -188,6 +190,7 @@ export interface CreateProfileItemPostParams {
  * Create a real Supabase feed post based on a profile item
  */
 export async function createProfileItemPost({
+  id,
   userId,
   itemType,
   item,
@@ -227,6 +230,7 @@ export async function createProfileItemPost({
     : `${shareLabel}: ${details.title}\n\n${serializedMetadata}`;
 
   const postPayload = {
+    id,
     authorId: userId,
     domain,
     title: postTitle,
@@ -239,6 +243,8 @@ export async function createProfileItemPost({
 }
 
 export interface ShareUpdateToFeedParams {
+  /** See createPost. */
+  id: string;
   userId: string;
   update: any;
   itemType: string;
@@ -251,6 +257,7 @@ export interface ShareUpdateToFeedParams {
  * Share a specific progress update to the main Feed
  */
 export async function shareUpdateToFeed({
+  id,
   userId,
   update,
   itemType,
@@ -289,6 +296,7 @@ export async function shareUpdateToFeed({
     : `📢 ${shareLabel}: ${metadata.title}\n\n${serializedMetadata}`;
 
   const postPayload = {
+    id,
     authorId: userId,
     domain,
     title: postTitle,

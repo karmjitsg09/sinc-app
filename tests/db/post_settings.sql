@@ -117,6 +117,10 @@ begin
   assert pg_temp.try('update public.posts set comments_from = ''friends'' where user_id = auth.uid()') = '23514', 'an unknown choice';
   assert pg_temp.try('update public.posts set location = repeat(''x'', 81) where user_id = auth.uid()') = '23514', 'a long place';
   assert pg_temp.try('update public.posts set media_alt = array[''a'',''b'',''c'',''d'',''e'',''f''] where user_id = auth.uid()') = '23514', 'more descriptions than pictures';
+  assert pg_temp.try('update public.posts set media_hash = array[''1QcSHQRnh493V4dIh4eXh1h4kJUI'', '''', ''YTkGJwaRhWUIt4lbgnhZl3ath2BUBGYA''] where user_id = auth.uid()') = 'ok', 'previews of pictures, one missing';
+  assert pg_temp.try('update public.posts set media_hash = array[''javascript:alert(1)''] where user_id = auth.uid()') = '23514', 'not a preview';
+  assert pg_temp.try('update public.posts set media_hash = array[repeat(''A'', 100)] where user_id = auth.uid()') = '23514', 'a preview that is too long';
+  assert pg_temp.try('update public.posts set media_hash = array['''','''','''','''','''',''''] where user_id = auth.uid()') = '23514', 'more previews than pictures';
   assert pg_temp.try(format(cover, 'https://tracker.test/x.png')) = '23514', 'a cover from elsewhere';
   assert pg_temp.try(format(cover, 'posts/' || pg_temp.id('member2') || '/00000000-0000-0000-0000-0000000e0009/c.jpg')) = '23514', 'a cover of someone else';
   assert pg_temp.try(format(cover, 'posts/' || pg_temp.id('member') || '/00000000-0000-0000-0000-0000000e0009/c.jpg')) = 'ok', 'an own cover';

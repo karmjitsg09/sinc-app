@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { ArrowLeft, Bookmark, WifiOff } from 'lucide-react';
 import PostCard, { PostCardsLoading } from '../components/post/PostCard';
 import { useAuth } from '../context/AuthContext';
 import { getSavedPosts } from '../lib/savedPostsService';
+import { useKeptPosts } from '../lib/useKeptPosts';
 import { usePostSummaries } from '../lib/usePostSummaries';
 
 export interface SavedPostsProps {
@@ -15,24 +16,7 @@ export interface SavedPostsProps {
 
 export default function SavedPosts({ onBack, onExplorePosts, onNavigateToPostView, onNavigateToProfile, onSelectTopic }: SavedPostsProps) {
   const { user: currentUser } = useAuth();
-  const [posts, setPosts] = useState<any[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-
-  const fetchPosts = useCallback(async () => {
-    setStatus('loading');
-    try {
-      setPosts(await getSavedPosts(currentUser?.id));
-      setStatus('ready');
-    } catch (err) {
-      console.error('[SavedPosts] Failed to load saved posts:', err);
-      setStatus('failed');
-    }
-  }, [currentUser?.id]);
-
-  useEffect(() => {
-    void fetchPosts();
-  }, [fetchPosts]);
-
+  const { posts, loading, failed, setPosts, reload } = useKeptPosts('saved', currentUser?.id, getSavedPosts);
   const summaries = usePostSummaries(posts, currentUser?.id);
 
   // An unsaved post leaves the list at once, and comes back to its place if that could not be saved.
@@ -50,14 +34,14 @@ export default function SavedPosts({ onBack, onExplorePosts, onNavigateToPostVie
         <button type="button" className="sinc-btn sinc-btn-ghost" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />Back</button>
         <h1 className="post-page-title">Saved posts</h1>
       </div>
-      {status === 'loading' ? (
+      {loading ? (
         <PostCardsLoading />
-      ) : status === 'failed' ? (
+      ) : failed ? (
         <div className="sinc-empty-state feed-state" role="alert">
           <WifiOff size={28} aria-hidden="true" />
           <h2 className="sinc-empty-state-title">Your saved posts could not be loaded</h2>
           <p className="sinc-empty-state-body">Check your connection and try again.</p>
-          <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => void fetchPosts()}>Try again</button>
+          <button type="button" className="sinc-btn sinc-btn-primary" onClick={() => void reload()}>Try again</button>
         </div>
       ) : posts.length === 0 ? (
         <div className="sinc-empty-state feed-state">

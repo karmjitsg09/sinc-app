@@ -12,10 +12,12 @@ import {
   subscribeToEducationState
 } from '../lib/educationService';
 import { useProfileSection, type ProfileSection } from '../lib/useProfileSection';
+import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Education',
   itemType: 'education',
+  table: 'profile_education',
   loadFailed: 'Unable to load education.',
   load: getEducationByUserId,
   subscribe: subscribeToEducationState,
@@ -100,9 +102,7 @@ export default function EducationPage({ onBack, onViewAllUpdates, embedded = fal
         )}
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '14px', fontWeight: '600' }}>
-            Loading education...
-          </div>
+          <EntryCardsLoading label="Loading education" />
         ) : error ? (
           <div style={{ textAlign: 'center', padding: '30px', backgroundColor: 'var(--sinc-danger-surface)', borderRadius: '14px', border: '1px solid var(--danger-border)', color: 'var(--sinc-danger)' }}>
             {error}

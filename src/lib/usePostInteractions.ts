@@ -71,6 +71,16 @@ export function usePostInteractions(post: { id: string; author_id: string }, { s
     if (saving.current) return;
     saving.current = true;
     const saved = !counts.savedByMe;
+    const saveAgain = async () => {
+      set(true);
+      try {
+        await setPostSaved(post.id, user.id, true);
+      } catch (err) {
+        console.error('[usePostInteractions] Undo error:', err);
+        set(false);
+        toast.error('The post could not be saved again. Please try again.');
+      }
+    };
     const set = (value: boolean) => {
       setCounts((now) => ({ ...now, savedByMe: value, saveCount: Math.max(0, now.saveCount + (value ? 1 : -1)) }));
       onSaveToggle?.(value);
@@ -79,6 +89,8 @@ export function usePostInteractions(post: { id: string; author_id: string }, { s
     try {
       await setPostSaved(post.id, user.id, saved);
       if (saved) toast.success('Saved. Find it under Saved.');
+      // In the list of saved posts it is out of sight now, so there is no button left to press again.
+      else if (onSaveToggle) toast.show('Removed from saved', 'info', 7000, { action: { label: 'Undo', onSelect: () => void saveAgain() } });
     } catch (err) {
       console.error('[usePostInteractions] Save error:', err);
       set(!saved);

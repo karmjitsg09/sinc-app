@@ -12,10 +12,12 @@ import {
   subscribeToProjectState
 } from '../lib/projectService';
 import { useProfileSection, type ProfileSection } from '../lib/useProfileSection';
+import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Project',
   itemType: 'project',
+  table: 'profile_projects',
   loadFailed: 'Unable to load projects.',
   load: getUserProjects,
   subscribe: subscribeToProjectState,
@@ -100,9 +102,7 @@ export default function ProjectsPage({ onBack, onViewAllUpdates, embedded = fals
         )}
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '14px', fontWeight: 600 }}>
-            Loading projects...
-          </div>
+          <EntryCardsLoading label="Loading projects" />
         ) : error ? (
           <div style={{ textAlign: 'center', padding: '30px', backgroundColor: 'var(--sinc-danger-surface)', borderRadius: '14px', border: '1px solid var(--danger-border)', color: 'var(--sinc-danger)' }}>
             {error}

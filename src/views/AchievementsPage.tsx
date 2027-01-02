@@ -12,10 +12,12 @@ import {
   subscribeToAchievementState
 } from '../lib/achievementService';
 import { useProfileSection, type ProfileSection } from '../lib/useProfileSection';
+import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Achievement',
   itemType: 'achievement',
+  table: 'profile_achievements',
   loadFailed: 'Unable to load achievements.',
   load: getAchievementsByUserId,
   subscribe: subscribeToAchievementState,
@@ -96,9 +98,7 @@ export default function AchievementsPage({ onBack, onViewAllUpdates }: Achieveme
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '14px', fontWeight: '600' }}>
-            Loading achievements...
-          </div>
+          <EntryCardsLoading label="Loading achievements" />
         ) : error ? (
           <div style={{ textAlign: 'center', padding: '30px', backgroundColor: 'var(--sinc-danger-surface)', borderRadius: '14px', border: '1px solid var(--danger-border)', color: 'var(--sinc-danger)' }}>
             {error}

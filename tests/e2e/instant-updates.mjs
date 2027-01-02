@@ -79,7 +79,7 @@ const until = async (read, why) => {
   }
   throw new Error(why);
 };
-const message = (text) => page.getByRole('alert').filter({ hasText: text }).first().waitFor();
+const message = (text) => page.locator('[role=alert], [role=status]').filter({ hasText: text }).first().waitFor();
 
 await page.goto(`${WEB}/login`);
 await page.locator('#email').fill(email);
@@ -179,6 +179,7 @@ await check('a refused delete: gone at once, then back', async () => {
   const confirm = page.getByRole('button', { name: /^(Delete|Yes|Confirm)/ });
   if ((await confirm.count()) > 1) await confirm.last().click();
   await until(async () => (await page.getByText('Kept project', { exact: true }).count()) === 0, 'the project stayed in the list');
+  await page.getByRole('button', { name: 'Close notification' }).last().click(); // no longer wanted back, so now it is sent
   await finish(false);
   await page.getByText('Kept project').first().waitFor();
 });

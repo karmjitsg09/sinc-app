@@ -20,6 +20,8 @@ import PostMedia from '../PostMedia';
 import TopicPicker, { TOPIC_NEEDED } from '../topics/TopicPicker';
 import PostSettings, { AudienceSelect, AUDIENCES, useCover } from './PostSettings';
 import { useMentions } from './useMentions';
+import { useModKey } from '../../lib/shortcuts';
+import { useSaveId } from '../../lib/saveOnce';
 
 const MAX_PHOTOS = 5;
 const MB = 1024 * 1024;
@@ -68,11 +70,13 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
   const [textError, setTextError] = useState('');
   const [mediaError, setMediaError] = useState('');
   const [topicError, setTopicError] = useState('');
+  const mod = useModKey();
   const [submitError, setSubmitError] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
   const photoPicker = useRef<HTMLInputElement>(null);
   const videoPicker = useRef<HTMLInputElement>(null);
   const upload = useRef<AbortController | null>(null);
+  const saveId = useSaveId();
   const mentions = useMentions(input, setText);
 
   const busy = progress !== null;
@@ -194,6 +198,7 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
       // Without a chosen cover the post shows its first moment while the video loads.
       const first = files[0]?.type === 'video' && !cover ? await firstFrame(files[0].url) : null;
       const post = await createPost({
+        id: saveId.for([topic, text, files, layout, link, code, language, settings, cover]),
         domain: topic,
         content: text,
         mediaItems: files,
@@ -206,6 +211,7 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
         onProgress: setProgress,
         signal: upload.current.signal,
       });
+      saveId.done();
       toast.success('Post published');
       onPublished(post);
     } catch (err: any) {
@@ -373,7 +379,7 @@ export default function PostComposer({ initialMediaType = 'none', autoFocus, onP
         <div className="composer-submit">
           {left < 300 && <span className={`composer-count${left < 0 ? ' is-over' : ''}`} role="status">{left < 0 ? `${-left} too long` : left}</span>}
           <button type="button" className="sinc-btn sinc-btn-ghost" onClick={cancel}>Cancel</button>
-          <button type="submit" className="sinc-btn sinc-btn-primary" disabled={busy || left < 0}>{busy ? 'Posting…' : 'Post'}</button>
+          <button type="submit" className="sinc-btn sinc-btn-primary" disabled={busy || left < 0} aria-keyshortcuts="Control+Enter Meta+Enter">{busy ? 'Posting…' : <>Post<kbd className="composer-key" aria-hidden="true">{mod} ↵</kbd></>}</button>
         </div>
       </div>
       <input ref={photoPicker} type="file" accept={PHOTO_TYPES.join()} multiple hidden onChange={pick} />

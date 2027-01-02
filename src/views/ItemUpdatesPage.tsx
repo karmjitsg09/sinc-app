@@ -7,6 +7,8 @@ import { useCommunityTermsGate } from '../components/moderation/useCommunityTerm
 import Dialog from '../components/moderation/Dialog';
 import TopicPicker, { TOPIC_NEEDED } from '../components/topics/TopicPicker';
 import ProfileItemUpdateModal from '../components/profile/ProfileItemUpdateModal';
+import { EntryCardsLoading } from '../components/common/Skeletons';
+import { useSaveId } from '../lib/saveOnce';
 
 export interface ItemUpdatesPageProps {
   itemType: string;
@@ -119,6 +121,7 @@ export default function ItemUpdatesPage({
     setToShare(update);
   };
 
+  const saveId = useSaveId();
   const handleShareUpdate = async (update: ProfileItemUpdate) => {
     if (!isOwner || sharingUpdateId || !currentUser?.id) return;
     if (!topic) {
@@ -133,6 +136,7 @@ export default function ItemUpdatesPage({
         return;
       }
       await shareUpdateToFeed({
+        id: saveId.for([update.id, topic]),
         userId: currentUser.id,
         update,
         itemType,
@@ -140,6 +144,7 @@ export default function ItemUpdatesPage({
         domain: topic,
         caption: `Progress update on my ${itemType}: ${update.title || details.title}`
       });
+      saveId.done();
       setSharedSuccessId(update.id);
       toast.success('Update shared to Feed successfully!');
       setTimeout(() => {
@@ -274,9 +279,7 @@ export default function ItemUpdatesPage({
 
         {/* Timeline Content */}
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '13.5px' }}>
-            Loading updates...
-          </div>
+          <EntryCardsLoading label="Loading updates" />
         ) : loadFailed ? (
           <div role="alert" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)', fontSize: '13.5px' }}>
             The updates could not be loaded.{' '}

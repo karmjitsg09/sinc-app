@@ -14,6 +14,7 @@ import Dialog from '../moderation/Dialog';
 import ReportDialog from '../moderation/ReportDialog';
 import CommentInput from './CommentInput';
 import { withLinks } from './PostText';
+import { deleteLater, useDeleted } from '../../lib/deleteLater';
 
 export interface CommentsProps {
   id: string;
@@ -86,12 +87,16 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
   });
   const change = (by: (now: Data | undefined) => Data | undefined) => client.setQueryData<Data>(key, by);
 
+  /** Ids of comments that could not be sent, for when the same words are sent again. */
+  const unsent = React.useRef(new Map<string, string>());
   const send: Thread['send'] = async (content, answering) => {
     if (!user?.id) {
       toast.warning('Please sign in to comment.');
       return false;
     }
     const parentId = answering ? answering.parent_id ?? answering.id : null;
+    const draft = `${answering?.id ?? ''} ${content.trim()}`;
+    const id = unsent.current.get(draft) ?? crypto.randomUUID();
     const shown: PostComment = {
       id: `sending-${crypto.randomUUID()}`,
       post_id: postId,
@@ -110,13 +115,15 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
     onCount(1);
     if (!parentId) scroller.current?.scrollTo({ top: 0 });
     try {
-      const saved = await addComment({ postId, userId: user.id, content, postAuthorId, parentId, replyToUserId: answering?.user_id });
+      const saved = await addComment({ id, postId, userId: user.id, content, postAuthorId, parentId, replyToUserId: answering?.user_id });
+      unsent.current.delete(draft);
       // The list may have been read again meanwhile, with or without the new comment.
       change((now) => insert(everywhere(now, without(shown.id, saved.id)), saved));
       setReplyingTo((now) => (answering && now === answering.id ? null : now));
       return true;
     } catch (err: any) {
       console.error('[Comments] Send error:', err);
+      unsent.current.set(draft, id);
       change((now) => everywhere(now, without(shown.id)));
       onCount(-1);
       // 42501: the author closed the comments since they were opened here.
@@ -159,24 +166,19 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
     }
   };
 
-  const remove = async () => {
-    const comment = toDelete;
-    if (!comment) return;
+  const remove = (comment: PostComment) => {
     setToDelete(null);
-    const before = client.getQueryData<Data>(key);
     const count = 1 + comment.replies.length;
-    change((now) => everywhere(now, without(comment.id)));
     onCount(-count);
-    try {
-      await deleteComment(comment.id);
-      onDeleted();
-      toast.success('Comment deleted');
-    } catch (err) {
-      console.error('[Comments] Delete error:', err);
-      change(() => before);
-      onCount(count);
-      toast.error('Unable to delete comment. Please try again.');
-    }
+    deleteLater({
+      id: comment.id,
+      message: 'Comment deleted',
+      run: () => deleteComment(comment.id),
+      requests: [[`/rest/v1/post_comments?id=eq.${comment.id}`]],
+      onUndo: () => onCount(count),
+      onDone: onDeleted,
+      failed: 'The comment could not be deleted, so it is back. Please try again.',
+    });
   };
 
   const thread: Thread = {
@@ -189,12 +191,13 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
     send,
     edit,
     like,
-    askDelete: setToDelete,
+    // Your own comment that nobody answered goes at once. Words of others are asked about first.
+    askDelete: (comment) => (comment.user_id === user?.id && !comment.replies.length ? remove(comment) : setToDelete(comment)),
     report: setToReport,
     openProfile: onNavigateToProfile,
   };
   // The comment a link led to comes first, and again at its own place once that page is loaded.
-  const comments = [...new Map(data?.pages.flatMap((p) => p.comments).map((c) => [c.id, c])).values()];
+  const comments = without(...useDeleted())([...new Map(data?.pages.flatMap((p) => p.comments).map((c) => [c.id, c])).values()]);
   const box = closed ? (
     <p className="comments-note comments-closed">{closed}</p>
   ) : user?.id && (
@@ -236,11 +239,11 @@ export default function Comments({ id, postId, postAuthorId, autoFocus, onCount,
         onClose={() => setToDelete(null)}
         tone="danger"
         title="Delete this comment?"
-        description={toDelete?.replies.length ? `It is removed for everyone, together with its ${toDelete.replies.length === 1 ? 'reply' : `${toDelete.replies.length} replies`}. You cannot undo this.` : 'It is removed for everyone. You cannot undo this.'}
+        description={toDelete?.replies.length ? `It is removed for everyone, together with its ${toDelete.replies.length === 1 ? 'reply' : `${toDelete.replies.length} replies`}. You can undo this for a few seconds.` : 'It is removed for everyone. You can undo this for a few seconds.'}
         footer={
           <>
             <button type="button" className="sinc-btn sinc-btn-secondary" onClick={() => setToDelete(null)}>Cancel</button>
-            <button type="button" className="sinc-btn sinc-btn-danger" onClick={() => void remove()}>Delete comment</button>
+            <button type="button" className="sinc-btn sinc-btn-danger" onClick={() => toDelete && remove(toDelete)}>Delete comment</button>
           </>
         }
       >

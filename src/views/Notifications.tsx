@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useNotifications, SincNotification } from '../notifications/hooks/useNotifications';
 import NotificationItem from '../notifications/components/NotificationItem';
 import { useAuth } from '../context/AuthContext';
+import { NotificationsLoading } from '../components/common/Skeletons';
 import {
   Bell,
   CheckCheck,
@@ -163,10 +164,7 @@ export default function Notifications({ onSelectNotification, onFindPeople }: No
 
         {/* Notifications List Body */}
         {loading ? (
-          <div className="notif-loading-box">
-            <span className="notif-loading-spinner" />
-            <p>Loading notifications...</p>
-          </div>
+          <NotificationsLoading />
         ) : filteredNotifications.length === 0 ? (
           <div className="notif-empty-state">
             <div className="empty-bell-circle">

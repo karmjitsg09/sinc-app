@@ -1,5 +1,5 @@
 import FieldError from '../FieldError';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { extractItemDetails, ITEM_TYPE_ICONS } from '../../lib/profileItemPostService';
 import { createUpdate, updateUpdate } from '../../lib/profileItemUpdateService';
 
@@ -35,7 +35,9 @@ function ProfileItemUpdateModalBody({
   const [errorMessage, setErrorMessage] = useState('');
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
 
+  const newId = useRef('');
   useEffect(() => {
+    newId.current = crypto.randomUUID();
     if (initialUpdate) {
       setTitle(initialUpdate.title || '');
       setContent(initialUpdate.content || '');
@@ -62,23 +64,14 @@ function ProfileItemUpdateModalBody({
     setSubmitting(true);
     setErrorMessage('');
 
+    const change = (id: string) => updateUpdate(id, { itemType, itemId: item.id, title, content, status, imageUrl }, userId || '');
     try {
       if (isEditing) {
-        const updated = await updateUpdate(
-          initialUpdate.id,
-          {
-            itemType,
-            itemId: item.id,
-            title,
-            content,
-            status,
-            imageUrl
-          },
-          userId || ''
-        );
+        const updated = await change(initialUpdate.id);
         if (onSuccess) onSuccess(updated);
       } else {
         const created = await createUpdate({
+          id: newId.current,
           userId: userId || '',
           itemType,
           itemId: item.id,
@@ -86,6 +79,10 @@ function ProfileItemUpdateModalBody({
           content,
           status,
           imageUrl
+        }).catch((err) => {
+          // 23505: an earlier try did arrive, only its answer was lost.
+          if (err?.code !== '23505') throw err;
+          return change(newId.current);
         });
         if (onSuccess) onSuccess(created);
       }

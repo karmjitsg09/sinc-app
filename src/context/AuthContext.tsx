@@ -11,6 +11,7 @@ import { unsubscribeFromPush } from '../lib/pushNotificationService';
 import { forget, remember, rememberVerified } from '../lib/cachedRead';
 import type { UserProfile } from '../types';
 import { TEAM_CONTACT_EMAIL } from '@sinc/shared';
+import { deleteWaiting } from '../lib/deleteLater';
 
 export interface SignUpDetails {
   name: string;
@@ -655,7 +656,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async (): Promise<void> => {
     clearPendingLogin();
-    // Needs the login that is about to end.
+    // Both need the login that is about to end.
+    await deleteWaiting();
     await unsubscribeFromPush(user?.id);
     if (isSupabaseConfigured) {
       const { error } = await supabase.auth.signOut();

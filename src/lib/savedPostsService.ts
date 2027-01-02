@@ -36,6 +36,7 @@ export const getSavedPosts = async (userId: string | null | undefined): Promise<
         location,
         media_alt,
         video_cover,
+        media_hash,
         created_at,
         edited_at,
         profiles:user_id (

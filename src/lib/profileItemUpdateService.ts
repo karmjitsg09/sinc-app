@@ -17,6 +17,8 @@ export interface ProfileItemUpdate {
 }
 
 export interface CreateUpdateParams {
+  /** Kept when the same form is sent again, so the update is never stored twice. */
+  id: string;
   userId: string;
   itemType: string;
   itemId: string;
@@ -74,6 +76,7 @@ export async function getUpdates(itemType: string, itemId: string): Promise<Prof
  * Create a new update for an item
  */
 export async function createUpdate({
+  id,
   userId,
   itemType,
   itemId,
@@ -89,11 +92,10 @@ export async function createUpdate({
   const validStatuses = ['Planned', 'In Progress', 'Completed', 'Updated'];
   const cleanStatus = validStatuses.includes(status) ? status : 'In Progress';
 
-  const newId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `upd_${Date.now()}`;
   const now = new Date().toISOString();
 
   const newRecord: ProfileItemUpdate = {
-    id: newId,
+    id,
     user_id: userId,
     item_type: itemType,
     item_id: itemId,
@@ -117,7 +119,7 @@ export async function createUpdate({
 
   if (error || !data) {
     console.error('[ProfileItemUpdateService] Supabase createUpdate error:', error?.message);
-    throw new Error(error?.message || 'Failed to create item update in database.');
+    throw Object.assign(new Error(error?.message || 'Failed to create item update in database.'), { code: error?.code });
   }
 
   notifyListeners({ type: 'create', update: data });

@@ -6,6 +6,8 @@ import { usePostMediaUrls } from '../lib/usePostMediaUrls';
 import { mediaRatio, rememberRatio } from '../lib/mediaRatio';
 import MediaViewer from './post/MediaViewer';
 import ReelVideo from './post/ReelVideo';
+import { hashUrl } from '../lib/thumbHash';
+import { canMorph, morph } from '../lib/morph';
 
 export interface MediaItem {
   id?: string;
@@ -17,6 +19,8 @@ export interface MediaItem {
   ratio?: number | null;
   /** What a picture shows, in the author's words. */
   alt?: string;
+  /** What it looks like, blurred (lib/thumbHash). */
+  hash?: string;
 }
 
 export interface PostMediaProps {
@@ -40,6 +44,7 @@ export default function PostMedia({ media = [], layout, author, cover, onWatch }
   const { resolve, renew } = usePostMediaUrls([...items.map((m) => m.media_url), cover]);
   const [viewing, setViewing] = useState<number | null>(null);
   const single = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   // Kept as it was when the card appeared: a shape learned while it is on screen must not resize it.
   const [known, setKnown] = useState(() => mediaRatio(items[0]?.media_url));
   if (!items.length) return null;
@@ -48,15 +53,18 @@ export default function PostMedia({ media = [], layout, author, cover, onWatch }
   const many = items.length > 1;
   const asCarousel = many && (layout === 'carousel' || items.some((m) => m.media_type === 'video'));
   const describe = (i: number) => items[i].alt?.trim() || `${many ? `Photo ${i + 1} of ${items.length}` : 'Photo'}${author ? ` posted by ${author}` : ''}`;
+  const shownAt = (i: number) => card.current?.querySelector<HTMLElement>(`[data-photo="${i}"] img`) ?? null;
   const picture = (i: number, fit: 'contain' | 'cover') => (
     <Picture
       key={items[i].media_url}
+      index={i}
       source={items[i].media_url!}
       url={resolve(items[i].media_url)}
+      hash={items[i].hash}
       fit={fit}
       alt={describe(i)}
       onExpired={() => renew(items[i].media_url)}
-      onOpen={() => setViewing(i)}
+      onOpen={() => morph(shownAt(i), () => setViewing(i), () => document.querySelector<HTMLElement>('.media-viewer .post-carousel-slide:not([inert]) img'))}
     />
   );
   const video = (item: MediaItem) => (
@@ -65,6 +73,7 @@ export default function PostMedia({ media = [], layout, author, cover, onWatch }
       source={item.media_url!}
       url={resolve(item.media_url)}
       cover={(cover && resolve(cover)) || undefined}
+      hash={item.hash}
       label={`the video${author ? ` by ${author}` : ''}`}
       onExpired={() => renew(item.media_url)}
       onOpen={onWatch}
@@ -72,7 +81,7 @@ export default function PostMedia({ media = [], layout, author, cover, onWatch }
   );
 
   return (
-    <div className="post-media">
+    <div ref={card} className="post-media">
       {asCarousel ? (
         <Carousel
           style={ratio(UNKNOWN, 4 / 5, 16 / 9)}
@@ -107,7 +116,9 @@ export default function PostMedia({ media = [], layout, author, cover, onWatch }
         <MediaViewer
           items={items.map((m, i) => ({ url: resolve(m.media_url), video: m.media_type === 'video', alt: describe(i) }))}
           index={viewing}
-          onClose={() => setViewing(null)}
+          morphs={canMorph()}
+          // Back to the picture it came from, or the one that was looked at last.
+          onClose={(at, img) => morph(img, () => setViewing(null), () => shownAt(at))}
         />
       )}
     </div>
@@ -126,21 +137,26 @@ function Missing({ onRetry }: { onRetry?: () => void }) {
 }
 
 interface PictureProps {
+  /** Which picture of the post it is, from 0. */
+  index?: number;
   source: string;
   /** undefined while the address is on its way, '' when there is none. */
   url?: string;
+  hash?: string;
   alt: string;
   fit: 'contain' | 'cover';
   onExpired: () => boolean;
   onOpen: () => void;
 }
 
-export function Picture({ source, url, alt, fit, onExpired, onOpen }: PictureProps) {
+export function Picture({ index, source, url, hash, alt, fit, onExpired, onOpen }: PictureProps) {
   const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading');
   if (url === '') return <Missing />;
   if (state === 'broken') return <Missing onRetry={() => setState('loading')} />;
+  const blurred = hashUrl(hash);
   return (
-    <button type="button" className={`post-picture is-${fit} is-${state}`} onClick={onOpen} aria-label={`Open ${alt.charAt(0).toLowerCase()}${alt.slice(1)}`}>
+    <button type="button" data-photo={index} className={`post-picture is-${fit} is-${state}${blurred ? ' has-hash' : ''}`} onClick={onOpen} aria-label={`Open ${alt.charAt(0).toLowerCase()}${alt.slice(1)}`}>
+      {blurred && <span className="post-picture-hash" style={{ backgroundImage: `url("${blurred}")` }} />}
       {/* The same picture, blurred, fills what its own shape leaves free. It is added after loading, so it costs no extra request. */}
       {fit === 'contain' && state === 'ready' && <span className="post-picture-backdrop" style={{ backgroundImage: `url("${url}")` }} />}
       <img

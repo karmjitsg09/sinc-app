@@ -12,6 +12,7 @@ import '../styles/reels.css';
 import '../styles/shared-content.css';
 import '../styles/login.css';
 import '../styles/settings.css';
+import '../styles/details.css';
 import QueryProvider from '@/providers/QueryProvider';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';

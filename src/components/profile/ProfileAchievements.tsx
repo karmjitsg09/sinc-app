@@ -492,7 +492,7 @@ export default function ProfileAchievements({
             </div>
             <p style={{ margin: '0 0 20px 0', fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
               Are you sure you want to delete <strong>"{deleteConfirmAch.title}"</strong>
-              {deleteConfirmAch.organization ? ` from ${deleteConfirmAch.organization}` : ''}? This action cannot be undone.
+              {deleteConfirmAch.organization ? ` from ${deleteConfirmAch.organization}` : ''}? You can undo this for a few seconds.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button

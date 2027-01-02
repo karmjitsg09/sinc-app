@@ -13,6 +13,7 @@ import ReelVideo from '../components/post/ReelVideo';
 import { usePostMenu } from '../components/post/usePostMenu';
 import { useAuth } from '../context/AuthContext';
 import { holdPlayersBelow, setMuted, useMuted } from '../lib/playback';
+import { withKey } from '../lib/shortcuts';
 import type { PostInteractionSummary } from '../lib/postInteractionService';
 import { type FormattedPost, getPostById, getVideoPosts } from '../lib/postService';
 import { parseProfileItemRef } from '../lib/profileItemPostService';
@@ -22,6 +23,7 @@ import { usePostInteractions } from '../lib/usePostInteractions';
 import { usePostMediaUrls } from '../lib/usePostMediaUrls';
 import { usePostSummaries } from '../lib/usePostSummaries';
 import ChatAvatar from '../messaging/components/ChatAvatar';
+import { useDeleted } from '../lib/deleteLater';
 
 const PAGE = 6;
 
@@ -84,7 +86,8 @@ export default function ReelsView({ startId, startPost, onClose, onShow, onNavig
     gcTime: 0,
     staleTime: Infinity,
   });
-  const posts = useMemo(() => [...new Map(data?.pages.flatMap((p) => p.posts).map((p) => [p.id, p])).values()], [data]);
+  const deleted = useDeleted();
+  const posts = useMemo(() => [...new Map(data?.pages.flatMap((p) => p.posts).map((p) => [p.id, p])).values()].filter((p) => !deleted.has(p.id)), [data, deleted]);
   const change = (by: (list: FormattedPost[]) => FormattedPost[]) =>
     client.setQueryData<InfiniteData<ReelPage>>(key, (now) => now && { ...now, pages: now.pages.map((p) => ({ ...p, posts: by(p.posts) })) });
   const summaries = usePostSummaries(posts, user?.id);
@@ -137,9 +140,9 @@ export default function ReelsView({ startId, startPost, onClose, onShow, onNavig
   return createPortal(
     <div ref={view} className={`reels${commentsOpen && wide ? ' has-comments' : ''}`} role="dialog" aria-modal="true" aria-label="Reels" onKeyDown={keys}>
       <header className="reels-bar">
-        <button type="button" className="reels-btn" onClick={onClose} aria-label="Close Reels"><ArrowLeft size={22} /></button>
+        <button type="button" className="reels-btn" onClick={onClose} aria-label="Close Reels" title={withKey('Close', 'Esc')}><ArrowLeft size={22} /></button>
         <h1>Reels</h1>
-        <button type="button" className="reels-btn" onClick={() => setMuted(!muted)} aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>{muted ? <VolumeX size={21} /> : <Volume2 size={21} />}</button>
+        <button type="button" className="reels-btn" onClick={() => setMuted(!muted)} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-keyshortcuts="M" title={withKey(muted ? 'Turn sound on' : 'Turn sound off', 'M')}>{muted ? <VolumeX size={21} /> : <Volume2 size={21} />}</button>
       </header>
 
       <div
@@ -186,8 +189,8 @@ export default function ReelsView({ startId, startPost, onClose, onShow, onNavig
 
       {/* Not `disabled` at the ends: that would take the focus away, and with it the keys. */}
       <div className="reels-steps">
-        <button type="button" className="reels-btn" onClick={() => go(-1)} aria-disabled={at === 0} aria-label="Previous video"><ChevronUp size={24} /></button>
-        <button type="button" className="reels-btn" onClick={() => go(1)} aria-disabled={at >= posts.length - 1} aria-label="Next video"><ChevronDown size={24} /></button>
+        <button type="button" className="reels-btn" onClick={() => go(-1)} aria-disabled={at === 0} aria-label="Previous video" title={withKey('Previous video', '↑')}><ChevronUp size={24} /></button>
+        <button type="button" className="reels-btn" onClick={() => go(1)} aria-disabled={at >= posts.length - 1} aria-label="Next video" title={withKey('Next video', '↓')}><ChevronDown size={24} /></button>
       </div>
     </div>,
     document.body,
@@ -242,6 +245,7 @@ function Slide({ post, summary, load, next, current, wide, commentsOpen, onComme
             source={source}
             url={resolve(source)}
             cover={(post.video_cover && resolve(post.video_cover)) || undefined}
+            hash={post.media[0].hash}
             label={`the video by ${post.author}`}
             layer={1}
             preload={next}

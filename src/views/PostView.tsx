@@ -47,7 +47,7 @@ export default function PostView({ postId, initialPost = null, focusCommentId, o
         <h1 className="sinc-visually-hidden">Post</h1>
       </div>
       {shown ? (
-        <PostCard key={shown.id} post={shown} detail focusCommentId={focusCommentId} onNavigateToProfile={onNavigateToProfile} onSelectTopic={onSelectTopic} onChanged={setPost} onGone={() => onBack?.()} />
+        <PostCard key={shown.id} post={shown} detail focusCommentId={focusCommentId} onNavigateToProfile={onNavigateToProfile} onSelectTopic={onSelectTopic} onChanged={setPost} onDelete={onBack} onGone={onBack} />
       ) : status === 'loading' ? (
         <PostCardsLoading count={1} />
       ) : status === 'failed' ? (

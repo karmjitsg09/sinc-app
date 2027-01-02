@@ -8,7 +8,8 @@ import ReportDialog from '../components/moderation/ReportDialog';
 import ShareSheet from '../components/share/ShareSheet';
 import Dialog from '../components/moderation/Dialog';
 import RejectFollowRequestModal from '../components/RejectFollowRequestModal';
-import { getPostsByAuthor, subscribeToPostState, FormattedPost } from '../lib/postService';
+import { type FormattedPost, getPostsByAuthor, subscribeToPostState } from '../lib/postService';
+import { useKeptPosts } from '../lib/useKeptPosts';
 import { useCommunityTermsGate } from '../components/moderation/useCommunityTermsGate';
 import {
   getProfileStats,
@@ -44,6 +45,7 @@ import ExperiencePage from './ExperiencePage';
 import EducationPage from './EducationPage';
 import { useQueryClient } from '@tanstack/react-query';
 import { Lock, FileText, FolderGit2, Briefcase, GraduationCap, Info } from 'lucide-react';
+import { ProfileLoading } from '../components/common/Skeletons';
 
 export interface ProfileProps {
   targetUser?: any;
@@ -102,9 +104,8 @@ export default function Profile({
   const [showRejectModal, setShowRejectModal] = useState<boolean>(false);
 
   // User posts state
-  const [userPosts, setUserPosts] = useState<FormattedPost[]>([]);
+  const { posts: userPosts, loading: loadingPosts, failed: postsFailed, setPosts: setUserPosts, reload: reloadPosts } = useKeptPosts('profile', activeUserId, getPostsByAuthor);
   const summaries = usePostSummaries(userPosts, currentUser?.id);
-  const [loadingPosts, setLoadingPosts] = useState<boolean>(false);
 
   // Modals & Wizard state
   const [isWizardOpen, setIsWizardOpen] = useState<boolean>(false);
@@ -269,30 +270,13 @@ export default function Profile({
     }
   }, [activeUserId, isSelf, currentUser, targetUser]);
 
-  // 2. Fetch User Posts
-  const fetchUserPosts = useCallback(async (isMountedRef?: { current: boolean }) => {
-    if (!activeUserId) return;
-    try {
-      if (isMountedRef?.current !== false) setLoadingPosts(true);
-      const posts = await getPostsByAuthor(activeUserId);
-      if (isMountedRef?.current !== false) {
-        setUserPosts(posts || []);
-        setLoadingPosts(false);
-      }
-    } catch (err) {
-      console.error('[Profile] fetchUserPosts error:', err);
-      if (isMountedRef?.current !== false) setLoadingPosts(false);
-    }
-  }, [activeUserId]);
-
   useEffect(() => {
     const isMounted = { current: true };
     fetchProfileDetails(isMounted);
-    fetchUserPosts(isMounted);
 
     // Subscribe to post mutations
     const unsubPost = subscribeToPostState(() => {
-      fetchUserPosts(isMounted);
+      void reloadPosts();
       getProfileStats(activeUserId).then((s) => {
         if (isMounted.current) setStats(s);
       });
@@ -308,7 +292,7 @@ export default function Profile({
       unsubPost();
       unsubProfile();
     };
-  }, [fetchProfileDetails, fetchUserPosts, activeUserId]);
+  }, [fetchProfileDetails, reloadPosts, activeUserId]);
 
   // 3. Fetch Follow Status for Other User
   useEffect(() => {
@@ -603,14 +587,10 @@ export default function Profile({
     setIsWizardOpen(true);
   };
 
-  // Loading State
-  if (loadingProfile && !profileData) {
+  // Opened by its address, only the id is known at first. Opened from a post, the name and picture show at once.
+  if (loadingProfile && !profileData?.name) {
     return (
-      <div className="main-content">
-        <div className="content-card" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          <div style={{ fontSize: '14px', fontWeight: 600 }}>Loading profile...</div>
-        </div>
-      </div>
+      <ProfileLoading />
     );
   }
 
@@ -833,6 +813,11 @@ export default function Profile({
 
                 {loadingPosts ? (
                   <PostCardsLoading />
+                ) : postsFailed ? (
+                  <div className="section-empty-box" role="alert">
+                    The posts could not be loaded.{' '}
+                    <button type="button" className="sinc-inline-action" onClick={() => void reloadPosts()}>Try again</button>
+                  </div>
                 ) : userPosts.length === 0 ? (
                   <div className="section-empty-box">
                     {isSelf ? 'You have not posted yet. Share a project, a question or something you learned.' : 'No posts yet.'}
@@ -860,9 +845,8 @@ export default function Profile({
                         onSelectTopic={onSelectTopic}
                         onChanged={(saved) => setUserPosts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))}
                         onGone={(gone) => {
-                          const left = userPosts.filter((p) => !gone(p));
-                          setUserPosts(left);
-                          setStats((prev) => ({ ...prev, postsCount: Math.max(0, prev.postsCount - (userPosts.length - left.length)) }));
+                          setUserPosts((prev) => prev.filter((p) => !gone(p)));
+                          setStats((prev) => ({ ...prev, postsCount: Math.max(0, prev.postsCount - userPosts.filter(gone).length) }));
                         }}
                       />
                     ))}

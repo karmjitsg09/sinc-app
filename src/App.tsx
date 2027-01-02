@@ -44,36 +44,6 @@ const ForgotPassword = lazy(() => import('./views/ForgotPassword'));
 const SetNewPassword = lazy(() => import('./views/ForgotPassword').then((m) => ({ default: m.SetNewPassword })));
 const NewMemberSetup = lazy(() => import('./components/profile/NewMemberSetup'));
 
-function PageLoadingFallback() {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '200px',
-        width: '100%',
-        color: 'var(--text-muted)',
-        fontSize: '13px'
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <div
-          style={{
-            width: '18px',
-            height: '18px',
-            border: '2px solid rgba(40, 120, 255, 0.2)',
-            borderTopColor: 'var(--sinc-brand)',
-            borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite'
-          }}
-        />
-        <span>Loading...</span>
-      </div>
-    </div>
-  );
-}
-
 import { getProfileByUsername, updateBasicProfile } from './lib/profileService';
 
 import { useConversations } from './messaging/hooks/useConversations';
@@ -90,6 +60,7 @@ import Login from './views/Login';
 import SignUp from './views/SignUp';
 import { useMediaQuery, DESKTOP_QUERY } from './lib/useMediaQuery';
 import CommandPalette from './components/CommandPalette';
+import { ScreenLoading } from './components/common/Skeletons';
 import { useToast } from './context/ToastContext';
 
 /** The screens the menus lead to. They load when the browser has nothing else to do, so opening one is instant. */
@@ -523,7 +494,7 @@ function AppContent() {
   if (!isAuthenticated) {
     return (
       <div className="app-shell">
-        <Suspense fallback={<PageLoadingFallback />}>
+        <Suspense fallback={<ScreenLoading />}>
           {authRoute === 'signup' ? <SignUp /> : authRoute === 'forgot-password' ? <ForgotPassword /> : <Login />}
         </Suspense>
       </div>
@@ -534,7 +505,7 @@ function AppContent() {
   if (isResettingPassword) {
     return (
       <div className="app-shell">
-        <Suspense fallback={<PageLoadingFallback />}>
+        <Suspense fallback={<ScreenLoading />}>
           <SetNewPassword />
         </Suspense>
       </div>
@@ -545,7 +516,7 @@ function AppContent() {
   if (user?.terms_required) {
     return (
       <div className="app-shell">
-        <Suspense fallback={<PageLoadingFallback />}>
+        <Suspense fallback={<ScreenLoading />}>
           <ConfirmTerms />
         </Suspense>
       </div>
@@ -560,7 +531,7 @@ function AppContent() {
           <BrandLogo size={32} variant="lockup" />
         </header>
         <div className="profile-wizard-page">
-          <Suspense fallback={<PageLoadingFallback />}>
+          <Suspense fallback={<ScreenLoading />}>
             <NewMemberSetup
               profileUser={user as any}
               onSave={async (updates: any) => {
@@ -1388,7 +1359,7 @@ function AppContent() {
               transition: 'padding-bottom 0.22s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
-            <Suspense fallback={<PageLoadingFallback />}>
+            <Suspense fallback={<ScreenLoading />}>
               <ErrorBoundary sectionName={activeTab}>
                 <div className="sinc-screen" key={screenKey}>
                   {renderScreen()}

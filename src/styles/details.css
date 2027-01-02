@@ -1,0 +1,45 @@
+/* Loaded last: small details that hold for the styles of all the other files. */
+/* ---------- Fingers ----------
+   Small controls keep their look; what can be touched around them grows to 44px. */
+@media (pointer: coarse) {
+  :is(.sidebar-toggle-btn, .header-action-btn, .chat-self, .chat-filters button, .updates-add, .topic-filter-more, .cover-nav-btn, .profile-btn, .stat-pill-btn, .profile-tab-button, .search-mode-tab, .see-all-link, .sinc-icon-btn, .rec-follow-btn) { position: relative; }
+  :is(.sidebar-toggle-btn, .header-action-btn, .chat-self, .chat-filters button, .updates-add, .topic-filter-more, .cover-nav-btn, .profile-btn, .stat-pill-btn, .profile-tab-button, .search-mode-tab, .see-all-link, .sinc-icon-btn, .rec-follow-btn)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  .see-all-link { z-index: 1; } /* above the cards right below it */
+  /* It cuts off a long name, and with it anything drawn around it. */
+  button.post-topic { margin: -10px; border: 10px solid transparent; background-clip: padding-box; }
+  .post-like-count { min-width: 40px; justify-content: flex-start; }
+  .search-input-container { height: 46px; }
+  .search-input-field { align-self: stretch; }
+  .domains-search-input, .bottom-nav .nav-item { min-height: 44px; }
+}
+
+/* ---------- Notch, rounded corners and home bar ---------- */
+.sinc-app-shell { box-sizing: border-box; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.sinc-app-shell .top-header { box-sizing: border-box; height: calc(var(--shell-header-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+.sinc-legal-header { padding-top: calc(14px + env(safe-area-inset-top)); }
+.login-page { padding-top: env(safe-area-inset-top); }
+@media (max-width: 600px) {
+  .cmdk-overlay { padding-top: calc(12px + env(safe-area-inset-top)); }
+}
+
+/* ---------- Numbers ----------
+   Every figure is equally wide, so a count or a time does not shift when it changes. */
+:is(time, .stat-number, .trending-post-count, .profile-tab-counter, .tab-count-pill, .filter-pill, .notif-total-badge, .notif-time-ago, .nav-pill-badge, .nav-icon-badge, .bottom-nav-unread-badge, .meta-channels-badge, .chat-badge, .chat-count, .person-time, .post-time, .overview-section-header h3) {
+  font-variant-numeric: tabular-nums !important; /* any later "font:" would reset it */
+}
+
+/* ---------- Corners ----------
+   Continuous ones, as on a phone's own cards, where the browser can draw them. The radius stays; pills and circles are left out. */
+@supports (corner-shape: squircle) {
+  :is(.feed-post-card, .composer-card, .updates-panel, .right-widget-card, .content-card, .profile-section-card, .profile-completion-card, .domain-card-v2, .settings-panel-card, .post-media-box, .post-collage, .post-carousel, .sinc-dialog, .comments-panel, .chat-menu, .cmdk-panel, .story-creator, .sinc-input, .sinc-textarea, .global-search-trigger) {
+    corner-shape: squircle;
+  }
+}

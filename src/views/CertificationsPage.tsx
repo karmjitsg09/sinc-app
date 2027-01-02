@@ -12,10 +12,12 @@ import {
   subscribeToCertificationState
 } from '../lib/certificationService';
 import { useProfileSection, type ProfileSection } from '../lib/useProfileSection';
+import { EntryCardsLoading } from '../components/common/Skeletons';
 
 const SECTION: ProfileSection<any> = {
   name: 'Certification',
   itemType: 'certification',
+  table: 'profile_certifications',
   loadFailed: 'Unable to load certifications.',
   load: getCertificationsByUserId,
   subscribe: subscribeToCertificationState,
@@ -96,9 +98,7 @@ export default function CertificationsPage({ onBack, onViewAllUpdates }: Certifi
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '14px', fontWeight: '600' }}>
-            Loading certifications...
-          </div>
+          <EntryCardsLoading label="Loading certifications" />
         ) : error ? (
           <div style={{ textAlign: 'center', padding: '30px', backgroundColor: 'var(--sinc-danger-surface)', borderRadius: '14px', border: '1px solid var(--danger-border)', color: 'var(--sinc-danger)' }}>
             {error}
