@@ -23,6 +23,22 @@ export const subscribeToLocalState = (fn: () => void): (() => boolean) => {
   return () => listeners.delete(fn);
 };
 
+// Keep other open views and the suggestions cache current across devices.
+export function watchFollowChanges(view: string, refresh: () => void) {
+  const unsubscribe = subscribeToLocalState(refresh);
+  const channel = isSupabaseConfigured
+    ? supabase.channel('follow-changes:' + view)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'follow_requests' }, refresh)
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') refresh();
+        })
+    : null;
+  return () => {
+    unsubscribe();
+    if (channel) void supabase.removeChannel(channel);
+  };
+}
+
 // ==========================================
 // SEARCH PROFILES SERVICE
 // ==========================================
@@ -400,6 +416,7 @@ export const respondToFollowRequest = async (
           .from('follow_requests')
           .update(updatePayload)
           .eq(matchColumn, matchVal)
+          .eq('status', 'pending')
           .eq('following_user_id', currentUserId)
           .select()
           .maybeSingle();
@@ -416,7 +433,7 @@ export const respondToFollowRequest = async (
         updatedReq = await performUpdate('id', cleanReqId);
       }
 
-      if (!updatedReq && targetUserId) {
+      if ((!cleanReqId || cleanReqId.startsWith('fr-')) && targetUserId) {
         updatedReq = await performUpdate('follower_user_id', targetUserId);
       }
 

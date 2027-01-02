@@ -4,7 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { getProfileRow, getProfileStats, calculateAge, getUserPrivateDetails, getProfileLocation } from '../lib/profileService';
 import { loadProfileFields } from '../lib/profileFields';
-import { getFollowStatus, sendFollowRequest } from '../lib/socialService';
+import { watchFollowChanges, getFollowStatus, sendFollowRequest } from '../lib/socialService';
 import { getUserProjects } from '../lib/projectService';
 import { getExperiencesByUserId } from '../lib/experienceService';
 import { getEducationByUserId } from '../lib/educationService';
@@ -182,13 +182,29 @@ export default function ProfileDetails({
     }
   }, [loadAllProfileData]);
 
-  // Follow interaction for other users: shown at once, taken back with a message if it could not be saved
+  useEffect(() => {
+    if (!activeUserId || !currentUser?.id) return;
+    let sequence = 0;
+    const stop = watchFollowChanges('details:' + activeUserId, () => {
+      const ticket = ++sequence;
+      void getProfileStats(activeUserId).then((next) => {
+        if (ticket === sequence) setStats(next);
+      });
+      if (!isSelf) void getFollowStatus(currentUser.id, activeUserId).then((next) => {
+        if (ticket === sequence) setFollowInfo(next);
+      });
+    });
+    return () => {
+      ++sequence;
+      stop();
+    };
+  }, [activeUserId, currentUser?.id, isSelf]);
+
   const isFollowing = useRef(false);
   const handleFollowAction = async () => {
     if (isSelf || !currentUser?.id || !activeUserId || followInfo.status !== 'none' || isFollowing.current) return;
     isFollowing.current = true;
     const previous = followInfo;
-    setFollowInfo({ status: 'pending_sent', request: null });
     const req = await sendFollowRequest(currentUser.id, activeUserId);
     if (!req?.success) {
       setFollowInfo(previous);
@@ -196,7 +212,7 @@ export default function ProfileDetails({
     } else {
       setFollowInfo({ status: req.status === 'accepted' ? 'accepted' : 'pending_sent', request: req.request });
       if (req.status === 'accepted') {
-        setStats((prev) => ({ ...prev, followersCount: prev.followersCount + 1 }));
+        setStats(await getProfileStats(activeUserId));
       }
     }
     isFollowing.current = false;

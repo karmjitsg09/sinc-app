@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { WHO_TO_FOLLOW } from '../lib/cachedRead';
-import { getBatchFollowStatuses, removeFollow, sendFollowRequest, searchProfiles, type FollowInfo } from '../lib/socialService';
+import { watchFollowChanges, getBatchFollowStatuses, removeFollow, sendFollowRequest, searchProfiles, type FollowInfo } from '../lib/socialService';
 import { Users, UserPlus, Check, Clock } from 'lucide-react';
 import VerifiedBadge from '@/components/common/VerifiedBadge';
 
@@ -46,6 +46,12 @@ export default function WhoToFollowWidget({ onNavigateToProfile }: WhoToFollowWi
     enabled: Boolean(currentUserId) && isSupabaseConfigured,
     staleTime: 10 * 60_000
   });
+  React.useEffect(() => {
+    if (!currentUserId) return;
+    return watchFollowChanges('suggestions:' + currentUserId, () => {
+      void queryClient.invalidateQueries({ queryKey: [...WHO_TO_FOLLOW, currentUserId] });
+    });
+  }, [currentUserId, queryClient]);
   const recommendedUsers = data?.users || [];
   const followStatuses = data?.statuses || {};
   const sending = useRef(new Set<string>());
@@ -67,7 +73,6 @@ export default function WhoToFollowWidget({ onNavigateToProfile }: WhoToFollowWi
         toast.error(res?.error || 'Could not update follow status. Please try again.');
       }
     } else {
-      show(targetUser.is_private ? 'pending_sent' : 'accepted');
       const res = await sendFollowRequest(currentUserId, targetUser.id);
       if (!res?.success) {
         show(previous);

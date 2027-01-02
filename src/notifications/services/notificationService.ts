@@ -191,22 +191,21 @@ export const getNotifications = async (recipientId: string | null): Promise<Noti
   // 3. One entry for each comment, post or request, newest first
   const merged = new Map<string, NotificationItem>();
   const add = (n: NotificationItem) => {
-    const key = n.comment_id || n.entity_id || n.id;
+    const key = n.type + ':' + (n.comment_id || n.entity_id || n.id);
     if (!merged.has(key)) merged.set(key, n);
   };
 
-  const statusOf = new Map<string, NotificationItem['followRequestStatus']>();
-  followRequests.forEach((fr) => {
-    statusOf.set(fr.id, fr.status);
-    statusOf.set(fr.follower_user_id, fr.status);
-  });
-  notifications.forEach((n) =>
+  const byRequest = new Map(followRequests.map((fr) => [fr.id, fr]));
+  notifications.forEach((n) => {
+    const request = byRequest.get(n.entity_id);
+    // A cancelled request or an older request by the same actor cannot be answered.
+    if (n.type === 'follow_request' && (!request || request.follower_user_id !== n.actor_id)) return;
     add({
       ...n,
       actor: actorOf(n.actor_id),
-      followRequestStatus: n.type === 'follow_request' ? statusOf.get(n.entity_id) || statusOf.get(n.actor_id) || 'pending' : null
-    })
-  );
+      followRequestStatus: n.type === 'follow_request' ? request.status : null
+    });
+  });
 
   // 4. Only genuinely pending requests synthesize a fallback request notification.
   followRequests.forEach((fr) => {
@@ -391,7 +390,7 @@ export const subscribeToRealtimeNotifications = (recipientId: string, onChange: 
     )
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'follow_requests', filter: `following_user_id=eq.${recipientId}` },
+      { event: '*', schema: 'public', table: 'follow_requests' },
       changed
     )
     .subscribe(onReconnect(changed));
